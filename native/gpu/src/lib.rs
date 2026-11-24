@@ -585,7 +585,7 @@ impl Queue {
         &self,
         at: dispatch::Site,
         buffers: I,
-    ) -> wgpu::SubmissionIndex {
+    ) -> Option<wgpu::SubmissionIndex> {
         let mut recent = self.recent();
         if recent.len() == SUBMISSIONS_KEPT {
             recent.pop_front();

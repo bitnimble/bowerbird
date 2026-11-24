@@ -236,10 +236,12 @@ impl Device {
     /// Counts this device's loss in [`LOSSES`], unless it was destroyed on purpose.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn count_loss(&self) {
-        self.0.set_device_lost_callback(|reason, _| {
-            if reason != wgpu::DeviceLostReason::Destroyed {
-                LOSSES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.0.set_device_lost_callback(|reason, message| {
+            if reason == wgpu::DeviceLostReason::Destroyed {
+                return;
             }
+            trace::warn(&format!("rawshim gpu: the device was lost: {message}"));
+            LOSSES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
     }
 
@@ -390,7 +392,7 @@ impl<'a> Encoder<'a> {
 
     pub(super) fn submit(&mut self, at: Site) -> Option<wgpu::SubmissionIndex> {
         let raw = self.raw.take()?;
-        Some(self.gpu.queue.submit_from(at, [raw.finish()]))
+        self.gpu.queue.submit_from(at, [raw.finish()])
     }
 
     fn raw(&mut self) -> &mut wgpu::CommandEncoder {
