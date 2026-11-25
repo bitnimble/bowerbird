@@ -1913,7 +1913,7 @@ pub(crate) async fn render(
                 units::px::Span::<units::px::Sensor>::exact(sensor_long),
                 units::px::Span::<units::px::Drawn>::exact(size.width.max(size.height) as usize),
             );
-            let cut = hdr::Cut::from_base(frame, lens, size, job.sharpen, sigma, noise);
+            let cut = hdr::Cut::from_base(frame, lens, size, job.sharpen, sigma, noise).await;
             repaired(&cut, job)?;
             cut
         }

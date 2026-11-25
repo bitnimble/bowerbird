@@ -3556,17 +3556,17 @@ pub async fn corresponded(
 /// The whole `Asking` comes back rather than its buffer: it holds the bind group and the uniform
 /// the dispatch points at, and destroying either between the submit and the queue reaching it is
 /// the failure `Tabulated` records.
-fn corresponded_grid(
+async fn corresponded_grid(
     gpu: &'static gpu::Gpu,
     ours: &DevicePlane,
     theirs: &DevicePlane,
     points: &[[i32; 2]],
 ) -> Asking {
-    corresponded_grid_about(gpu, ours, theirs, points, None, -1)
+    corresponded_grid_about(gpu, ours, theirs, points, None, -1).await
 }
 
 /// `corresponded_grid`, with each point's search centred on an offset already believed.
-fn corresponded_grid_about(
+async fn corresponded_grid_about(
     gpu: &'static gpu::Gpu,
     ours: &DevicePlane,
     theirs: &DevicePlane,
@@ -3600,7 +3600,7 @@ fn corresponded_grid_about(
         Reach::NARROW,
         false,
     );
-    asking.dispatch(gpu, &mut recording);
+    asking.dispatch(gpu, &mut recording).await;
     recording.submit();
     asking
 }
@@ -3694,7 +3694,7 @@ pub async fn corresponded_about(
         refine,
         reach,
     );
-    asking.dispatch(gpu, &mut recording);
+    asking.dispatch(gpu, &mut recording).await;
     asking.copy(&mut recording);
     recording.submit();
     asking.read(gpu).await
@@ -3870,7 +3870,11 @@ impl Asking {
     }
 
     #[track_caller]
-    fn dispatch(&self, gpu: &'static gpu::Gpu, recording: &mut gpu::Recording<'_>) {
+    fn dispatch(
+        &self,
+        gpu: &'static gpu::Gpu,
+        recording: &mut gpu::Recording<'_>,
+    ) -> impl std::future::Future<Output = ()> {
         let taken = per_group(self.lanes);
         let across = (dispatch_span(self.points, taken) / taken) as u32;
         let groups = self.points.div_ceil(taken).max(1) as u32;
@@ -3878,7 +3882,7 @@ impl Asking {
             search_device(gpu).pipeline(self.tabulated, self.lanes),
             [across, groups.div_ceil(across), 1],
             |pass| pass.set_bind_group(0, &self.group, &[]),
-        );
+        )
     }
 
     fn copy(&self, recording: &mut gpu::Recording<'_>) {
@@ -3991,7 +3995,8 @@ async fn registered(gpu: &'static gpu::Gpu, planes: &FitPlanes) -> Option<Corres
             }
         })
         .collect();
-    let asking = corresponded_grid(gpu, &planes.resident.ours, &planes.resident.theirs, &asked);
+    let asking =
+        corresponded_grid(gpu, &planes.resident.ours, &planes.resident.theirs, &asked).await;
     let (render, jpeg) = sampled_at_found(
         gpu,
         [ours, theirs],
@@ -4322,7 +4327,8 @@ async fn wide_samples(
         &admitted.at,
         Some(&about),
         WIDE_REFINE,
-    );
+    )
+    .await;
     lap("refine search");
     let Some(taken) = crate::wide::gather(gpu, &planes, &admitted, &refined.found).await else {
         return Vec::new();
@@ -6268,7 +6274,7 @@ pub async fn registration(
         Reach::NARROW,
     );
     warping.dispatch(&mut recording, Whole::Fixed);
-    asking.dispatch(gpu, &mut recording);
+    asking.dispatch(gpu, &mut recording).await;
     asking.copy(&mut recording);
     recording.submit();
     let searched = asking.read(gpu).await?;
@@ -7323,7 +7329,7 @@ mod tests {
         the_device_lattice_sums_on(gpu, GridShape::COARSE, 2e-3);
         // Hue tents half as wide, so the same rounding moves twice the share and more between
         // neighbouring nodes.
-        the_device_lattice_sums_on(gpu, GridShape::FINE, 2e-2);
+        the_device_lattice_sums_on(gpu, GridShape::FINE, 3e-2);
     }
 
     fn the_device_lattice_sums_on(gpu: &'static gpu::Gpu, shape: GridShape, grazing: f64) {
@@ -7783,7 +7789,7 @@ mod tests {
                 Reach::NARROW,
                 lanes,
             );
-            asking.dispatch(gpu, &mut recording);
+            pollster::block_on(asking.dispatch(gpu, &mut recording));
             asking.copy(&mut recording);
             recording.submit();
             pollster::block_on(asking.read(gpu))

@@ -715,11 +715,13 @@ async fn assembled(
         true => (&rcd.assemble, &rcd.assemble_blown),
         false => (&rcd.assemble_xtrans, &rcd.assemble_blown_xtrans),
     };
-    recording.banded(assemble, [x, y, 1], |pass| {
-        pass.set_bind_group(0, shape_group, &[]);
-        pass.set_bind_group(1, &assemble_group, &[]);
-        pass.set_bind_group(2, &blown_group, &[]);
-    });
+    recording
+        .banded(assemble, [x, y, 1], |pass| {
+            pass.set_bind_group(0, shape_group, &[]);
+            pass.set_bind_group(1, &assemble_group, &[]);
+            pass.set_bind_group(2, &blown_group, &[]);
+        })
+        .await;
     let bind = |pass: &mut Pass<'_>, pipeline: &wgpu::ComputePipeline| {
         pass.set_pipeline(pipeline);
         pass.set_bind_group(0, shape_group, &[]);
@@ -793,10 +795,12 @@ pub async fn reduce_into(
         3 => &rcd.assemble_thirded,
         _ => &rcd.assemble_halved,
     };
-    recording.banded(reduced, [x, y, 1], |pass| {
-        pass.set_bind_group(0, shape_group, &[]);
-        pass.set_bind_group(1, &group, &[]);
-    });
+    recording
+        .banded(reduced, [x, y, 1], |pass| {
+            pass.set_bind_group(0, shape_group, &[]);
+            pass.set_bind_group(1, &group, &[]);
+        })
+        .await;
     recording.submit();
     gpu::finished(gpu).await
 }

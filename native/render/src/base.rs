@@ -636,7 +636,8 @@ pub async fn prepare(
         samples,
         levels,
         reference_white_nits,
-    );
+    )
+    .await;
 
     // After the warp, which is the resample whose blur it deconvolves; before the grade, which
     // is where the editor has always had it. On whichever buffer leaves this function.
@@ -654,7 +655,8 @@ pub async fn prepare(
                 sharpen_sigma,
                 sharpen_noise,
                 None,
-            );
+            )
+            .await;
         }
         recording.submit();
         return Some((frame, defocus));
@@ -662,7 +664,7 @@ pub async fn prepare(
     let (ow, oh) = out.raw();
     let warped = colour::resident::Resident::empty(gpu, ow, oh);
     recording.holding(warped.buffer());
-    let jacobian = warp_lens_into(
+    let (jacobian, warping) = warp_lens_into(
         gpu,
         base,
         &mut recording,
@@ -671,6 +673,7 @@ pub async fn prepare(
         gather,
         lens,
     );
+    warping.await;
     if sharpens(warped.samples(), ow, oh, strengths.sharpen) {
         sharpen_into(
             gpu,
@@ -683,7 +686,8 @@ pub async fn prepare(
             sharpen_sigma,
             sharpen_noise,
             Some(&jacobian),
-        );
+        )
+        .await;
     }
     recording.submit();
     // Before the reclaim, so the nudge inside it has the frame's last handle to retire.
@@ -1351,7 +1355,7 @@ fn sharpens(samples: usize, width: usize, height: usize, amount: f64) -> bool {
 ///
 /// Four dispatches per iteration over ping-pong luma planes, then the neighbourhood range and the
 /// limit-and-blend write.
-pub(crate) fn sharpen_into(
+pub(crate) async fn sharpen_into(
     gpu: &gpu::Gpu,
     base: &Base,
     recording: &mut gpu::Recording<'_>,
@@ -1473,22 +1477,27 @@ pub(crate) fn sharpen_into(
         ],
     });
 
-    let mut run = |pipeline: &Banded, count: usize| {
+    let iteration = [
+        &base.sharpen_spread,
+        &base.sharpen_ratio,
+        &base.sharpen_gather,
+        &base.sharpen_correct,
+    ]
+    .map(|pipeline| (pipeline, pixels));
+    let passes = std::iter::once((&base.sharpen_luma, pixels))
+        .chain(std::iter::repeat_n(iteration, crate::detail::DECONVOLVE_ITERATIONS).flatten())
+        .chain([
+            (&base.sharpen_range, pixels),
+            (&base.sharpen_apply, pixels.div_ceil(2)),
+        ]);
+    for (pipeline, count) in passes {
         let (x, y) = groups(count);
-        recording.banded(pipeline, [x, y, 1], |pass| {
-            pass.set_bind_group(0, &group, &[]);
-        });
-    };
-
-    run(&base.sharpen_luma, pixels);
-    for _ in 0..crate::detail::DECONVOLVE_ITERATIONS {
-        run(&base.sharpen_spread, pixels);
-        run(&base.sharpen_ratio, pixels);
-        run(&base.sharpen_gather, pixels);
-        run(&base.sharpen_correct, pixels);
+        recording
+            .banded(pipeline, [x, y, 1], |pass| {
+                pass.set_bind_group(0, &group, &[]);
+            })
+            .await;
     }
-    run(&base.sharpen_range, pixels);
-    run(&base.sharpen_apply, pixels.div_ceil(2));
 }
 
 const SHARPEN_NOISE_SENSITIVITY: usize = 0;
@@ -1542,7 +1551,8 @@ pub async fn sharpen_base(
         crate::detail::SharpenSigma::fixed(sigma),
         crate::detail::SharpenNoise::NONE,
         None,
-    );
+    )
+    .await;
     recording.submit();
     drop(recording);
     let sharpened = frame.into_host().await?;
@@ -1579,7 +1589,8 @@ pub async fn encode_base(
         samples.len(),
         levels,
         reference_white_nits,
-    );
+    )
+    .await;
     let read = frame.read_into(&mut recording, samples).await;
     drop(recording);
     frame.reclaim();
@@ -1743,7 +1754,7 @@ fn encode_base_into(
     count: usize,
     levels: colour::tone::Anchored,
     reference_white_nits: units::light::Light<units::light::SceneNits>,
-) {
+) -> impl std::future::Future<Output = ()> {
     let words = count.div_ceil(2);
     // The scale is folded into the curve, so nothing but the two lengths crosses here.
     let params = [words as u32, count as u32, 0, 0];
@@ -1782,9 +1793,9 @@ fn encode_base_into(
     });
 
     let (x, y) = groups(words);
-    recording.banded(&base.encode, [x, y, 1], |pass| {
+    recording.banded(&base.encode, [x, y, 1], move |pass| {
         pass.set_bind_group(0, &group, &[]);
-    });
+    })
 }
 
 /// `geometry::lens::ratio_tables` end to end, as `f32`.
@@ -1941,7 +1952,7 @@ impl Gather {
 ///
 /// Bicubic. The fit gathers its own planes through `fit_warp.slang`'s bilinear, over f32 RGB
 /// that never reaches this buffer layout.
-pub fn warp_lens(
+pub async fn warp_lens(
     gpu: &'static gpu::Gpu,
     base: &'static Base,
     frame: &colour::resident::Resident,
@@ -1956,7 +1967,7 @@ pub fn warp_lens(
     let mut recording = gpu.record();
     recording.holding(frame.buffer());
     recording.holding(warped.buffer());
-    let jacobian = warp_lens_into(
+    let (jacobian, warping) = warp_lens_into(
         gpu,
         base,
         &mut recording,
@@ -1965,6 +1976,7 @@ pub fn warp_lens(
         gather,
         lens,
     );
+    warping.await;
     recording.submit();
     // The jacobian outlives this recording: the caller sharpens through it, and its own recording
     // is what frees it.
@@ -1973,7 +1985,7 @@ pub fn warp_lens(
 
 /// The lens gather and then the sharpen, over a frame already coded and defringed: what a rendition
 /// runs after its resize, over the whole frame or a window of it.
-pub fn gather_and_sharpen(
+pub async fn gather_and_sharpen(
     gpu: &'static gpu::Gpu,
     base: &'static Base,
     frame: colour::resident::Resident,
@@ -1984,9 +1996,10 @@ pub fn gather_and_sharpen(
     sharpen_noise: crate::detail::SharpenNoise,
 ) -> colour::resident::Resident {
     let correcting = lens.is_some_and(|lens| !lens.is_identity());
-    let warped = lens
-        .filter(|_| correcting)
-        .and_then(|lens| warp_lens(gpu, base, &frame, gather, lens));
+    let warped = match lens.filter(|_| correcting) {
+        Some(lens) => warp_lens(gpu, base, &frame, gather, lens).await,
+        None => None,
+    };
     // Refused rather than skipped: the frame is the right size either way, so an uncorrected
     // rendition looks like a rendition and only a straight edge near a corner gives it away.
     assert!(
@@ -2019,7 +2032,8 @@ pub fn gather_and_sharpen(
             sharpen_sigma,
             sharpen_noise,
             jacobian.as_ref(),
-        );
+        )
+        .await;
         recording.submit();
     }
     cut
@@ -2051,7 +2065,7 @@ fn warp_lens_into(
     warped: &gpu::Buffer,
     gather: Gather,
     lens: &geometry::lens::Lens,
-) -> gpu::Buffer {
+) -> (gpu::Buffer, impl std::future::Future<Output = ()>) {
     let (sw, sh) = gather.source.raw();
     let (width, height) = gather.out.raw();
     let pixels = width * height;
@@ -2129,10 +2143,10 @@ fn warp_lens_into(
     });
 
     let (x, y) = groups(pixels.div_ceil(2));
-    recording.banded(&base.warp, [x, y, 1], |pass| {
+    let warping = recording.banded(&base.warp, [x, y, 1], move |pass| {
         pass.set_bind_group(0, &group, &[]);
     });
-    jacobian
+    (jacobian, warping)
 }
 
 /// Sampled points one invocation sums before the host takes over, and `defocus.slang`'s pair.
@@ -2573,13 +2587,17 @@ async fn measure_defocus_into(
     });
 
     let (x, y) = groups(rows * segments);
-    recording.banded(&base.defocus_bins, [x, y, 1], |pass| {
-        pass.set_bind_group(0, &group, &[]);
-    });
+    recording
+        .banded(&base.defocus_bins, [x, y, 1], |pass| {
+            pass.set_bind_group(0, &group, &[]);
+        })
+        .await;
     let (x, y) = groups(width * height);
-    recording.banded(&base.defocus_residuals, [x, y, 1], |pass| {
-        pass.set_bind_group(0, &group, &[]);
-    });
+    recording
+        .banded(&base.defocus_residuals, [x, y, 1], |pass| {
+            pass.set_bind_group(0, &group, &[]);
+        })
+        .await;
     let [packed, histograms] = read_all(
         &mut recording,
         [(&partials, partial_bytes), (&residuals, histogram_bytes)],
@@ -2813,7 +2831,7 @@ mod tests {
         let frame = colour::resident::Resident::upload(gpu, samples, width, height);
         let mut recording = gpu.record();
         recording.holding(frame.buffer());
-        super::sharpen_into(
+        pollster::block_on(super::sharpen_into(
             gpu,
             base,
             &mut recording,
@@ -2824,7 +2842,7 @@ mod tests {
             crate::detail::SharpenSigma::fixed(sigma),
             noise,
             None,
-        );
+        ));
         recording.submit();
         drop(recording);
         pollster::block_on(frame.into_host())
@@ -3338,7 +3356,9 @@ mod tests {
         let lens = bending();
         let frame = Resident::upload(gpu, &vec![13000u16; w * h * 3], w, h);
         let gather = super::Gather::frame(units::px::Size::exact(w, h));
-        let Some((warped, jacobian)) = super::warp_lens(gpu, base, &frame, gather, &lens) else {
+        let Some((warped, jacobian)) =
+            pollster::block_on(super::warp_lens(gpu, base, &frame, gather, &lens))
+        else {
             panic!("a bending lens warps");
         };
         frame.reclaim();
@@ -3639,7 +3659,7 @@ mod tests {
     ) -> Option<Vec<u16>> {
         let (sw, sh) = gather.source.raw();
         let frame = Resident::upload(gpu, samples, sw, sh);
-        let gathered = super::warp_lens(gpu, base, &frame, gather, lens);
+        let gathered = pollster::block_on(super::warp_lens(gpu, base, &frame, gather, lens));
         frame.reclaim();
         pollster::block_on(gathered?.0.into_host())
     }

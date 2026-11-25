@@ -422,34 +422,38 @@ pub async fn prepared_on_device(
                 matrix,
             )
             .await;
-            coded.map(|(coded, took_off)| {
-                let drawn = render::base::resize_window(
-                    gpu,
-                    base,
-                    &coded,
-                    resize.region_at,
-                    resize.decoded,
-                    resize.out,
-                    Size::exact(grown.frame.0, grown.frame.1),
-                );
-                coded.reclaim();
-                let (left, top, width, height) = grown.window;
-                let gathered = render::base::gather_and_sharpen(
-                    gpu,
-                    base,
-                    drawn,
-                    render::base::Gather::window(
-                        Size::exact(grown.frame.0, grown.frame.1),
-                        Rect::exact(left, top, width, height),
+            match coded {
+                Some((coded, took_off)) => {
+                    let drawn = render::base::resize_window(
+                        gpu,
+                        base,
+                        &coded,
+                        resize.region_at,
+                        resize.decoded,
                         resize.out,
-                    ),
-                    grown.lens.as_ref(),
-                    request.strengths.sharpen,
-                    sigma,
-                    sharpen_noise,
-                );
-                (gathered, took_off)
-            })
+                        Size::exact(grown.frame.0, grown.frame.1),
+                    );
+                    coded.reclaim();
+                    let (left, top, width, height) = grown.window;
+                    let gathered = render::base::gather_and_sharpen(
+                        gpu,
+                        base,
+                        drawn,
+                        render::base::Gather::window(
+                            Size::exact(grown.frame.0, grown.frame.1),
+                            Rect::exact(left, top, width, height),
+                            resize.out,
+                        ),
+                        grown.lens.as_ref(),
+                        request.strengths.sharpen,
+                        sigma,
+                        sharpen_noise,
+                    )
+                    .await;
+                    Some((gathered, took_off))
+                }
+                None => None,
+            }
         }
     };
     let Some((frame, took_off)) = chained else {

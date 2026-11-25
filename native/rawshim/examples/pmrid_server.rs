@@ -620,8 +620,10 @@ fn sharpened(
                 width: width as u32,
                 height: height as u32,
             };
-            let coded = rawshim::hdr::Cut::from_base(prepared, None, size, amount, sigma, noise)
-                .into_samples();
+            let coded = pollster::block_on(rawshim::hdr::Cut::from_base(
+                prepared, None, size, amount, sigma, noise,
+            ))
+            .into_samples();
             light.extend(coded[..width * height * 3].iter().map(|&code| {
                 let nits = colour::tone::pq_inv::<units::light::SceneNits>(Light::measured(
                     f64::from(code) / f64::from(u16::MAX),

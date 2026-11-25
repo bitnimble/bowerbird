@@ -249,14 +249,14 @@ pub fn cut(
     ))
     .expect("the coding");
     Cutting {
-        cut: rawshim::hdr::Cut::from_base(
+        cut: pollster::block_on(rawshim::hdr::Cut::from_base(
             prepared,
             lens,
             size,
             options.strengths.sharpen,
             sigma,
             sharpen_noise,
-        ),
+        )),
         capture_sigma,
         sigma,
     }

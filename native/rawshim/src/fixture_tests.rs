@@ -314,7 +314,14 @@ fn rendition(
     let crate::job::Cutting::OnDevice(frame) = base.frame else {
         panic!("a whole-frame build leaves its frame on the device")
     };
-    let cut = crate::hdr::Cut::from_base(frame, lens.as_ref(), size, job.sharpen, sigma, noise);
+    let cut = pollster::block_on(crate::hdr::Cut::from_base(
+        frame,
+        lens.as_ref(),
+        size,
+        job.sharpen,
+        sigma,
+        noise,
+    ));
     let gpu = gpu::device().expect("an adapter");
     let grade = scene
         .gpu_grade(cut.width, cut.height, render::grade::Output::Pq)
@@ -2100,14 +2107,14 @@ mod loupe_tile {
                         units::px::Span::<units::px::Sensor>::exact(base.sensor_long),
                         units::px::Span::<units::px::Drawn>::exact(width.max(height)),
                     );
-                    crate::hdr::Cut::from_base(
+                    pollster::block_on(crate::hdr::Cut::from_base(
                         frame,
                         lens.as_ref(),
                         size,
                         job.sharpen,
                         sigma,
                         noise,
-                    )
+                    ))
                 }
             }
         };
@@ -3495,13 +3502,13 @@ mod hdr_grade {
         render::base::code_base(&mut samples, levels, REFERENCE);
         let base = render::base::device(gpu).expect("the base pipelines");
         let resident = colour::resident::Resident::upload(gpu, &samples, width, height);
-        let gathered = render::base::warp_lens(
+        let gathered = pollster::block_on(render::base::warp_lens(
             gpu,
             base,
             &resident,
             render::base::Gather::frame(units::px::Size::exact(width, height)),
             &fitted.lens,
-        )
+        ))
         .expect("the lens stage runs");
         resident.reclaim();
         let lit = pollster::block_on(gathered.0.into_host()).expect("the warped frame maps");
@@ -3876,14 +3883,14 @@ mod hdr_grade {
                 colour::resident::Resident::upload(gpu, source.samples, source.width, source.height)
             };
             let unsharpened = |size| {
-                crate::hdr::Cut::from_base(
+                pollster::block_on(crate::hdr::Cut::from_base(
                     resident(),
                     m.map(|m| &m.lens),
                     size,
                     0.0,
                     render::detail::SharpenSigma::fixed(render::detail::DECONVOLVE_SIGMA),
                     render::detail::SharpenNoise::NONE,
-                )
+                ))
             };
             let shared = unsharpened(large).downscale(small);
             let own = unsharpened(small);
