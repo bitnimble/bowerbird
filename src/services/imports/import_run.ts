@@ -48,10 +48,6 @@ interface Target {
   identical: boolean;
 }
 
-function withName(names: string[], name: string): string[] {
-  return names.length < JOB_NAMES_KEPT ? [...names, name] : names;
-}
-
 /** One press of "Add to library", from its first copy to the scan of what landed. */
 export class ImportRun {
   readonly job: ImportJob;
@@ -205,4 +201,8 @@ function isSameFile(existing: Stats, file: HeldFile): boolean {
     // A library on exFAT, HFS+ or FAT rounds the mtime the copy set, as far as FAT's 2 s.
     Math.abs(existing.mtime.getTime() - file.mtime.getTime()) <= COARSEST_MTIME_MS
   );
+}
+
+function withName(names: string[], name: string): string[] {
+  return names.length < JOB_NAMES_KEPT ? [...names, name] : names;
 }

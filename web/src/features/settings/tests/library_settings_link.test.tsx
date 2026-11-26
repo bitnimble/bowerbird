@@ -219,7 +219,7 @@ test('work started on the server is visible without client action flags', async 
     'exporting 1 photo',
     'refreshing photo details',
     'backing up catalogue',
-    'cleaning up generated files',
+    'removing unused files',
   ])
     expect(screen.getByText(text)).toBeTruthy();
 });

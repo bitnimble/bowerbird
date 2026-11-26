@@ -1,7 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 import { runInAction } from 'mobx';
 import { useEffect } from 'react';
-import { LibrarySchema } from '../../../../../src/schemas/libraries';
 import { type PairedPeer } from '../../../../../src/schemas/replication';
 import { registerDom } from '../../../test_dom';
 import { pairedPeer } from './peer_fixture';
@@ -13,18 +12,7 @@ const { StoresProvider, useReplicationStore } = await import('../../../app/store
 
 afterEach(cleanup);
 
-const LIBRARY = LibrarySchema.parse({
-  id: 'library1',
-  name: 'Reef',
-  root_path: '/fixture/reef',
-  bin_name: 'Bin',
-  ordering: 'taken_asc',
-  last_synced_at: null,
-  photo_count: 0,
-  missing_photo_count: 0,
-  unavailable_photo_count: 0,
-  rendered_photo_count: 0,
-});
+const LIBRARY = { id: 'library1', name: 'Reef', read_only: false };
 
 const PEER = pairedPeer();
 

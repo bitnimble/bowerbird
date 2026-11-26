@@ -99,7 +99,8 @@ export class PhotoEditsService {
   }
 
   /**
-   * Fills the camera match into a photo with no document, or one a merge wrote that awaits it.
+   * Fills the camera match into a photo with no document, or one import or a merge wrote that
+   * awaits it.
    *
    * Answers the checkpoint after it, which an editor open on the photo takes as what it opened on.
    */

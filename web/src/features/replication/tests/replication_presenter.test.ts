@@ -16,10 +16,13 @@ import { blobsApi } from '../../../api/blobs';
 import { photoEditsApi } from '../../../api/photo_edits';
 import { replicationApi } from '../../../api/replication';
 import { ApiError } from '../../../api/request';
+import { restoreApiAfterTests } from '../../../test_api';
 import { LibrariesStore } from '../../libraries/libraries_store';
 import { ReplicationPresenter } from '../replication_presenter';
 import { ReplicationStore } from '../replication_store';
 import { pairedPeer } from './peer_fixture';
+
+restoreApiAfterTests();
 
 const PEER = pairedPeer({ peer_id: 'peer000000000001', name: 'Macbook' });
 

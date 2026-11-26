@@ -1547,15 +1547,10 @@ impl HeldRaw {
         camera_match: fit::hdr::CameraMatch,
     ) -> crate::tile::TileRequest {
         request.sensor_long = self.held.as_ref().map(decode::Held::picture_long);
-        if camera_match != fit::hdr::CameraMatch::LensAndColour {
-            request.photo_analysis = request.photo_analysis.as_deref().map(|bytes| {
-                let Some(mut stored) = fit::photo_analysis::decode(bytes) else {
-                    return bytes.to_vec();
-                };
-                stored.from_raw.matched = camera_match.apply(stored.from_raw.matched);
-                fit::photo_analysis::encode(&stored)
-            });
-        }
+        request.photo_analysis = request
+            .photo_analysis
+            .as_deref()
+            .map(|analysis| crate::job::with_camera_match(analysis, camera_match));
         request
     }
 

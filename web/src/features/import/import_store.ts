@@ -11,7 +11,7 @@ import type { PhotoFormat } from '../../../../src/schemas/photos';
 import type { Shoot } from '../../../../src/schemas/shoots';
 import { visibleRows, type Span } from '../../ui/virtual_rows';
 import type { LibrariesStore } from '../libraries/libraries_store';
-import { dayDensities, isoDay } from '../photos/grid/photo_filters';
+import { dayDensities, distinctSorted, isoDay } from '../photos/grid/photo_filters';
 import { buildEntries, filenameOf, type ImportEntry, isRawFormat } from './import_entries';
 
 export const IMPORT_TILE = 180;
@@ -91,11 +91,11 @@ export class ImportStore {
   }
 
   @computed get cameraModelOptions(): string[] {
-    return this.modelOptions((header) => header.camera_model);
+    return distinctSorted([...this.headers.values()].map((header) => header.camera_model));
   }
 
   @computed get lensModelOptions(): string[] {
-    return this.modelOptions((header) => header.lens_model);
+    return distinctSorted([...this.headers.values()].map((header) => header.lens_model));
   }
 
   @computed get days(): string[] {
@@ -170,15 +170,6 @@ export class ImportStore {
 
   isInLibrary(entry: ImportEntry): boolean {
     return entry.files.every((file) => this.inLibrary.has(file.id));
-  }
-
-  private modelOptions(model: (header: ImportHeader) => string | null): string[] {
-    const models = new Set<string>();
-    for (const header of this.headers.values()) {
-      const value = model(header);
-      if (value != null) models.add(value);
-    }
-    return [...models].sort((a, b) => a.localeCompare(b));
   }
 
   // Until its header lands, a file is dated by its mtime and passes the camera and lens ticks.

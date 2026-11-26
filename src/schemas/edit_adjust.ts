@@ -33,7 +33,9 @@ export function adjustOf(doc: EditDoc): JobAdjust {
   };
 }
 
-/** `doc` with the camera match filled in: a photo's first document, or one a merge wrote. */
+/**
+ * `doc` with the camera match filled in: a photo's first document, or one import or a merge wrote.
+ */
 export function withCameraMatch(doc: EditDoc, tone: CameraTone): EditDoc {
   return { ...doc, ...asEdits(tone), awaitsCameraMatch: false };
 }

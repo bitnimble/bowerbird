@@ -34,9 +34,9 @@ CREATE TABLE stacks (
 );
 ```
 
-`origin` protects manual stacks from detection re-runs (§19.4.3). Threshold
-changes may reform auto stacks, but must preserve deliberately dissimilar manual
-members, such as two lenses on one subject.
+`origin` protects manual stacks from detection re-runs (§19.4.3). A re-run may
+reform auto stacks, but must preserve deliberately dissimilar manual members,
+such as two lenses on one subject.
 
 On `photos`: `stack_id`, `descriptor` (a BLOB, §19.3), and `stack_state`, which
 is the three answers to "is this photo in a stack?"
@@ -144,9 +144,9 @@ other. A stack a _person_ made may still span shoots: that is them saying so.
 The clique requirement bounds chaining: scene drift eventually stops matching
 the first frame, ending the stack. Largest stack in the labelled folder: seven.
 
-Each pass rebuilds every `auto` stack: higher similarity splits, lower similarity
-merges. Departing members return to `none`, not `unstacked`; detection changing
-its result is not a human rejection.
+Each pass rebuilds every `auto` stack, so a photo arriving beside a stack joins
+it and a rebuilt descriptor can move one. Departing members return to `none`,
+not `unstacked`; detection changing its result is not a human rejection.
 
 Cost is `n * s` where s is the size of the stack being built, never `n^2`, and
 not a function of the window at all. Measured at 23k comparisons per second per

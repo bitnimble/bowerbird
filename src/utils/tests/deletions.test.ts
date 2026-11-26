@@ -3,7 +3,6 @@ import { randomBytes } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -11,7 +10,6 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { config } from '../../config';
 import type { BlobVerifyResponse } from '../../schemas/blobs';
@@ -30,18 +28,7 @@ import {
   unlinkMovedFile,
 } from '../deletions';
 import { contentHash } from '../hash';
-import { NEVER_ASKED } from './library_tree_test_helpers';
-
-function withTmp(run: (root: string) => Promise<void> | void): () => Promise<void> {
-  return async () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'bb-del-'));
-    try {
-      await run(root);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  };
-}
+import { NEVER_ASKED, withRoot } from './library_tree_test_helpers';
 
 const SHOT_AT = new Date('2026-03-04T05:06:07.000Z');
 
@@ -61,7 +48,7 @@ function shaped(
 describe('deleteImportStaging', () => {
   it(
     'removes what a copy was writing',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const staging = path.join(root, 'DSC1.ARW.abcdefgh12345678.tmp');
       writeFileSync(staging, 'partial');
 
@@ -74,7 +61,7 @@ describe('deleteImportStaging', () => {
   it.each(['DSC1.ARW', 'notes.abcdefgh12345678.tmp', 'DSC1.ARW.bak.tmp'])(
     'refuses %s, and leaves it',
     (name) =>
-      withTmp(async (root) => {
+      withRoot(async (root) => {
         const file = path.join(root, name);
         writeFileSync(file, 'theirs');
 
@@ -88,7 +75,7 @@ describe('deleteImportStaging', () => {
 describe('deleteDraft', () => {
   it(
     'removes a whole draft directory, which is the one generated tree reaped as a unit',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const draft = path.join(root, 'drafts', 'aaa,bbb');
       mkdirSync(draft, { recursive: true });
       writeFileSync(path.join(draft, '0.avif'), '');
@@ -103,7 +90,7 @@ describe('deleteDraft', () => {
 
   it(
     'refuses anything but one entry inside drafts, and a draft holding an original',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const shoot = path.join(root, 'Trip');
       mkdirSync(shoot, { recursive: true });
       writeFileSync(path.join(shoot, 'a.arw'), 'raw');
@@ -126,7 +113,7 @@ describe('deleteDraft', () => {
 describe('deleteGeneratedFile', () => {
   it(
     'removes a rendition under the data directory',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const file = path.join(root, 'renditions', 'grid', 'p1.avif');
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, '');
@@ -137,7 +124,7 @@ describe('deleteGeneratedFile', () => {
 
   it(
     'refuses anything outside the generated directories',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const raw = path.join(root, 'a.arw');
       writeFileSync(raw, 'raw');
       await expect(deleteGeneratedFile(root, raw)).rejects.toThrow(/not a generated file/);
@@ -151,7 +138,7 @@ describe('deleteGeneratedFile', () => {
 
   it(
     'refuses an original that has been placed under a generated directory',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const raw = path.join(root, 'renditions', 'grid', 'a.ARW');
       mkdirSync(path.dirname(raw), { recursive: true });
       writeFileSync(raw, 'raw');
@@ -162,7 +149,7 @@ describe('deleteGeneratedFile', () => {
 
   it(
     'refuses a traversal back out of the data directory',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const escape = path.join(root, 'renditions', '..', '..', 'a.arw');
       await expect(deleteGeneratedFile(root, escape)).rejects.toThrow(/not a generated file/);
     }),
@@ -172,7 +159,7 @@ describe('deleteGeneratedFile', () => {
 describe('deleteUpdateStaging', () => {
   it(
     'removes the scratch directory it was asked for, and only that one',
-    withTmp(async (home) => {
+    withRoot(async (home) => {
       for (const name of ['download', 'staged']) {
         mkdirSync(path.join(home, name), { recursive: true });
         writeFileSync(path.join(home, name, 'file'), '');
@@ -229,7 +216,7 @@ describe('deleteDataDirectory', () => {
 describe('moveOriginal', () => {
   it(
     'moves to a free name, keeping the bytes and the mtime and leaving no staging file',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const [card, copy] = shaped(root);
 
       expect(await moveOriginal(card, copy)).toBe(true);
@@ -243,7 +230,7 @@ describe('moveOriginal', () => {
 
   it(
     'carries a file bigger than one read',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const bytes = randomBytes(9 * 1024 * 1024);
       const [card, copy] = shaped(root, bytes);
 
@@ -255,7 +242,7 @@ describe('moveOriginal', () => {
 
   it(
     'never hashes the source apart from the copy',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const [card, copy] = shaped(root);
       const opened = spyOn(Bun, 'file');
       try {
@@ -269,7 +256,7 @@ describe('moveOriginal', () => {
 
   it(
     'keeps the source and lands nothing when the read-back differs from what was read',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const [card, copy] = shaped(root);
       const corrupted = path.join(root, 'corrupted');
       writeFileSync(corrupted, 'BAD');
@@ -289,7 +276,7 @@ describe('moveOriginal', () => {
 
   it(
     'refuses a source that is not there',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const [card, copy] = shaped(root, 'RAW', 'RAW');
       rmSync(card);
 
@@ -302,7 +289,7 @@ describe('moveOriginal', () => {
 
   it(
     'deletes the source when the destination already holds the same bytes',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const [card, copy] = shaped(root, 'RAW', 'RAW');
 
       expect(await moveOriginal(card, copy)).toBe(true);
@@ -314,7 +301,7 @@ describe('moveOriginal', () => {
 
   it(
     'refuses a directory for either path',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const [card, copy] = shaped(root, 'RAW', 'RAW');
       const folder = path.join(root, 'folder');
       mkdirSync(folder);
@@ -327,7 +314,7 @@ describe('moveOriginal', () => {
 
   it(
     'refuses a destination of the same size holding other bytes',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const [card, copy] = shaped(root, 'RAW', 'BAD');
 
       await expect(moveOriginal(card, copy)).rejects.toThrow(/does not match/);
@@ -338,7 +325,7 @@ describe('moveOriginal', () => {
 
   it(
     'refuses a path given as its own destination',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const [card] = shaped(root);
 
       await expect(moveOriginal(card, card)).rejects.toThrow(/is the same file/);
@@ -350,7 +337,7 @@ describe('moveOriginal', () => {
 describe('copyOriginal', () => {
   it(
     'leaves the source, and refuses to replace what holds the name',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const [card, copy] = shaped(root);
 
       await copyOriginal(card, copy);
@@ -377,7 +364,7 @@ describe('deleteEvictedOriginal', () => {
 
   it(
     'deletes once the local file and a matching peer both answer',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const raw = rawOf(root);
       const hash = await contentHash(raw);
       const granted: string[] = [];
@@ -397,7 +384,7 @@ describe('deleteEvictedOriginal', () => {
 
   it(
     'refuses a local file that no longer hashes what was recorded, before asking the peer',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const raw = rawOf(root, 'edited');
 
       await expect(
@@ -411,7 +398,7 @@ describe('deleteEvictedOriginal', () => {
     ['holds nothing', { held: false }],
     ['holds other bytes', { held: true, content_hash: 'other' }],
   ])('refuses when the peer %s', (_, answer) =>
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const raw = rawOf(root);
 
       await expect(
@@ -423,7 +410,7 @@ describe('deleteEvictedOriginal', () => {
 
   it(
     'keeps the file when the peer cannot be asked',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const raw = rawOf(root);
 
       await expect(
@@ -459,7 +446,7 @@ describe('deleteBackedUpOriginal', () => {
 
   it(
     'gives up the local copy once both files hash what the catalogue recorded',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const { raw, copy } = await backedUp(root, 'RAW', 'RAW');
 
       const granted: string[] = [];
@@ -475,7 +462,7 @@ describe('deleteBackedUpOriginal', () => {
 
   it(
     'refuses when the backup holds nothing at the path it was told',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const { raw, copy } = await backedUp(root, 'RAW', 'RAW');
       const hash = await contentHash(copy);
       rmSync(copy);
@@ -489,7 +476,7 @@ describe('deleteBackedUpOriginal', () => {
 
   it(
     'refuses when the copy on the backup has rotted under the record of it',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const { raw, copy } = await backedUp(root, 'RAW', 'RAW');
       const hash = await contentHash(copy);
       writeFileSync(copy, 'half a RAW');
@@ -506,7 +493,7 @@ describe('deleteBackedUpOriginal', () => {
   // up would lose the only copy of what is actually on this disk.
   it(
     'refuses when the local copy is no longer the one that was backed up',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const { raw, copy } = await backedUp(root, 'RAW two', 'RAW');
 
       await expect(
@@ -524,7 +511,7 @@ describe('deleteBackedUpOriginal', () => {
 
   it(
     'refuses a target outside the library it was given',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const { raw, copy } = await backedUp(root, 'RAW', 'RAW');
 
       await expect(
@@ -544,7 +531,7 @@ describe('deleteBackedUpOriginal', () => {
 describe('unlinkMovedFile', () => {
   it(
     'refuses to remove the source when the destination never appeared',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const from = path.join(root, 'a.arw');
       writeFileSync(from, 'raw');
       await expect(unlinkMovedFile(from, path.join(root, 'Bin', 'a.arw'))).rejects.toThrow(
@@ -556,7 +543,7 @@ describe('unlinkMovedFile', () => {
 
   it(
     'removes the source of a copy that reads back the same',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const from = path.join(root, 'a.arw');
       const to = path.join(root, 'b.arw');
       writeFileSync(from, 'raw');
@@ -570,7 +557,7 @@ describe('unlinkMovedFile', () => {
 
   it(
     'refuses a destination holding other bytes',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const from = path.join(root, 'a.arw');
       const to = path.join(root, 'b.arw');
       writeFileSync(from, 'raw');
@@ -583,7 +570,7 @@ describe('unlinkMovedFile', () => {
 
   it(
     'refuses a path given as its own destination',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const from = path.join(root, 'a.arw');
       writeFileSync(from, 'raw');
 
@@ -596,7 +583,7 @@ describe('unlinkMovedFile', () => {
 describe('deleteEmptyStagingDirectory', () => {
   it(
     'removes only an empty staging directory, preserving partials and originals',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const dir = path.join(root, '.bowerbird-staging');
       const partial = path.join(dir, 'p1.partial');
       mkdirSync(dir);
@@ -619,7 +606,7 @@ describe('deleteEmptyStagingDirectory', () => {
 
   it(
     'refuses other directories and leaves a file occupying the staging path',
-    withTmp(async (root) => {
+    withRoot(async (root) => {
       const dir = path.join(root, '.bowerbird-staging');
       await expect(deleteEmptyStagingDirectory(root)).rejects.toThrow(
         'not a blob staging directory',

@@ -74,7 +74,7 @@ export function isOptional(stage: RenderStage): stage is OptionalStage {
 }
 
 /** The renditions a benchmark measures stages for (§10.1). */
-export const RENDERED_RENDITIONS = ['full', 'max'] as const;
+const RENDERED_RENDITIONS = ['full', 'max'] as const;
 export const RenderedRenditionSchema = z.enum(RENDERED_RENDITIONS);
 export type RenderedRendition = z.infer<typeof RenderedRenditionSchema>;
 

@@ -319,7 +319,7 @@ test('failed restoration keeps the persisted restore counts when live progress h
   const dialog = screen.getByRole('dialog', { name: 'Remove backup folder "Backup"?' });
   expect(
     within(dialog)
-      .getAllByText('Restored 1 original.')
+      .getAllByText('Restored 1 original')
       .some((element) => element.closest('details') == null),
   ).toBe(true);
   expect(within(dialog).getByText("We couldn't restore 2 originals.")).toBeTruthy();

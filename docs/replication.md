@@ -159,7 +159,7 @@ requires every seed to leave every binned photo a destination.
 | `shoots`        | `shoot`: `name`, `description`, `ordering`, `parent_id`. `shoot.folder`: `folder_path`. `shoot.hidden`: `is_hidden`. Each on its own stamp                                          | `folder_dev`, `folder_ino`, `folder_birthtime` (disk identity is per-disk)                                                                                                                          |
 | `folder_rules`  | one stamp per row                                                                                                                                                                   | none                                                                                                                                                                                                |
 | `shoot_banners` | one stamp per row                                                                                                                                                                   | none                                                                                                                                                                                                |
-| `libraries`     | one stamp over `name`, `ordering`, `include_subfolders`, `bin_name`, `auto_stack`                                             | `root_path`, `read_only`, `bin_dev/ino/birthtime`, `last_synced_at`, `rendition_source`, `rendition_hdr` (what to build is a per-device choice; a laptop may build SDR where the server builds HDR) |
+| `libraries`     | one stamp over `name`, `ordering`, `include_subfolders`, `include_non_raw`, `bin_name`, `auto_stack`                                                                                | `root_path`, `read_only`, `bin_dev/ino/birthtime`, `last_synced_at`, `rendition_source`, `rendition_hdr` (what to build is a per-device choice; a laptop may build SDR where the server builds HDR) |
 | `labels`        | `label`: `name`, `colour`. `label.position`: `position`. Each on its own stamp, so a reorder, which rewrites every label's position at once, cannot clobber a rename made elsewhere | none                                                                                                                                                                                                |
 | `photo_labels`  | one stamp per row, like `stack_members`: the row _is_ the labelling, and a removal is a tombstone                                                                                   | none                                                                                                                                                                                                |
 | `settings`      | not replicated: per-install (HDR viewing on a device that can't, backup schedule)                                                                                                   | everything                                                                                                                                                                                          |
@@ -440,11 +440,11 @@ Candidate rows still replicate where deliverable, including to peers knowing nei
 Accepted asymmetry, by design: a two-hour session loses _provisional rendering_ to a one-slider
 tweak made later on another device; nothing is lost, both candidates sit in the conflict entry.
 
-**A person's edit beats the camera match, whatever the stamps.** The camera match and a merge's
-framing write `source = 'auto'` with no session; anything a person or a sidecar writes makes the
-row `source = 'user'`, for good. Merge compares `source` before stamps: `user` over `auto` in either
-direction, the same source by last-write-wins as above. An `auto` row has no session, so it never
-parks a conflict. The order `(source, stamp)` is total, so peers converge.
+**A person's edit beats the camera match, whatever the stamps.** Import's defaults, the camera
+match and a merge's framing write `source = 'auto'` with no session; anything a person or a sidecar
+writes makes the row `source = 'user'`, for good. Merge compares `source` before stamps: `user`
+over `auto` in either direction, the same source by last-write-wins as above. An `auto` row has no
+session, so it never parks a conflict. The order `(source, stamp)` is total, so peers converge.
 
 Displacing a newer `auto` row with an older `user` one moves the row's stamp backwards. The log
 only moves forward on its own, and would go on advertising the match's stamp, which every peer

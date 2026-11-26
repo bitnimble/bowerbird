@@ -110,7 +110,7 @@ pub struct Admitted {
 /// What `block` writes, for `every_uniform_is_the_size_its_shader_reads`, which holds it against the struct its own shader
 /// declares.
 #[cfg(test)]
-pub fn params_block() -> usize {
+pub(crate) fn params_block() -> usize {
     std::mem::size_of::<Block>()
 }
 

@@ -35,7 +35,7 @@ interface Row {
   source: EditSource;
 }
 
-/** Who wrote a document: `auto` where nothing but the camera match or a merge has. */
+/** Who wrote a document: `auto` where only import's defaults, the camera match or a merge has. */
 export type EditSource = 'user' | 'auto';
 
 /**
@@ -123,9 +123,9 @@ export class PhotoEditsRepository {
   }
 
   /**
-   * Fills the camera match into a photo with no document, or one a merge wrote that awaits it.
-   * Null anywhere else: nothing automatic writes over what a person or a sidecar set. Otherwise
-   * the new state and the stamp the document was written from.
+   * Fills the camera match into a photo with no document, or one import or a merge wrote that
+   * awaits it. Null anywhere else: nothing automatic writes over what a person or a sidecar set.
+   * Otherwise the new state and the stamp the document was written from.
    */
   applyCameraMatch(
     photoId: string,

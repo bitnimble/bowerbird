@@ -84,7 +84,7 @@ export function resetTo<T>(
 
 // A fractional step is what says the field takes decimals, and "1" beside a 0.05
 // step reads as a whole-number setting that has run out of range.
-export function showNumber(value: number, step?: number): string {
+function showNumber(value: number, step?: number): string {
   if (step == null || Number.isInteger(step) || !Number.isInteger(value)) return String(value);
   return value.toFixed(1);
 }

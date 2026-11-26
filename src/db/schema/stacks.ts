@@ -9,9 +9,9 @@ export const STACK_ORIGINS = ['auto', 'manual', 'bracket'] as const;
 // a stack transcends the shoots and albums its members happen to sit in.
 //
 // The origin column is load-bearing rather than informational. Detection re-runs over
-// already-stacked photos so that changing the threshold re-forms stacks, and without it that pass
-// would dissolve a manual stack whose members are not alike, which is the case manual stacking
-// exists for. A human touching a stack makes it 'manual' and detection lets it be.
+// already-stacked photos so that a photo arriving beside a stack joins it, and without it that
+// pass would dissolve a manual stack whose members are not alike, which is the case manual
+// stacking exists for. A human touching a stack makes it 'manual' and detection lets it be.
 //
 // 'bracket' is a capture the camera ran as one - a pixel-shift burst, an exposure bracket - grouped
 // off the frames' own metadata (BracketsService): exactly its frames, which perceptual detection

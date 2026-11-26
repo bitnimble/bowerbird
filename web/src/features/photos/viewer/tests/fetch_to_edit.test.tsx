@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { type Transfer } from '../../../../../../src/schemas/blobs';
 import { type OriginalElsewhere, type PhotoDetail } from '../../../../../../src/schemas/photos';
 import { PathSegment, route } from '../../../../../../src/schemas/route';
+import { restoreApiAfterTests } from '../../../../test_api';
 import { registerDom } from '../../../../test_dom';
 
 registerDom();
@@ -14,6 +15,7 @@ const { StoresProvider, useViewerStore } = await import('../../../../app/stores_
 const { DetailNav } = await import('../detail_nav');
 const { detailMode, editPath } = await import('../detail_mode');
 
+restoreApiAfterTests();
 afterEach(cleanup);
 
 const VIEWER = route(PathSegment.photos(), 'p1');

@@ -71,7 +71,7 @@ test('asks before deleting a label that is on photos, quoting how many', async (
 
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Delete Keeper' })));
   const question = screen.getByRole('dialog', { name: 'Delete Keeper?' });
-  expect(question.textContent).toContain("It's on 3 photos.");
+  expect(question.textContent).toContain("It's on 3 photos");
   await act(async () => fireEvent.click(within(question).getByRole('button', { name: 'Cancel' })));
   expect(screen.queryByRole('dialog', { name: 'Delete Keeper?' })).toBeNull();
   expect(names()).toEqual(['Keeper', 'Print']);

@@ -1295,7 +1295,7 @@ fn repaired(cut: &hdr::Cut, job: &Job) -> Result<(), String> {
     .map(drop)
 }
 
-fn with_camera_match(analysis: &[u8], camera_match: fit::hdr::CameraMatch) -> Vec<u8> {
+pub(crate) fn with_camera_match(analysis: &[u8], camera_match: fit::hdr::CameraMatch) -> Vec<u8> {
     if camera_match == fit::hdr::CameraMatch::LensAndColour {
         return analysis.to_vec();
     }

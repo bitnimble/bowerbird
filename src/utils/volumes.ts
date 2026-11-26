@@ -1,6 +1,7 @@
 import { lstat, readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { ImportVolume } from '../schemas/imports';
+import { unescapeOctal } from './fstype';
 
 const LINUX_MOUNT_ROOTS = ['/media/', '/run/media/', '/mnt/'];
 const MAC_VOLUMES_DIR = '/Volumes';
@@ -25,10 +26,7 @@ export function linuxVolumes(mounts: string): ImportVolume[] {
   for (const line of mounts.split('\n')) {
     const field = line.split(' ')[1];
     if (field == null) continue;
-    // mounts escapes spaces and the like as octal, so `/media/me/EOS\040R5` is `EOS R5`.
-    const mountPoint = field.replace(/\\(\d{3})/g, (_, octal: string) =>
-      String.fromCharCode(parseInt(octal, 8)),
-    );
+    const mountPoint = unescapeOctal(field);
     if (!LINUX_MOUNT_ROOTS.some((root) => mountPoint.startsWith(root))) continue;
     volumes.push({ name: path.basename(mountPoint), path: mountPoint });
   }

@@ -41,8 +41,7 @@ export const SyncedDevicesPanel = observer(function SyncedDevicesPanel({
         <div {...stylex.props(styles.originals)}>
           <OriginalsChoice
             keeps={store.syncsOriginals(library.id)}
-            disabled={library.read_only}
-            tooltip={library.read_only ? BulkBarStrings.libraryIsReadOnly() : undefined}
+            disabledReason={library.read_only ? BulkBarStrings.libraryIsReadOnly() : undefined}
             onChange={(keeps) => void replication.setSyncOriginals(library.id, keeps)}
           />
         </div>

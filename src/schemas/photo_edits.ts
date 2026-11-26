@@ -194,8 +194,9 @@ export const EditDocSchema = z
     colourProfile: ColourProfileSchema.default('matched'),
     colourNodes: z.array(ColourNodeSchema).max(COLOUR_NODES_MAX).default([]),
     /**
-     * Set on a document a merge wrote, until the camera match fills in its exposure, saturation
-     * and curve: meanwhile each of the three still at its default renders as the camera's.
+     * Set on the defaults import or a merge starts a photo at, until the camera match fills in its
+     * exposure, saturation and curve: meanwhile each of the three still at its default renders as
+     * the camera's.
      */
     awaitsCameraMatch: z.boolean().default(false),
 

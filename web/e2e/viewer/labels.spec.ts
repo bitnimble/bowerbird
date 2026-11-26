@@ -98,7 +98,7 @@ test('a question asked over the edit dialog closes alone, and its answer acts', 
   const question = page.getByRole('dialog', { name: 'Delete Sky?' });
 
   await dialog.getByRole('button', { name: 'Delete Sky' }).click();
-  await expect(question).toContainText("It's on 1 photo.");
+  await expect(question).toContainText("It's on 1 photo");
   await page.keyboard.press('Escape');
   await expect(question).toHaveCount(0);
   await expect(dialog).toBeVisible();

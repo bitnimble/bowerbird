@@ -12,7 +12,6 @@ export const ImportPageStrings = {
   shoot: () => 'Shoot',
   libraryRoot: () => 'Library root',
   newShoot: () => 'New shoot',
-  newShootName: () => 'Shoot name',
   scan: () => 'Scan',
   scanning: () => 'Scanning',
   noWritableLibrary: () => 'No library to add to',

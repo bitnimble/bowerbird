@@ -86,6 +86,6 @@ function contains(mountPoint: string, absPath: string): boolean {
 
 // A mount point holding a space arrives as `\040`, and a path that is not decoded
 // matches nothing.
-function unescapeOctal(field: string): string {
+export function unescapeOctal(field: string): string {
   return field.replace(/\\(\d{3})/g, (_, octal: string) => String.fromCharCode(parseInt(octal, 8)));
 }

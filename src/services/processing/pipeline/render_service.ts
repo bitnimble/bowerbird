@@ -19,7 +19,7 @@ import type {
   RenditionSource,
   RenditionWritten,
 } from '../workers/processing_types';
-import { type RenderTiming, type RenderedRendition } from '../../../schemas/render_stages';
+import type { RenderTiming, RenderedRendition } from '../../../schemas/render_stages';
 import type { RenderTimingsFile } from '../renditions/render_timings_file';
 import { RenderTargets } from './render_targets';
 import { RenderBenchmark } from './render_benchmark';

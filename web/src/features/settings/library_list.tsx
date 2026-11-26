@@ -12,7 +12,7 @@ import {
   Settings as SettingsIcon,
   Trash2,
 } from 'lucide-react';
-import { type Library } from '../../../../src/schemas/libraries';
+import { DEFAULT_BIN_NAME, type Library } from '../../../../src/schemas/libraries';
 import type { Activity } from '../../../../src/schemas/activity';
 import { PathSegment, route } from '../../../../src/schemas/route';
 import { canRevealFile } from '../../api/transport';
@@ -269,7 +269,10 @@ const LibraryTile = observer(function LibraryTile({ library }: { library: Librar
           <LibrariesError />
           <DialogColumns>
             <div>
-              <LibraryPanels library={library} thin={thin} />
+              {!thin && <FolderSettings library={library} />}
+              <RenditionSettings library={library} />
+              {!thin && <StackSettings library={library} />}
+              <AdvancedLibrarySettings library={library} thin={thin} />
             </div>
             <div>
               {!thin && (
@@ -321,23 +324,6 @@ const LibraryName = observer(function LibraryName({ library }: { library: Librar
   );
 });
 
-const LibraryPanels = observer(function LibraryPanels({
-  library,
-  thin,
-}: {
-  library: Library;
-  thin: boolean;
-}): JSX.Element {
-  return (
-    <>
-      {!thin && <FolderSettings library={library} />}
-      <RenditionSettings library={library} />
-      {!thin && <StackSettings library={library} />}
-      <AdvancedLibrarySettings library={library} thin={thin} />
-    </>
-  );
-});
-
 const FolderSettings = observer(function FolderSettings({
   library,
 }: {
@@ -378,7 +364,7 @@ const AdvancedLibrarySettings = observer(function AdvancedLibrarySettings({
                 void libraries.setReadOnly(
                   library.id,
                   e.currentTarget.checked,
-                  library.bin_name ?? 'Bin',
+                  library.bin_name ?? DEFAULT_BIN_NAME,
                 )
               }
             />
@@ -496,13 +482,13 @@ const BinNameField = observer(function BinNameField({
   library: Library;
 }): JSX.Element {
   const { libraries } = usePresenters();
-  const [draft, setDraft] = useState(library.bin_name ?? 'Bin');
-  useEffect(() => setDraft(library.bin_name ?? 'Bin'), [library.bin_name]);
+  const [draft, setDraft] = useState(library.bin_name ?? DEFAULT_BIN_NAME);
+  useEffect(() => setDraft(library.bin_name ?? DEFAULT_BIN_NAME), [library.bin_name]);
 
   function commit(): void {
     const next = draft.trim();
     if (next === '' || next === library.bin_name) {
-      if (next === '') setDraft(library.bin_name ?? 'Bin');
+      if (next === '') setDraft(library.bin_name ?? DEFAULT_BIN_NAME);
       return;
     }
     void libraries.setBinName(library.id, next);

@@ -179,7 +179,7 @@ fn params_bytes(width: usize, height: usize, blocks: usize) -> Vec<u8> {
 
 /// The block's length, for the layout test.
 #[cfg(test)]
-pub fn params_block() -> usize {
+pub(crate) fn params_block() -> usize {
     params_bytes(1, 1, 1).len()
 }
 

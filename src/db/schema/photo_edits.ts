@@ -33,7 +33,8 @@ export const photoEdits = sqliteTable(
     // (docs/replication.md §5.3). NULL reads as plain last-write-wins.
     sessionId: text('session_id'),
     chain: text('chain'),
-    // `auto` where only the camera match has written the row; a replica of it never beats `user`.
+    // `auto` where only import's defaults, the camera match or a merge has written the row; a
+    // replica of it never beats `user`.
     source: text('source').notNull().default('user'),
   },
   (t) => [check('photo_edits_source', oneOf(t.source, ['user', 'auto']))],

@@ -23,6 +23,7 @@ import { Text } from '../../ui/text';
 import { TextField } from '../../ui/text_field';
 import { color, size } from '../../ui/tokens.stylex';
 import { FolderBrowser } from '../browse/folder_browser';
+import { AddShootStrings } from '../shoots/add_shoot_dialog.strings';
 import { filenameOf, type ImportEntry } from './import_entries';
 import { ImportFilterMenu } from './import_filter_menu';
 import { ImportPageStrings } from './import_page.strings';
@@ -67,7 +68,6 @@ const styles = stylex.create({
     right: 0,
     display: 'flex',
   },
-  rowGap: (gap: number) => ({ gap: `${gap}px` }),
   tileEdge: (edge: number) => ({ width: `${edge}px`, height: `${edge}px` }),
   tile: {
     position: 'relative',
@@ -222,8 +222,8 @@ const ImportOptions = observer(function ImportOptions(): JSX.Element {
         {choice.kind === 'new' && (
           <TextField
             verbatim
-            label={ImportPageStrings.newShootName()}
-            placeholder={ImportPageStrings.newShootName()}
+            label={AddShootStrings.shootName()}
+            placeholder={AddShootStrings.shootName()}
             value={store.newShootName}
             onChange={imports.setNewShootName}
           />
@@ -396,8 +396,8 @@ const ImportGrid = observer(function ImportGrid(): JSX.Element {
         {rows.map((row) => (
           <div
             key={row}
-            {...stylex.props(styles.row, styles.rowGap(IMPORT_TILE_GAP))}
-            style={{ top: row * store.rowHeight, height: IMPORT_TILE }}
+            {...stylex.props(styles.row)}
+            style={{ top: row * store.rowHeight, height: IMPORT_TILE, gap: IMPORT_TILE_GAP }}
           >
             {store.entries.slice(row * store.columns, (row + 1) * store.columns).map((entry) => (
               <ImportTile key={entry.key} entry={entry} />

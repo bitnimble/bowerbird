@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Hono } from 'hono';
 import { AppError } from '../../errors';
-import { dustSettings } from '../../schemas/dust_settings';
 import type { Job } from '../../schemas/jobs';
 import { PathSegment, route } from '../../schemas/route';
 import type { Originals } from '../../services/blobs/originals';
@@ -100,15 +99,6 @@ export class QualityCheckApi {
           encodeMs = await this.encode(library.id, photo.id, file, {
             rawFilePath,
             ...metered,
-            // The photograph's own, which is the document's default: this page compares
-            // quantizers against what the library actually ships, and a denoise named here
-            // would be a strength no rendition of this photograph is ever taken at.
-            denoiseLuminance: null,
-            denoiseColour: null,
-            // Off, for the same reason: this page compares quantizers, and a correction that
-            // removed a few discs from whichever photograph was chosen is a second variable.
-            dust: dustSettings(undefined),
-            geometry: { crop: [0, 0, 1, 1], angleDegrees: 0, rotate: 0, keystone: null },
             grade: {
               referenceWhiteNits: settings.hdr_reference_white_nits,
               whiteQuantile: settings.hdr_white_quantile,

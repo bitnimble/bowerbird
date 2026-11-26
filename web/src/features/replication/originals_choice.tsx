@@ -14,16 +14,14 @@ const OPTIONS: Option<Originals>[] = [
 export function OriginalsChoice({
   keeps,
   onChange,
-  disabled,
-  tooltip,
+  disabledReason,
 }: {
   keeps: boolean;
   onChange: (keeps: boolean) => void;
-  disabled?: boolean;
-  tooltip?: string;
+  disabledReason?: string;
 }): JSX.Element {
   return (
-    <Field tooltip={tooltip}>
+    <Field tooltip={disabledReason}>
       <Text variant="label" as="span">
         {OriginalsChoiceStrings.keepOnThisDevice()}
       </Text>
@@ -34,7 +32,7 @@ export function OriginalsChoice({
         options={OPTIONS}
         value={keeps ? 'raws' : 'thumbnails'}
         onChange={(value) => onChange(value === 'raws')}
-        disabled={disabled}
+        disabled={disabledReason != null}
       />
     </Field>
   );
