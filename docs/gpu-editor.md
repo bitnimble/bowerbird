@@ -133,6 +133,9 @@ what it holds (`beforeReload`, `EditPresenter.flush`) and reloads. The next work
 to `splitBands`, which cuts the bands dispatched from each 8 times smaller per loss
 (`native/gpu/src/dispatch.rs`). Every dispatch is its own submission, and one that follows the
 picture's size runs as bands sized to about 50ms, so Windows' 2s watchdog (TDR) is not reached.
+A kernel's first band is a probe whose timestamps `Recording::banded` awaits before sizing the rest,
+in the browser as natively. The per-frame draw cannot await, so its passes (`banded_now`) are
+sized blind until a timing lands.
 
 Page retains open header for the panel. Its `stage_resolution.ts` decides backing-store
 dimensions from layout size and device pixel ratio.

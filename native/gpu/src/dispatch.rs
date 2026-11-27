@@ -14,9 +14,10 @@ pub const BAND_MS: f64 = 50.0;
 /// A dispatch run whole past this is reported, with where it was made.
 pub const WHOLE_MS: f64 = 100.0;
 
-/// A band's workgroups before this device has timed one of that kernel at that site. Natively the
-/// rest of the dispatch waits for that one's timing; a browser cannot wait, so every band until a
-/// timing lands is this size.
+/// A band's workgroups before this device has timed one of that kernel at that site, and the rest of
+/// the dispatch waits for that one's timing. Larger in a browser: one without timestamps never times
+/// a band, so every band it runs is this size, and a browser's submission costs about a millisecond
+/// where a native one costs tens of microseconds.
 #[cfg(not(target_arch = "wasm32"))]
 const FIRST_BAND_WORKGROUPS: u32 = 512;
 #[cfg(target_arch = "wasm32")]
@@ -236,10 +237,12 @@ impl Device {
     /// Counts this device's loss in [`LOSSES`], unless it was destroyed on purpose.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn count_loss(&self) {
-        self.0.set_device_lost_callback(|reason, _| {
-            if reason != wgpu::DeviceLostReason::Destroyed {
-                LOSSES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.0.set_device_lost_callback(|reason, message| {
+            if reason == wgpu::DeviceLostReason::Destroyed {
+                return;
             }
+            trace::warn(&format!("rawshim gpu: the device was lost: {message}"));
+            LOSSES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         });
     }
 
@@ -326,7 +329,7 @@ impl<'a> Encoder<'a> {
         kind: Kind,
         set: impl FnOnce(&mut Pass<'_>),
         dispatch: impl FnOnce(&mut wgpu::ComputePass<'_>),
-    ) -> Option<wgpu::SubmissionIndex> {
+    ) -> (Option<wgpu::SubmissionIndex>, Option<Landing>) {
         let stamp = self.gpu.timestamps.then(|| Stamp::new(self.gpu));
         let raw = self.raw();
         {
@@ -341,10 +344,8 @@ impl<'a> Encoder<'a> {
             stamp.ended(raw);
         }
         let submitted = self.submit(at);
-        if let Some(stamp) = stamp {
-            stamp.read(self.gpu, Timed { at, kind });
-        }
-        submitted
+        let landing = stamp.map(|stamp| stamp.read(self.gpu, Timed { at, kind }));
+        (submitted, landing)
     }
 
     /// One render pass, submitted on its own.
@@ -390,7 +391,7 @@ impl<'a> Encoder<'a> {
 
     pub(super) fn submit(&mut self, at: Site) -> Option<wgpu::SubmissionIndex> {
         let raw = self.raw.take()?;
-        Some(self.gpu.queue.submit_from(at, [raw.finish()]))
+        self.gpu.queue.submit_from(at, [raw.finish()])
     }
 
     fn raw(&mut self) -> &mut wgpu::CommandEncoder {
@@ -495,7 +496,6 @@ impl Costs {
         (rows / self.split_of(kernel.0) / pressure).clamp(1, left)
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn measured(&self, kernel: &Kernel) -> bool {
         locked(&self.per_workgroup).contains_key(kernel)
     }
@@ -599,26 +599,57 @@ impl Stamp {
 
     /// Reads the stamps back once the submission holding them finishes, teaching the device's
     /// costs what a band cost and reporting a whole dispatch past [`WHOLE_MS`].
-    fn read(self, gpu: &super::Gpu, timed: Timed) {
+    fn read(self, gpu: &super::Gpu, timed: Timed) -> Landing {
         let costs = gpu.costs.clone();
         let period_ns = gpu.queue.get_timestamp_period();
+        let landing = Landing::default();
+        let landed = landing.0.clone();
         let read = self.read.clone();
         read.slice(..16)
             .map_async(wgpu::MapMode::Read, move |result| {
-                if result.is_err() {
-                    return;
-                }
-                let ms = {
-                    let Ok(mapped) = self.read.slice(..16).get_mapped_range() else {
-                        return;
-                    };
+                let ms = result.ok().and_then(|()| {
+                    let mapped = self.read.slice(..16).get_mapped_range().ok()?;
                     let tick = |at: usize| {
                         u64::from_le_bytes(mapped[at..at + 8].try_into().expect("8 bytes"))
                     };
-                    tick(8).saturating_sub(tick(0)) as f64 * f64::from(period_ns) / 1e6
-                };
-                taken(&costs, &timed, ms);
+                    Some(tick(8).saturating_sub(tick(0)) as f64 * f64::from(period_ns) / 1e6)
+                });
+                if let Some(ms) = ms {
+                    taken(&costs, &timed, ms);
+                }
+                let mut landed = locked(&landed);
+                landed.done = true;
+                if let Some(waker) = landed.waker.take() {
+                    waker.wake();
+                }
             });
+        landing
+    }
+}
+
+/// Ready once a pass's stamps have been read back and taken, or found unreadable.
+#[derive(Default)]
+pub(super) struct Landing(std::sync::Arc<std::sync::Mutex<Landed>>);
+
+#[derive(Default)]
+struct Landed {
+    done: bool,
+    waker: Option<std::task::Waker>,
+}
+
+impl std::future::Future for Landing {
+    type Output = ();
+
+    fn poll(
+        self: std::pin::Pin<&mut Self>,
+        context: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<()> {
+        let mut landed = locked(&self.0);
+        if landed.done {
+            return std::task::Poll::Ready(());
+        }
+        landed.waker = Some(context.waker().clone());
+        std::task::Poll::Pending
     }
 }
 

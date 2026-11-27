@@ -51,7 +51,10 @@ static const float NEAR_PER_LEVEL = 0.5;
 
 /// Lent by no light at all: neutral, at the fill nothing trusts. No lower, or a cell blended with
 /// it reads as dim light and fades a lit neighbour's colour.
-static const float4 UNLIT = float4(1.0 / 3.0, 1.0 / 3.0, LENT_FROM.s, 0.0);
+void unlit(out float4 into)
+{
+    into = float4(1.0 / 3.0, 1.0 / 3.0, LENT_FROM.s, 0.0);
+}
 
 static const float SHOULDER_POWER = 32.0;
 
@@ -112,12 +115,12 @@ float4 site_light(Pattern cfa, int top, int left, out float blown)
     return float4(share.r, share.g, log2(max(brightest, 1e-6)), 1.0) * weight;
 }
 
-/// A cell of `levels` as an estimate `near` its light, or unlit with no weight: `UNLIT`, or for
-/// `RIM` neutral at no chroma, so blending it in dilutes a rim's mean colour and its chroma alike and
-/// leaves their agreement.
-float4 estimate_of(float4 level, float near, uint pair)
+/// A cell of `levels` as an estimate `near` its light, or unlit with no weight: `unlit_estimate`, or
+/// for `RIM` neutral at no chroma, so blending it in dilutes a rim's mean colour and its chroma alike
+/// and leaves their agreement.
+float4 estimate_of(float4 level, float near, uint pair, float4 unlit_estimate)
 {
-    if (level.a <= 0.0) { return pair == RIM ? float4(1.0 / 3.0, 1.0 / 3.0, 0.0, 0.0) : UNLIT; }
+    if (level.a <= 0.0) { return pair == RIM ? float4(1.0 / 3.0, 1.0 / 3.0, 0.0, 0.0) : unlit_estimate; }
     return float4(level.r / level.a, level.g / level.a, level.b / level.a, near);
 }
 
@@ -220,13 +223,13 @@ float4 coarse_at(uint x, uint y, uint pair)
     return sum;
 }
 
-/// The top level's light about cell `(x, y)`, its own and its eight neighbours', and `UNLIT` with
-/// none at all.
+/// The top level's light about cell `(x, y)`, its own and its eight neighbours', and
+/// `unlit_estimate` with none at all.
 ///
 /// **The neighbours are load-bearing**: the levels stop at `highlight::LEVELS`, well short of a
 /// frame, so without them a blown patch a top cell across with no shoulder of its own fills
 /// neutral, a white blob amid the colour around it.
-float4 top_light(uint x, uint y, uint pair)
+float4 top_light(uint x, uint y, uint pair, float4 unlit_estimate)
 {
     var sum = float4(0.0);
     for (int dy = -1; dy <= 1; dy++) {
@@ -237,7 +240,7 @@ float4 top_light(uint x, uint y, uint pair)
             sum += levels[at_of(uint(cx), uint(cy), pair)];
         }
     }
-    return estimate_of(sum, 0.0, pair);
+    return estimate_of(sum, 0.0, pair, unlit_estimate);
 }
 
 /// This level's estimates: its own light where it has enough, topped up from the level above where
@@ -247,14 +250,19 @@ float4 top_light(uint x, uint y, uint pair)
 void field_pull(uint3 id : SV_DispatchThreadID)
 {
     if (id.x >= field.width || id.y >= field.height) { return; }
+    // Out of the loop: it builds a `Stops`, and Metal drops a struct-returning call under one
+    // (`native/shaders/tests/call_shapes.rs`).
+    float4 unlit_estimate;
+    unlit(unlit_estimate);
     for (uint pair = 0; pair < 2; pair++) {
         let own = levels[at_of(id.x, id.y, pair)];
-        let above = field.coarse_width == 0 ? top_light(id.x, id.y, pair) : coarse_at(id.x, id.y, pair);
+        let above =
+            field.coarse_width == 0 ? top_light(id.x, id.y, pair, unlit_estimate) : coarse_at(id.x, id.y, pair);
         let borrowed = max(TRUST - own.a, 0.0);
         let topped = own + borrowed * float4(above.rgb, 1.0);
         let held = min(own.a / TRUST, 1.0);
         let near = held + (1.0 - held) * above.a * NEAR_PER_LEVEL;
-        estimates[at_of(id.x, id.y, pair)] = estimate_of(topped, near, pair);
+        estimates[at_of(id.x, id.y, pair)] = estimate_of(topped, near, pair, unlit_estimate);
     }
 }
 

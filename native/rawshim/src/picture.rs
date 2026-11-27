@@ -139,7 +139,14 @@ pub fn prepared(
             );
             // No repairs: the client draws them over whatever level and tiles it holds
             // (`wasm::HeldRaw::set_repairs`), as it draws the geometry.
-            crate::hdr::Cut::from_base(frame, lens, size, job.sharpen, sigma, noise)
+            pollster::block_on(crate::hdr::Cut::from_base(
+                frame,
+                lens,
+                size,
+                job.sharpen,
+                sigma,
+                noise,
+            ))
         }
     };
     if let Some(window) = window.filter(|_| placed.is_none()) {

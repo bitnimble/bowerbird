@@ -5,6 +5,17 @@ members = ["burst", "colour", "composite", "composition", "decode", "denoise", "
 exclude = ["avif_planes", "heif", "lensdb", "seccomp_enosys", "updater", "vendor", "vp9_encode"]
 resolver = "3"
 
+[patch.crates-io]
+# Trunk at gfx-rs/wgpu#10570: 30.0's Metal fence reported a spurious device loss when a wait raced
+# a submit. Back to crates.io once a wgpu release carries it.
+naga = { git = "https://github.com/gfx-rs/wgpu", rev = "b031e60a4d" }
+naga-types = { git = "https://github.com/gfx-rs/wgpu", rev = "b031e60a4d" }
+wgpu = { git = "https://github.com/gfx-rs/wgpu", rev = "b031e60a4d" }
+wgpu-core = { git = "https://github.com/gfx-rs/wgpu", rev = "b031e60a4d" }
+wgpu-hal = { git = "https://github.com/gfx-rs/wgpu", rev = "b031e60a4d" }
+wgpu-naga-bridge = { git = "https://github.com/gfx-rs/wgpu", rev = "b031e60a4d" }
+wgpu-types = { git = "https://github.com/gfx-rs/wgpu", rev = "b031e60a4d" }
+
 # An index product that wraps is a picture that comes out wrong rather than a crash, and
 # these run over tens of millions of samples. Keep that failure loud in release.
 #

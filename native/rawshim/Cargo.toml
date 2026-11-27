@@ -199,7 +199,7 @@ units = { path = "../units" }
 # Vulkan is installed - very slow, and a path a machine with an iGPU never takes.
 #
 # The backends are the ones `gpu::device` asks its instance for, and `webgpu` is the editor's.
-wgpu = { version = "30.0", default-features = false, features = ["std", "parking_lot", "vulkan", "metal", "wgsl", "webgpu"] }
+wgpu = { version = "30.0", default-features = false, features = ["std", "vulkan", "metal", "wgsl", "webgpu"] }
 # Already in the tree under `wgpu-types`, so naming it here adds nothing to compile. It carries
 # the reinterprets a frame and a uniform block cross on - `Pod` proves the bit patterns and the
 # cast checks the alignment, where a `from_raw_parts` states both in a comment nobody rechecks.

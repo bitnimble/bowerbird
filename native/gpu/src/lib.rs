@@ -585,7 +585,7 @@ impl Queue {
         &self,
         at: dispatch::Site,
         buffers: I,
-    ) -> wgpu::SubmissionIndex {
+    ) -> Option<wgpu::SubmissionIndex> {
         let mut recent = self.recent();
         if recent.len() == SUBMISSIONS_KEPT {
             recent.pop_front();
@@ -623,6 +623,14 @@ pub struct Recording<'a> {
     encoder: dispatch::Encoder<'a>,
     /// One handle per resource, so the counts stay above zero until this drops.
     held: Vec<Kept>,
+}
+
+/// How far a banded dispatch has got.
+#[derive(Default)]
+struct Bands {
+    first_row: u32,
+    running: std::collections::VecDeque<wgpu::SubmissionIndex>,
+    pressed: Option<bool>,
 }
 
 /// A handle held for its count alone, which is why neither variant is ever read out again.
@@ -697,41 +705,87 @@ impl<'a> Recording<'a> {
     pub fn banded(
         &mut self,
         pipeline: &dispatch::Banded,
-        [x, y, z]: [u32; 3],
+        sizes: [u32; 3],
+        mut set: impl FnMut(&mut dispatch::BandedPass<'_, '_>),
+    ) -> impl std::future::Future<Output = ()> {
+        let kernel: dispatch::Kernel = (std::panic::Location::caller(), pipeline.name.clone());
+        async move {
+            let mut bands = Bands::default();
+            #[cfg(target_arch = "wasm32")]
+            let mut probed = false;
+            while let Some(landing) = self.band(&kernel, pipeline, sizes, &mut bands, &mut set) {
+                // A browser cannot block on the device, so it awaits the probe band's timing here,
+                // where `settle_bands` polls for it natively. Never natively: its map callbacks only
+                // fire inside a poll. Once: a probe whose timing could not be read stays unmeasured.
+                #[cfg(target_arch = "wasm32")]
+                if let Some(landing) = landing.filter(|_| {
+                    !probed && bands.first_row < sizes[1] && !self.gpu.costs.measured(&kernel)
+                }) {
+                    probed = true;
+                    landing.await;
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                drop(landing);
+            }
+        }
+    }
+
+    /// [`Self::banded`], for the per-frame draw, which cannot await. A browser sizes its bands
+    /// without waiting on the probe's timing, which lands after the call returns.
+    #[track_caller]
+    pub fn banded_now(
+        &mut self,
+        pipeline: &dispatch::Banded,
+        sizes: [u32; 3],
         mut set: impl FnMut(&mut dispatch::BandedPass<'_, '_>),
     ) {
-        if x * z == 0 {
-            return;
-        }
         let kernel: dispatch::Kernel = (std::panic::Location::caller(), pipeline.name.clone());
-        let pressed = self.gpu.device.vram_pressed();
-        let mut running = std::collections::VecDeque::new();
-        let mut first_row = 0;
-        while first_row < y {
-            #[cfg(not(target_arch = "wasm32"))]
-            self.settle_bands(&kernel, &mut running);
-            let rows = self
-                .gpu
-                .costs
-                .band_rows(&kernel, x * z, y - first_row, pressed);
-            let uniform = self.init(&wgpu::util::BufferInitDescriptor {
-                label: Some("band"),
-                contents: bytemuck::cast_slice(&[first_row, rows, 0, 0]),
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
-            let band = self.gpu.device.band_group(&uniform);
-            let device = &self.gpu.device;
-            running.extend(self.encoder.dispatch(
-                kernel.0,
-                dispatch::Kind::Band {
-                    kernel: kernel.clone(),
-                    workgroups: x * rows * z,
-                },
-                |pass| pass.banded(device, pipeline, &band, &mut set),
-                |pass| pass.dispatch_workgroups(x, rows, z),
-            ));
-            first_row += rows;
+        let mut bands = Bands::default();
+        while self
+            .band(&kernel, pipeline, sizes, &mut bands, &mut set)
+            .is_some()
+        {}
+    }
+
+    /// Submits the next band of a banded dispatch, and hands back its timing where this device
+    /// takes them; None once every row has gone.
+    fn band(
+        &mut self,
+        kernel: &dispatch::Kernel,
+        pipeline: &dispatch::Banded,
+        [x, y, z]: [u32; 3],
+        bands: &mut Bands,
+        set: &mut impl FnMut(&mut dispatch::BandedPass<'_, '_>),
+    ) -> Option<Option<dispatch::Landing>> {
+        if x * z == 0 || bands.first_row >= y {
+            return None;
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        self.settle_bands(kernel, &mut bands.running);
+        let pressed = *bands.pressed.get_or_insert_with(|| self.gpu.device.vram_pressed());
+        let rows = self
+            .gpu
+            .costs
+            .band_rows(kernel, x * z, y - bands.first_row, pressed);
+        let uniform = self.init(&wgpu::util::BufferInitDescriptor {
+            label: Some("band"),
+            contents: bytemuck::cast_slice(&[bands.first_row, rows, 0, 0]),
+            usage: wgpu::BufferUsages::UNIFORM,
+        });
+        let band = self.gpu.device.band_group(&uniform);
+        let device = &self.gpu.device;
+        let (submitted, landing) = self.encoder.dispatch(
+            kernel.0,
+            dispatch::Kind::Band {
+                kernel: kernel.clone(),
+                workgroups: x * rows * z,
+            },
+            |pass| pass.banded(device, pipeline, &band, set),
+            |pass| pass.dispatch_workgroups(x, rows, z),
+        );
+        bands.running.extend(submitted);
+        bands.first_row += rows;
+        Some(landing)
     }
 
     /// Waits on `running`, the bands submitted before, until the next can be sized from a timed

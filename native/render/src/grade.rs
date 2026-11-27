@@ -2579,7 +2579,7 @@ impl Grader {
                 },
             ],
         });
-        recording.banded(
+        recording.banded_now(
             &self.mean_pipeline,
             [cells.0.div_ceil(8), cells.1.div_ceil(8), 1],
             |pass| pass.set_bind_group(0, &group, &[]),
@@ -2740,7 +2740,7 @@ impl Grader {
             ),
         ];
         for (pipeline, group) in &passes {
-            recording.banded(
+            recording.banded_now(
                 pipeline,
                 [size.width.div_ceil(8), size.height.div_ceil(8), 1],
                 |pass| pass.set_bind_group(0, group, &[]),
@@ -3072,7 +3072,7 @@ impl Grader {
                     (&self.detail_coefficients, group)
                 }
             };
-            recording.banded(
+            recording.banded_now(
                 pipeline,
                 [size.width.div_ceil(8), size.height.div_ceil(8), 1],
                 |pass| pass.set_bind_group(0, &group, &[]),
@@ -3593,9 +3593,11 @@ impl Uploaded<'_> {
         let pixels = out_width * out_height;
         let out_bytes = Grader::binding_bytes(pixels);
         let (x, y) = self.grader.encode_groups(pixels);
-        recording.banded(&self.grader.encode, [x, y, 1], |pass| {
-            pass.set_bind_group(0, &group, &[]);
-        });
+        recording
+            .banded(&self.grader.encode, [x, y, 1], |pass| {
+                pass.set_bind_group(0, &group, &[]);
+            })
+            .await;
         recording.copy_buffer_to_buffer(counts, 0, readback, 0, out_bytes);
         recording.submit();
 

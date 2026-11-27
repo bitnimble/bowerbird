@@ -432,14 +432,14 @@ fn cut_for(
     let size = hdr_args::target_size(width as u32, height as u32, options);
     let frame = colour::resident::Resident::upload(gpu, &samples, width, height);
     drop(samples);
-    Cut::from_base(
+    pollster::block_on(Cut::from_base(
         frame,
         matched.map(|m| &m.lens),
         size,
         options.strengths.sharpen,
         detail::SharpenSigma::fixed(options.sharpen_sigma.unwrap_or(detail::DECONVOLVE_SIGMA)),
         detail::SharpenNoise::NONE,
-    )
+    ))
 }
 
 /// One photo's renditions, carried to the point where only the display still differs.
@@ -486,7 +486,7 @@ impl Cut {
     ///
     /// No levels travel with it: the base carries the perceptual anchor the sharpen works in,
     /// and the grade reads the levels off `render::grade::SceneGrade` rather than off the frame.
-    pub fn from_base(
+    pub async fn from_base(
         frame: colour::resident::Resident,
         lens: Option<&geometry::lens::Lens>,
         size: formats::still::Size,
@@ -520,7 +520,8 @@ impl Cut {
             sharpen,
             sharpen_sigma,
             sharpen_noise,
-        );
+        )
+        .await;
         // No transfer at all: the grade reads this same buffer through
         // `grade::upload_resident`, so the frame never leaves the device between the decode
         // and the graded readback.
