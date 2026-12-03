@@ -482,13 +482,14 @@ const BinNameField = observer(function BinNameField({
   library: Library;
 }): JSX.Element {
   const { libraries } = usePresenters();
-  const [draft, setDraft] = useState(library.bin_name ?? DEFAULT_BIN_NAME);
-  useEffect(() => setDraft(library.bin_name ?? DEFAULT_BIN_NAME), [library.bin_name]);
+  const binName = library.bin_name ?? DEFAULT_BIN_NAME;
+  const [draft, setDraft] = useState(binName);
+  useEffect(() => setDraft(binName), [library.bin_name]);
 
   function commit(): void {
     const next = draft.trim();
     if (next === '' || next === library.bin_name) {
-      if (next === '') setDraft(library.bin_name ?? DEFAULT_BIN_NAME);
+      if (next === '') setDraft(binName);
       return;
     }
     void libraries.setBinName(library.id, next);

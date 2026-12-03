@@ -5,6 +5,10 @@ members = ["burst", "colour", "composite", "composition", "decode", "denoise", "
 exclude = ["avif_planes", "heif", "lensdb", "seccomp_enosys", "updater", "vendor", "vp9_encode"]
 resolver = "3"
 
+[workspace.dependencies]
+# The backends are the ones `gpu::device` asks its instance for, and `webgpu` is the editor's.
+wgpu = { version = "30.0", default-features = false, features = ["std", "vulkan", "metal", "wgsl", "webgpu"] }
+
 [patch.crates-io]
 # Trunk at gfx-rs/wgpu#10570: 30.0's Metal fence reported a spurious device loss when a wait raced
 # a submit. Back to crates.io once a wgpu release carries it.

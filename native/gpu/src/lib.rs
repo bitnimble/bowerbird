@@ -625,12 +625,30 @@ pub struct Recording<'a> {
     held: Vec<Kept>,
 }
 
-/// How far a banded dispatch has got.
-#[derive(Default)]
-struct Bands {
+/// A banded dispatch under way: what it runs and how far it has got.
+struct Banding {
+    kernel: dispatch::Kernel,
+    sizes: [u32; 3],
     first_row: u32,
     running: std::collections::VecDeque<wgpu::SubmissionIndex>,
-    pressed: Option<bool>,
+    pressed: bool,
+}
+
+impl Banding {
+    fn new(gpu: &Gpu, at: dispatch::Site, pipeline: &dispatch::Banded, sizes: [u32; 3]) -> Self {
+        Self {
+            kernel: (at, pipeline.name.clone()),
+            sizes,
+            first_row: 0,
+            running: Default::default(),
+            pressed: gpu.device.vram_pressed(),
+        }
+    }
+
+    fn rows_remain(&self) -> bool {
+        let [x, y, z] = self.sizes;
+        x * z != 0 && self.first_row < y
+    }
 }
 
 /// A handle held for its count alone, which is why neither variant is ever read out again.
@@ -708,24 +726,25 @@ impl<'a> Recording<'a> {
         sizes: [u32; 3],
         mut set: impl FnMut(&mut dispatch::BandedPass<'_, '_>),
     ) -> impl std::future::Future<Output = ()> {
-        let kernel: dispatch::Kernel = (std::panic::Location::caller(), pipeline.name.clone());
+        let at = std::panic::Location::caller();
         async move {
-            let mut bands = Bands::default();
+            let mut banding = Banding::new(self.gpu, at, pipeline, sizes);
             #[cfg(target_arch = "wasm32")]
             let mut probed = false;
-            while let Some(landing) = self.band(&kernel, pipeline, sizes, &mut bands, &mut set) {
+            while banding.rows_remain() {
+                let timing = self.band(pipeline, &mut banding, &mut set);
                 // A browser cannot block on the device, so it awaits the probe band's timing here,
                 // where `settle_bands` polls for it natively. Never natively: its map callbacks only
                 // fire inside a poll. Once: a probe whose timing could not be read stays unmeasured.
                 #[cfg(target_arch = "wasm32")]
-                if let Some(landing) = landing.filter(|_| {
-                    !probed && bands.first_row < sizes[1] && !self.gpu.costs.measured(&kernel)
+                if let Some(timing) = timing.filter(|_| {
+                    !probed && banding.rows_remain() && !self.gpu.costs.measured(&banding.kernel)
                 }) {
                     probed = true;
-                    landing.await;
+                    timing.await;
                 }
                 #[cfg(not(target_arch = "wasm32"))]
-                drop(landing);
+                drop(timing);
             }
         }
     }
@@ -739,53 +758,48 @@ impl<'a> Recording<'a> {
         sizes: [u32; 3],
         mut set: impl FnMut(&mut dispatch::BandedPass<'_, '_>),
     ) {
-        let kernel: dispatch::Kernel = (std::panic::Location::caller(), pipeline.name.clone());
-        let mut bands = Bands::default();
-        while self
-            .band(&kernel, pipeline, sizes, &mut bands, &mut set)
-            .is_some()
-        {}
+        let mut banding = Banding::new(self.gpu, std::panic::Location::caller(), pipeline, sizes);
+        while banding.rows_remain() {
+            self.band(pipeline, &mut banding, &mut set);
+        }
     }
 
-    /// Submits the next band of a banded dispatch, and hands back its timing where this device
-    /// takes them; None once every row has gone.
+    /// Submits the next band of a dispatch with rows left ([`Banding::rows_remain`]), and hands
+    /// back its timing where this device takes them.
     fn band(
         &mut self,
-        kernel: &dispatch::Kernel,
         pipeline: &dispatch::Banded,
-        [x, y, z]: [u32; 3],
-        bands: &mut Bands,
+        banding: &mut Banding,
         set: &mut impl FnMut(&mut dispatch::BandedPass<'_, '_>),
-    ) -> Option<Option<dispatch::Landing>> {
-        if x * z == 0 || bands.first_row >= y {
-            return None;
-        }
+    ) -> Option<Signal> {
+        let [x, y, z] = banding.sizes;
         #[cfg(not(target_arch = "wasm32"))]
-        self.settle_bands(kernel, &mut bands.running);
-        let pressed = *bands.pressed.get_or_insert_with(|| self.gpu.device.vram_pressed());
-        let rows = self
-            .gpu
-            .costs
-            .band_rows(kernel, x * z, y - bands.first_row, pressed);
+        self.settle_bands(&banding.kernel, &mut banding.running);
+        let rows = self.gpu.costs.band_rows(
+            &banding.kernel,
+            x * z,
+            y - banding.first_row,
+            banding.pressed,
+        );
         let uniform = self.init(&wgpu::util::BufferInitDescriptor {
             label: Some("band"),
-            contents: bytemuck::cast_slice(&[bands.first_row, rows, 0, 0]),
+            contents: bytemuck::cast_slice(&[banding.first_row, rows, 0, 0]),
             usage: wgpu::BufferUsages::UNIFORM,
         });
         let band = self.gpu.device.band_group(&uniform);
         let device = &self.gpu.device;
-        let (submitted, landing) = self.encoder.dispatch(
-            kernel.0,
+        let (submitted, timing) = self.encoder.dispatch(
+            banding.kernel.0,
             dispatch::Kind::Band {
-                kernel: kernel.clone(),
+                kernel: banding.kernel.clone(),
                 workgroups: x * rows * z,
             },
             |pass| pass.banded(device, pipeline, &band, set),
             |pass| pass.dispatch_workgroups(x, rows, z),
         );
-        bands.running.extend(submitted);
-        bands.first_row += rows;
-        Some(landing)
+        banding.running.extend(submitted);
+        banding.first_row += rows;
+        timing
     }
 
     /// Waits on `running`, the bands submitted before, until the next can be sized from a timed
@@ -915,25 +929,19 @@ async fn mapped(gpu: &Gpu, buffer: &wgpu::Buffer) -> Option<()> {
 
 /// A wgpu callback turned into something a future can wait on.
 ///
-/// `Arc<Mutex<_>>` rather than the `Rc<RefCell<_>>` a single-threaded target would want, because
-/// `Queue::on_submitted_work_done` asks for `Send` and there is one page's worth of contention on
-/// it either way.
-#[cfg(target_arch = "wasm32")]
-struct Signal {
+/// `Arc<Mutex<_>>` even in a browser, where `Rc<RefCell<_>>` would do: wgpu's callbacks ask for
+/// `Send`.
+struct Signal(std::sync::Arc<std::sync::Mutex<Signalled>>);
+
+#[derive(Default)]
+struct Signalled {
     answer: Option<bool>,
     waker: Option<std::task::Waker>,
 }
 
-#[cfg(target_arch = "wasm32")]
 impl Signal {
-    fn pair() -> (
-        impl std::future::Future<Output = bool>,
-        impl FnOnce(bool) + Send + 'static,
-    ) {
-        let state = std::sync::Arc::new(std::sync::Mutex::new(Signal {
-            answer: None,
-            waker: None,
-        }));
+    fn pair() -> (Self, impl FnOnce(bool) + Send + 'static) {
+        let state: std::sync::Arc<std::sync::Mutex<Signalled>> = Default::default();
         let wrote = state.clone();
         let signal = move |answer: bool| {
             let mut wrote = dispatch::locked(&wrote);
@@ -942,17 +950,25 @@ impl Signal {
                 waker.wake();
             }
         };
-        let waited = std::future::poll_fn(move |context| {
-            let mut state = dispatch::locked(&state);
-            match state.answer {
-                Some(answer) => std::task::Poll::Ready(answer),
-                None => {
-                    state.waker = Some(context.waker().clone());
-                    std::task::Poll::Pending
-                }
+        (Self(state), signal)
+    }
+}
+
+impl std::future::Future for Signal {
+    type Output = bool;
+
+    fn poll(
+        self: std::pin::Pin<&mut Self>,
+        context: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<bool> {
+        let mut state = dispatch::locked(&self.0);
+        match state.answer {
+            Some(answer) => std::task::Poll::Ready(answer),
+            None => {
+                state.waker = Some(context.waker().clone());
+                std::task::Poll::Pending
             }
-        });
-        (waited, signal)
+        }
     }
 }
 

@@ -10,7 +10,7 @@ mosaic = { path = "../mosaic" }
 shaders = { path = "../shaders" }
 trace = { path = "../trace" }
 units = { path = "../units" }
-wgpu = { version = "30.0", default-features = false, features = ["std", "vulkan", "metal", "wgsl", "webgpu"] }
+wgpu = { workspace = true }
 bytemuck = { version = "1.25", features = ["derive", "extern_crate_alloc"] }
 half = { version = "2.7.1", default-features = false }
 pollster = "0.4"

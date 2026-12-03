@@ -29,7 +29,7 @@ fast_image_resize = "6.1.0"
 # which is the wrong way round here: every decode is bounded to the fit grid or a preview.
 jpeg-decoder = { version = "0.3.2", default-features = false, features = ["rayon"] }
 jpeg-encoder = { version = "0.7.1", features = ["simd"] }
-wgpu = { version = "30.0", default-features = false, features = ["std", "vulkan", "metal", "wgsl", "webgpu"] }
+wgpu = { workspace = true }
 bytemuck = { version = "1.25", features = ["derive", "extern_crate_alloc"] }
 pollster = "0.4"
 rayon = "1.10"

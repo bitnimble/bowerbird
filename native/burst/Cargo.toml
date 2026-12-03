@@ -15,7 +15,7 @@ gpu = { path = "../gpu" }
 mosaic = { path = "../mosaic" }
 shaders = { path = "../shaders" }
 units = { path = "../units" }
-wgpu = { version = "30.0", default-features = false, features = ["std", "vulkan", "metal", "wgsl", "webgpu"] }
+wgpu = { workspace = true }
 bytemuck = { version = "1.25", features = ["derive", "extern_crate_alloc"] }
 pollster = "0.4"
 rayon = "1.10"

@@ -329,7 +329,7 @@ impl<'a> Encoder<'a> {
         kind: Kind,
         set: impl FnOnce(&mut Pass<'_>),
         dispatch: impl FnOnce(&mut wgpu::ComputePass<'_>),
-    ) -> (Option<wgpu::SubmissionIndex>, Option<Landing>) {
+    ) -> (Option<wgpu::SubmissionIndex>, Option<super::Signal>) {
         let stamp = self.gpu.timestamps.then(|| Stamp::new(self.gpu));
         let raw = self.raw();
         {
@@ -344,8 +344,8 @@ impl<'a> Encoder<'a> {
             stamp.ended(raw);
         }
         let submitted = self.submit(at);
-        let landing = stamp.map(|stamp| stamp.read(self.gpu, Timed { at, kind }));
-        (submitted, landing)
+        let timing = stamp.map(|stamp| stamp.read(self.gpu, Timed { at, kind }));
+        (submitted, timing)
     }
 
     /// One render pass, submitted on its own.
@@ -598,12 +598,12 @@ impl Stamp {
     }
 
     /// Reads the stamps back once the submission holding them finishes, teaching the device's
-    /// costs what a band cost and reporting a whole dispatch past [`WHOLE_MS`].
-    fn read(self, gpu: &super::Gpu, timed: Timed) -> Landing {
+    /// costs what a band cost and reporting a whole dispatch past [`WHOLE_MS`]. Answers whether
+    /// they could be read.
+    fn read(self, gpu: &super::Gpu, timed: Timed) -> super::Signal {
         let costs = gpu.costs.clone();
         let period_ns = gpu.queue.get_timestamp_period();
-        let landing = Landing::default();
-        let landed = landing.0.clone();
+        let (timing, signal) = super::Signal::pair();
         let read = self.read.clone();
         read.slice(..16)
             .map_async(wgpu::MapMode::Read, move |result| {
@@ -617,39 +617,9 @@ impl Stamp {
                 if let Some(ms) = ms {
                     taken(&costs, &timed, ms);
                 }
-                let mut landed = locked(&landed);
-                landed.done = true;
-                if let Some(waker) = landed.waker.take() {
-                    waker.wake();
-                }
+                signal(ms.is_some());
             });
-        landing
-    }
-}
-
-/// Ready once a pass's stamps have been read back and taken, or found unreadable.
-#[derive(Default)]
-pub(super) struct Landing(std::sync::Arc<std::sync::Mutex<Landed>>);
-
-#[derive(Default)]
-struct Landed {
-    done: bool,
-    waker: Option<std::task::Waker>,
-}
-
-impl std::future::Future for Landing {
-    type Output = ();
-
-    fn poll(
-        self: std::pin::Pin<&mut Self>,
-        context: &mut std::task::Context<'_>,
-    ) -> std::task::Poll<()> {
-        let mut landed = locked(&self.0);
-        if landed.done {
-            return std::task::Poll::Ready(());
-        }
-        landed.waker = Some(context.waker().clone());
-        std::task::Poll::Pending
+        timing
     }
 }
 

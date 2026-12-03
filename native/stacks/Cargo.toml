@@ -9,5 +9,5 @@ gpu = { path = "../gpu" }
 shaders = { path = "../shaders" }
 trace = { path = "../trace" }
 units = { path = "../units" }
-wgpu = { version = "30.0", default-features = false, features = ["std", "vulkan", "metal", "wgsl", "webgpu"] }
+wgpu = { workspace = true }
 pollster = "0.4"

@@ -355,10 +355,8 @@ pub async fn prepared_on_device(
             size: Size::exact(width, height),
         },
     );
-    // The sharpen rides the same chain now, after the gather whose resample it undoes - as
-    // `job::run` sharpens, and where: a tile skipped it entirely once, and showed a softer
-    // photograph than the export at the one magnification a reader could have seen the
-    // difference at. Its sigma is the capture's, carried to this scale's pixels.
+    // Sharpened after the gather whose resample it undoes, as `job::run` does, or a tile is softer
+    // than its export at 1:1. Its sigma is the capture's, carried to this scale's pixels.
     let sensor_long = request
         .sensor_long
         .unwrap_or_else(|| grown.photograph.0.max(grown.photograph.1));
@@ -381,32 +379,31 @@ pub async fn prepared_on_device(
         units::px::Span::<units::px::Sensor>::exact(sensor_long),
         units::px::Span::<units::px::Drawn>::exact(drawn_long),
     );
-    let chained = match &grown.resize {
-        None => {
-            render::base::prepare(
-                gpu,
-                base,
-                resident,
-                gather,
-                levels,
-                request.grade.reference_white_nits,
-                Strengths {
-                    sharpen: request.strengths.sharpen,
-                    ..strengths
-                },
-                sigma,
-                sharpen_noise,
-                grown.lens.as_ref().unwrap_or(&none),
-                defocus,
-                noise,
-                matrix,
-            )
-            .await
-        }
+    let (frame, took_off) = match &grown.resize {
+        None => render::base::prepare(
+            gpu,
+            base,
+            resident,
+            gather,
+            levels,
+            request.grade.reference_white_nits,
+            Strengths {
+                sharpen: request.strengths.sharpen,
+                ..strengths
+            },
+            sigma,
+            sharpen_noise,
+            grown.lens.as_ref().unwrap_or(&none),
+            defocus,
+            noise,
+            matrix,
+        )
+        .await
+        .ok_or_else(refused)?,
         // `Base::build`'s coding and defringe, `Cut::from_base`'s resize, gather and sharpen: the
         // whole frame's chain, over the window.
         Some(resize) => {
-            let coded = render::base::prepare(
+            let (coded, took_off) = render::base::prepare(
                 gpu,
                 base,
                 resident,
@@ -421,43 +418,36 @@ pub async fn prepared_on_device(
                 noise,
                 matrix,
             )
+            .await
+            .ok_or_else(refused)?;
+            let drawn = render::base::resize_window(
+                gpu,
+                base,
+                &coded,
+                resize.region_at,
+                resize.decoded,
+                resize.out,
+                Size::exact(grown.frame.0, grown.frame.1),
+            );
+            coded.reclaim();
+            let (left, top, width, height) = grown.window;
+            let gathered = render::base::gather_and_sharpen(
+                gpu,
+                base,
+                drawn,
+                render::base::Gather::window(
+                    Size::exact(grown.frame.0, grown.frame.1),
+                    Rect::exact(left, top, width, height),
+                    resize.out,
+                ),
+                grown.lens.as_ref(),
+                request.strengths.sharpen,
+                sigma,
+                sharpen_noise,
+            )
             .await;
-            match coded {
-                Some((coded, took_off)) => {
-                    let drawn = render::base::resize_window(
-                        gpu,
-                        base,
-                        &coded,
-                        resize.region_at,
-                        resize.decoded,
-                        resize.out,
-                        Size::exact(grown.frame.0, grown.frame.1),
-                    );
-                    coded.reclaim();
-                    let (left, top, width, height) = grown.window;
-                    let gathered = render::base::gather_and_sharpen(
-                        gpu,
-                        base,
-                        drawn,
-                        render::base::Gather::window(
-                            Size::exact(grown.frame.0, grown.frame.1),
-                            Rect::exact(left, top, width, height),
-                            resize.out,
-                        ),
-                        grown.lens.as_ref(),
-                        request.strengths.sharpen,
-                        sigma,
-                        sharpen_noise,
-                    )
-                    .await;
-                    Some((gathered, took_off))
-                }
-                None => None,
-            }
+            (gathered, took_off)
         }
-    };
-    let Some((frame, took_off)) = chained else {
-        return Err(refused());
     };
     let frame = composite::retouched_frame::RetouchedFrame::drawn(
         frame,

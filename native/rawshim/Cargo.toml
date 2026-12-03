@@ -195,11 +195,9 @@ trace = { path = "../trace" }
 units = { path = "../units" }
 # The grade runs here, on the same WGSL the editor runs, so there is one implementation of
 # it rather than two that must be held in agreement (DESIGN 21.1). That costs the server an
-# adapter; where there is no hardware one, `gpu::device` falls back to whatever software
-# Vulkan is installed - very slow, and a path a machine with an iGPU never takes.
-#
-# The backends are the ones `gpu::device` asks its instance for, and `webgpu` is the editor's.
-wgpu = { version = "30.0", default-features = false, features = ["std", "vulkan", "metal", "wgsl", "webgpu"] }
+# adapter; where there is no hardware one, `gpu::device` falls back to SwiftShader - very slow,
+# and a path a machine with an iGPU never takes.
+wgpu = { workspace = true }
 # Already in the tree under `wgpu-types`, so naming it here adds nothing to compile. It carries
 # the reinterprets a frame and a uniform block cross on - `Pod` proves the bit patterns and the
 # cast checks the alignment, where a `from_raw_parts` states both in a comment nobody rechecks.
