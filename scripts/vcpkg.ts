@@ -3,8 +3,8 @@
 // application, so moving it is moving the codecs and the shader compiler at once.
 //
 // `native/rawshim/vcpkg/` is the manifest, one feature per getter, and the things vcpkg's defaults
-// get wrong for us: an overlay libavif, and triplets that skip debug builds and pin macOS's
-// deployment target.
+// get wrong for us: overlay libavif and dav1d ports, and triplets that skip debug builds and pin
+// macOS's deployment target.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';

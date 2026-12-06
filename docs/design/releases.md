@@ -224,12 +224,13 @@ commit and of `native/rawshim/vcpkg/` (`scripts/pinned.ts`), so moving the commi
 overlay rebuilds rather than reusing. So the aom that encodes a rendition is the same on every
 machine that builds the app, and the `encode` rows of `bench.budget.json` are recorded against it.
 
-Two things in `native/rawshim/vcpkg/` are ours rather than vcpkg's. An overlay libavif builds
+Three things in `native/rawshim/vcpkg/` are ours rather than vcpkg's. An overlay libavif builds
 against sharpyuv instead of libyuv: without the first every 4:2:0 encode answers
 `NOT_IMPLEMENTED`, and with the second libavif converts RGB with libyuv's rounding and moves
-every rendition's pixels. And the triplets skip the debug builds nothing links, and pin macOS's
-deployment target to 11.0, Rust's own floor for Apple silicon, rather than whichever macOS the
-build machine runs.
+every rendition's pixels. An overlay dav1d, vcpkg's own 1.5.5 port, runs ahead of the commit's
+1.5.4, which MSVC 19.52 (`windows-2025-vs2026`) refuses to compile, until the commit reaches
+1.5.5. And the triplets skip the debug builds nothing links, and pin macOS's deployment target to
+11.0, Rust's own floor for Apple silicon, rather than whichever macOS the build machine runs.
 
 ### 23.7.1 The app carries every library it opens
 

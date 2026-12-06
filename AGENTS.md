@@ -90,10 +90,12 @@ bumping it changes both and requires snapshot review, since Slang lowering can c
 ## Users run what `release.yml` builds
 
 Shipped apps come from `.github/workflows/release.yml`, each desktop platform built natively on
-its own runner (`windows-latest`, `macos-15`). `cross.Dockerfile` is only `release:check`'s local
+its own runner (`windows-2025-vs2026`, `macos-15`). `cross.Dockerfile` is only `release:check`'s local
 cross-build check (DESIGN §23): Windows via cargo-xwin, macOS via osxcross, both without
 `renditions`. Reason about a platform's shipped binary from the workflow, never the Dockerfile.
 Host-only tools (Bun's `--windows-*` flags) are fine in release; the cross stages may skip them.
+Jobs that compile run on named images, never `*-latest`, which moves without notice and can swap
+the compiler under the pinned codecs. Move a pin deliberately, with whatever the new image needs.
 
 ## Users have catalogues: a schema change carries its migration and backfill
 
@@ -115,7 +117,8 @@ Distributed libjxl 0.7 predates encoder API stability in 0.10.
 `--target aarch64-linux-android` builds the Android app's into `.codecs-aarch64-linux-android`.
 
 All link **statically**; `librawshim` needs only C/C++ runtimes. `native/rawshim/vcpkg/` holds
-manifest, libavif overlay using sharpyuv rather than libyuv, and triplets skipping debug builds
+manifest, libavif overlay using sharpyuv rather than libyuv, dav1d 1.5.5 overlay for
+MSVC 19.52 (drop it when the vcpkg commit reaches 1.5.5), and triplets skipping debug builds
 and pinning macOS deployment target. A vcpkg bump must re-record `encode` rows in
 `bench.budget.json` (`BOWERBIRD_WRITE_BUDGET=1`) in the same commit. Snapshots are PNG, not AVIF.
 
