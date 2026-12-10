@@ -161,6 +161,14 @@ export const REPLICATED_UNITS: readonly ReplicatedUnit[] = [
   },
 ];
 
+export function unitsByTable(): Map<string, ReplicatedUnit[]> {
+  const byTable = new Map<string, ReplicatedUnit[]>();
+  for (const unit of REPLICATED_UNITS) {
+    byTable.set(unit.table, [...(byTable.get(unit.table) ?? []), unit]);
+  }
+  return byTable;
+}
+
 function forRow(sql: string, row: 'NEW' | 'OLD'): string {
   return sql.replaceAll('$', row);
 }

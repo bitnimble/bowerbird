@@ -23,7 +23,6 @@ export const ShootNameSchema = z
 export const HiddenShootsQuerySchema = z.object({
   include_hidden: z.stringbool().default(false),
 });
-export type HiddenShootsQuery = z.infer<typeof HiddenShootsQuerySchema>;
 
 export const CreateShootRequestSchema = z.object({
   library_id: IdSchema,
@@ -55,7 +54,6 @@ export type UpdateShootRequest = z.infer<typeof UpdateShootRequestSchema>;
 export const DeleteShootQuerySchema = z.object({
   photos: z.enum(['keep', 'remove']).default('keep'),
 });
-export type DeleteShootQuery = z.infer<typeof DeleteShootQuerySchema>;
 
 // What `photos: 'remove'` would actually destroy: every row under the folder,
 // which is not the same set as the shoot's members. Photos in a `plain`

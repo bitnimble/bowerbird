@@ -12,6 +12,7 @@ import {
   frames,
   fusedBands,
   gotoLibrary,
+  libraryOf,
   openPhotoId,
   picks,
   rowTiles,
@@ -36,11 +37,7 @@ const SEAM_CR3 = path.join(FIXTURES, 'IMG_5360.CR3');
 
 /** The one stack in this spec's library, found through the collapsed listing. */
 async function stackIdOfLibrary(page: Page): Promise<string> {
-  const libraries = (await (
-    await page.request.get(`${route(PathSegment.api(), PathSegment.libraries())}`)
-  ).json()) as { id: string; root_path: string }[];
-  const library = libraries.find((entry) => entry.root_path === STACK_PHOTOS_DIR);
-  if (library == null) throw new Error('the stack library is not listed');
+  const library = await libraryOf(page, STACK_PHOTOS_DIR);
   const rows = (await (
     await page.request.get(
       `${route(PathSegment.api(), PathSegment.libraries(), library.id, PathSegment.photos())}?limit=50`,

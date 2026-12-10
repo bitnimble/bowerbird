@@ -3,7 +3,7 @@ import { IdSchema } from './common';
 
 // One frame of a panorama, as `composition::SourceSpec`: which photograph it is, where it points,
 // and the lens the RAW gather reaches it through.
-export const CompositionSourceSchema = z.object({
+const CompositionSourceSchema = z.object({
   photoId: IdSchema,
   size: z.tuple([z.number().int().positive(), z.number().int().positive()]),
   rotation: z.tuple([z.number(), z.number(), z.number(), z.number()]),
@@ -62,7 +62,7 @@ export type BurstScale = z.infer<typeof BurstScaleSchema>;
 export const CompositePhotoSchema = z.object({ photoId: z.string() });
 export type CompositePhoto = z.infer<typeof CompositePhotoSchema>;
 
-export const CompositePhaseSchema = z.enum(['aligning', 'tile', 'picture', 'done', 'failed']);
+const CompositePhaseSchema = z.enum(['aligning', 'tile', 'picture', 'done', 'failed']);
 export type CompositePhase = z.infer<typeof CompositePhaseSchema>;
 
 /** What a reader is told of a merge in flight. */

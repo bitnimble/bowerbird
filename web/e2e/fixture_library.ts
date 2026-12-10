@@ -201,14 +201,9 @@ export const TRIAGE_PHOTO_NAMES = [...STACK_PHOTO_NAMES, 'delta.arw'];
 // row zero is not one to put back.
 export const URL_PHOTO_NAMES = ['alpha.arw', 'beta.arw', 'gamma.arw', 'delta.arw'];
 
-// Called from playwright.config.ts at import time, not from globalSetup: the
-// webServers launch before globalSetup runs, and the API cannot open its DB
-// until this directory exists.
-//
-// Once per run, not once per import. The config is imported again by every worker
-// process - one per project - and each of those wiped the root out from under the
-// run already in progress, which a spec that writes its own library only survived
-// by luck. The flag travels to the workers the same way the ports do.
+// Called from playwright.config.ts at import time, once per run: every worker process
+// imports the config again, and each would otherwise wipe the root under the run in
+// progress. The flag reaches the workers through the environment.
 export function prepareFixture(): void {
   if (process.env.E2E_FIXTURE_READY === '1') return;
   process.env.E2E_FIXTURE_READY = '1';

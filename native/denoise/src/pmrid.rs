@@ -306,6 +306,22 @@ impl Net {
     }
 }
 
+fn offsets() -> HashMap<String, usize> {
+    let manifest: serde_json::Value =
+        serde_json::from_str(MANIFEST).expect("the weights manifest parses");
+    manifest["tensors"]
+        .as_array()
+        .expect("tensors")
+        .iter()
+        .map(|t| {
+            (
+                t["name"].as_str().expect("a name").to_string(),
+                t["offset"].as_u64().expect("an offset") as usize,
+            )
+        })
+        .collect()
+}
+
 /// The network of `models/net_torch.py`, as the layers this shader dispatches.
 fn build(offsets: HashMap<String, usize>) -> (Net, usize) {
     let mut net = Net {
@@ -575,20 +591,7 @@ pub fn device(gpu: &'static gpu::Gpu) -> Option<&'static Pmrid> {
 
 /// The forward pass on the fastest [`Arm`] this device offers that is no faster than `fastest`.
 pub fn build_kernels(gpu: &'static gpu::Gpu, weights: &'static [u8], fastest: Arm) -> Pmrid {
-    let manifest: serde_json::Value =
-        serde_json::from_str(MANIFEST).expect("the weights manifest parses");
-    let offsets: HashMap<String, usize> = manifest["tensors"]
-        .as_array()
-        .expect("tensors")
-        .iter()
-        .map(|t| {
-            (
-                t["name"].as_str().expect("a name").to_string(),
-                t["offset"].as_u64().expect("an offset") as usize,
-            )
-        })
-        .collect();
-    let (net, prediction) = build(offsets);
+    let (net, prediction) = build(offsets());
     let coop = (fastest == Arm::Matrix)
         .then(|| coop_kernels(gpu, &net, weights))
         .flatten();
@@ -930,20 +933,7 @@ pub struct Pointwise {
 /// Here rather than in `examples/coopmat.rs` so that what that measures is this network and not a
 /// transcription of it.
 pub fn pointwise(packed: usize) -> Vec<Pointwise> {
-    let manifest: serde_json::Value =
-        serde_json::from_str(MANIFEST).expect("the weights manifest parses");
-    let offsets: HashMap<String, usize> = manifest["tensors"]
-        .as_array()
-        .expect("tensors")
-        .iter()
-        .map(|t| {
-            (
-                t["name"].as_str().expect("a name").to_string(),
-                t["offset"].as_u64().expect("an offset") as usize,
-            )
-        })
-        .collect();
-    let (net, _) = build(offsets);
+    let (net, _) = build(offsets());
     let mut at = 0;
     let mut found = Vec::new();
     for layer in &net.layers {
@@ -2010,12 +2000,8 @@ mod tests {
 
     /// Every photosite is denoised once, however the tiles fall across the frame.
     ///
-    /// **Two ways a band of the photograph used to come out wrong.** A frame is rarely a whole
-    /// number of tiles, so the last column of them was pulled back over the one before, and filtered
-    /// in place the overlap was read back already denoised and denoised again - visibly smoother than
-    /// the rest. And a frame narrower than a tile and its halos gets a window rounded down to what
-    /// the halvings divide, which a region sized from the tile ran past, leaving its last columns
-    /// never written.
+    /// Two ways a band can come out wrong: a pulled-back last tile whose overlap is denoised twice,
+    /// and a window rounded below the frame whose last columns are never written.
     #[test]
     fn a_photosite_is_denoised_once() {
         let Some(gpu) = gpu::device() else {

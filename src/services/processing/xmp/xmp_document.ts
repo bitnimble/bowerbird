@@ -488,7 +488,7 @@ function findRdf(children: XmlNode[], ns: NsMap): Element | null {
   return null;
 }
 
-export interface ParsedXmpProperties {
+interface ParsedXmpProperties {
   properties: Properties;
   issues: Issue[];
 }

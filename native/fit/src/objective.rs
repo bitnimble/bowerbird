@@ -525,13 +525,7 @@ impl Paired {
         );
         recording.copy_buffer_to_buffer(&self.falloff_bins, 0, &out, 0, (words * 4) as u64);
         recording.submit();
-        let read = gpu::read_back(self.gpu, &out, |mapped| {
-            mapped
-                .chunks_exact(4)
-                .map(|word| f64::from(f32::from_ne_bytes([word[0], word[1], word[2], word[3]])))
-                .collect::<Vec<f64>>()
-        })
-        .await?;
+        let read = crate::tca_device::read_floats(self.gpu, &out).await?;
 
         // Folded here, in block order, into the twelve bins the solve reads.
         let mut bins = vec![[0.0f64; FALLOFF_WORDS]; FALLOFF_BINS];

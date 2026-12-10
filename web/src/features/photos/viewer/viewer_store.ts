@@ -263,10 +263,7 @@ export class ViewerStore {
     return renditionVersion(this.photoFor(photoId), rendition);
   }
 
-  // The shell reads this rather than detail?.library_id. As a computed it only
-  // notifies when the *library* changes, so stepping through photos in one
-  // library never re-renders the sidebar or the title bar.
-  @computed get detailLibraryId(): string | null {
+  @computed private get detailLibraryId(): string | null {
     return this.details.get(this.lastDetailId ?? '')?.library_id ?? null;
   }
 
@@ -341,7 +338,7 @@ export class ViewerStore {
     return { source: this.sourceOf(photoId, rendition), rendition };
   }
 
-  isUndrawable(photoId: string, rendition: ViewerRendition): boolean {
+  private isUndrawable(photoId: string, rendition: ViewerRendition): boolean {
     return this.undrawable.has(`${photoId}:${rendition}`);
   }
 
@@ -410,7 +407,7 @@ export class ViewerStore {
    * photograph opened from the grid was drawn from whatever its page was listed under, and
    * a choice made since, or an edit made since, was silently discarded.
    */
-  shownRenditionOf(photoId: string): ViewerRendition {
+  private shownRenditionOf(photoId: string): ViewerRendition {
     const resolved =
       this.detailFor(photoId)?.shown_rendition ??
       this.photoFor(photoId)?.shown_rendition ??

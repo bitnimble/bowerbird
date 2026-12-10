@@ -14,7 +14,7 @@ import { REPLICATED_UNITS } from './units';
 // costs a few bytes; sending half a row costs a photograph that cannot be
 // inserted.
 
-export interface EntityUnit {
+interface EntityUnit {
   /** The log entity, e.g. `photo.triage`. */
   entity: string;
   stamp: string;

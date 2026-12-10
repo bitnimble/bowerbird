@@ -7,10 +7,8 @@
 // in the centre. Plain TIFF parsing reaches all of it; none of Sony's enciphered
 // 0x94xx blocks are involved.
 //
-// Ported from TypeScript so the fit takes a path rather than a file: reading the
-// spline meant handing JavaScript the entire RAW, 60-120MB per photo, for one tag.
-// The caller now reads a bounded head of the file instead (`ffi.rs`), which is not
-// as small as it sounds: the tag is early but its data is not.
+// The caller reads a bounded head of the file (`rawshim/src/lens_geometry.rs`), which
+// is not as small as it sounds: the tag is early but its data is not.
 //
 // Only Sony is implemented, and a CR3 is not a TIFF at all, so Canon falls through
 // to `None` and the caller fits the geometry instead. That is the same path 14 of
@@ -312,7 +310,7 @@ impl Distortion {
 ///
 /// The mark is at offset 0, which is what makes this answerable from any window of the file's
 /// front: a buffer without it is not a buffer that was cut too short.
-pub fn byte_order(bytes: &[u8]) -> Option<bool> {
+fn byte_order(bytes: &[u8]) -> Option<bool> {
     match bytes.get(..2) {
         Some(b"II") => Some(true),
         Some(b"MM") => Some(false),
@@ -370,15 +368,15 @@ pub fn read_distortion(bytes: &[u8]) -> Distortion {
     out
 }
 
-/// The spline alone, whatever the correction flag says. For the tests, which check
-/// the parser rather than the decision made from it.
-pub fn read_distortion_spline(bytes: &[u8]) -> Option<Vec<f64>> {
-    read_distortion(bytes).spline
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The spline alone, whatever the correction flag says. For the tests, which check
+    /// the parser rather than the decision made from it.
+    fn read_distortion_spline(bytes: &[u8]) -> Option<Vec<f64>> {
+        read_distortion(bytes).spline
+    }
 
     /// A little-endian TIFF with one SubIFD holding a distortion tag.
     fn synthetic(knots: &[i16]) -> Vec<u8> {

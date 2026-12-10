@@ -6,6 +6,8 @@ import type { StackMembership } from '../../stacks/stack_membership';
 import { IN_CHUNK, inChunks } from '../photo_batches';
 import { refreshStackOf } from './photo_stack_state';
 
+// Where a row's one file is, read out of the recipe. Only meaningful under `IS_A_FILE`; a
+// composite answers NULL, which is what keeps it out of every range this is compared in.
 export const PATH_OF = `json_extract(photos.recipe, '$.path')`;
 
 export interface BasicPhoto {
@@ -15,7 +17,7 @@ export interface BasicPhoto {
   recipe: StoredRecipe;
 }
 
-export const BASIC_COLS = 'id, library_id, shoot_id, recipe';
+const BASIC_COLS = 'id, library_id, shoot_id, recipe';
 
 // The stored recipe parsed, for the reads that answer as one of the shapes above. A row is
 // selected with `BASIC_COLS`, so the column is always there to parse.
@@ -95,9 +97,6 @@ export function withLinkedPhotos(db: Database, ids: readonly string[]): string[]
 // names other photographs, so a folder does not contain it and a rename does not move it.
 export const IS_A_FILE = `json_extract(recipe, '$.kind') = 'file'`;
 
-// Where a row's one file is, read out of the recipe. Only meaningful under `IS_A_FILE`; a
-// composite answers NULL, which is what keeps it out of every range this is compared in.
-//
 /**
  * Whether every file this row is composed from sits under a folder, given its bounds as `?, ?`.
  *

@@ -9,10 +9,10 @@
 use std::panic::Location;
 
 /// What a band is sized to take.
-pub const BAND_MS: f64 = 50.0;
+const BAND_MS: f64 = 50.0;
 
 /// A dispatch run whole past this is reported, with where it was made.
-pub const WHOLE_MS: f64 = 100.0;
+const WHOLE_MS: f64 = 100.0;
 
 /// A band's workgroups before this device has timed one of that kernel at that site, and the rest of
 /// the dispatch waits for that one's timing. Larger in a browser: one without timestamps never times
@@ -49,7 +49,7 @@ pub static LOSSES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::
 const SPLIT_ON_LOSS: u32 = 8;
 
 /// The bind group a banded shader finds its band in: `slang/band.slang`'s `vk::binding(0, 3)`.
-pub const BAND_GROUP: u32 = 3;
+const BAND_GROUP: u32 = 3;
 
 /// The device, less `create_command_encoder`: only [`Encoder`] makes command encoders, so no
 /// dispatch reaches the queue but through it.

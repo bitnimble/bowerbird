@@ -13,15 +13,13 @@
 //! browser this app can detect, where keeping the PQ base means nothing that already works
 //! regresses.
 
+use crate::avif::{
+    AVIF_PIXEL_FORMAT_YUV420, AVIF_RESULT_OK, AVIF_RGB_FORMAT_RGB, AVIF_TRANSFORM_IROT,
+};
 use crate::raw;
 
-pub(crate) const AVIF_RESULT_OK: raw::avifResult = raw::avifResult::AVIF_RESULT_OK;
 // Flag set bits, for `avif.rs`'s reason: an enum's `.0` is `int` to MSVC.
-const AVIF_TRANSFORM_IROT: u32 = 1 << 2;
 const AVIF_TRANSFORM_IMIR: u32 = 1 << 3;
-const AVIF_RGB_FORMAT_RGB: raw::avifRGBFormat = raw::avifRGBFormat::AVIF_RGB_FORMAT_RGB;
-const AVIF_PIXEL_FORMAT_YUV420: raw::avifPixelFormat =
-    raw::avifPixelFormat::AVIF_PIXEL_FORMAT_YUV420;
 /// Rec.2020 primaries, PQ, Rec.2020 non-constant luminance: what every HDR still here is.
 pub(crate) const HDR_CICP: (u16, u16) = (9, 16);
 /// sRGB primaries and transfer, which is what the SDR arm is written as.
@@ -394,9 +392,7 @@ mod tests {
 unsafe fn write(image: *mut raw::avifImage, quality: i32, speed: i32) -> Result<Vec<u8>, String> {
     let encoder = crate::avif::Encoder::new()?;
     unsafe {
-        (*encoder.0).maxThreads = std::thread::available_parallelism()
-            .map(|n| n.get() as i32)
-            .unwrap_or(1);
+        (*encoder.0).maxThreads = crate::avif::max_threads();
         (*encoder.0).speed = speed;
         (*encoder.0).minQuantizer = quality;
         (*encoder.0).maxQuantizer = quality;

@@ -1,6 +1,6 @@
 import { computed, observable } from 'mobx';
 import { type Span, visibleRows } from '../../../ui/virtual_rows';
-import { type Band, type Expansion, type GridSection, sectionsIn, totalRows } from '../grid/bands';
+import { type Band, type GridSection, sectionsIn, totalRows } from '../grid/bands';
 import { GRID_GAP, gridRowHeight, stripCellWidth } from '../grid/grid_layout';
 import type { ListingStore } from '../grid/listing_store';
 import type { StacksStore } from '../grid/stacks_store';
@@ -180,7 +180,7 @@ export class StripViewStore {
   }
 
   /** Where in an open band a photo id sits, or null for one that is not in a band. */
-  memberCellOf(photoId: string): number | null {
+  private memberCellOf(photoId: string): number | null {
     for (const open of this.stacks.expansions.values()) {
       const at = open.photos.findIndex((photo) => photo.id === photoId);
       if (at >= 0) return this.displayCellOf(open.position) + 1 + at;
@@ -197,10 +197,6 @@ export class StripViewStore {
     if (member != null) return member;
     const position = this.listing.indexOf(photoId);
     return position < 0 ? null : this.displayCellOf(position);
-  }
-
-  expansionAt(position: number): Expansion | null {
-    return this.stacks.expansionAt(position);
   }
 
   /**

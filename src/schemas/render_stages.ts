@@ -12,7 +12,7 @@ export const RENDER_STAGES = [
   'sharpen',
   'encode',
 ] as const;
-export const RenderStageSchema = z.enum(RENDER_STAGES);
+const RenderStageSchema = z.enum(RENDER_STAGES);
 export type RenderStage = z.infer<typeof RenderStageSchema>;
 
 export const OPTIONAL_STAGES = [
@@ -23,7 +23,7 @@ export const OPTIONAL_STAGES = [
   'defringe',
   'sharpen',
 ] as const;
-export const OptionalStageSchema = z.enum(OPTIONAL_STAGES);
+const OptionalStageSchema = z.enum(OPTIONAL_STAGES);
 export type OptionalStage = z.infer<typeof OptionalStageSchema>;
 
 export const OptionalStagesSchema = z.array(OptionalStageSchema).transform(normaliseStages);
@@ -155,7 +155,7 @@ export const ESTIMATED_MS: Record<RenderedRendition, Record<RenderStage, number>
 };
 export const ESTIMATED_PMRID_DENOISE_MS = 30;
 /** The upscaler runs inside the demosaic's lap, leaving the denoise's the noise fit alone. */
-export const ESTIMATED_UPSCALER_MS: Partial<Record<RenderStage, number>> = {
+const ESTIMATED_UPSCALER_MS: Partial<Record<RenderStage, number>> = {
   denoise: 14,
   demosaic: 360,
 };

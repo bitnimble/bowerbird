@@ -73,7 +73,7 @@ struct Plan {
     cos: f64,
     sin: f64,
     rotate: u16,
-    /// The perspective correction in *frame pixels*, or none. `Geometry` carries it in fractions.
+    /// The perspective correction, as fractions of the frame (`keystoned`), or none.
     keystone: Option<[f64; 8]>,
 }
 
@@ -129,9 +129,7 @@ impl Plan {
 
     /// The plan an output grid of `out` needs to show `geometry` of a frame of `full`.
     ///
-    /// The one place the crop fractions become an origin and a stride. It was written out twice -
-    /// once in the gather, once in what the shader is checked against - and two copies of the
-    /// rule the whole probe exists to pin is the drift it was meant to catch.
+    /// The one place the crop fractions become an origin and a stride.
     fn for_geometry(full: (f64, f64), out: (usize, usize), geometry: Geometry) -> Plan {
         let radians = geometry.angle_degrees.to_radians();
         let mut plan = Plan {
@@ -457,7 +455,7 @@ pub fn lens_sources(
 ///
 /// **Not a sub-rectangle of what went in.** A straighten's bounding box is larger than the frame it
 /// was cut from, so what comes back is its own space - which is why `encode` indexes
-/// `output_width` and a caller that sized a buffer off the frame instead under-allocated it.
+/// `output_width`.
 pub fn cropped_out(
     frame: units::px::Size<units::px::Drawn>,
     geometry: Geometry,

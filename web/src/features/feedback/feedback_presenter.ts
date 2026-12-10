@@ -2,7 +2,13 @@ import { action } from 'mobx';
 import { photosApi } from '../../api/photos';
 import type { ToastsPresenter } from '../toasts/toasts_presenter';
 import type { FeedbackStore } from './feedback_store';
-import { attachmentsFor, rawFits, ReportTooLarge, REQUEST_CEILING } from './photo_attachments';
+import {
+  attachedBytes,
+  attachmentsFor,
+  rawFits,
+  ReportTooLarge,
+  REQUEST_CEILING,
+} from './photo_attachments';
 import { bugReporter } from './report_bug';
 import { ReportBugStrings } from './report_bug_dialog.strings';
 
@@ -24,7 +30,7 @@ export class FeedbackPresenter {
 
   constructor(
     private readonly store: FeedbackStore,
-    private readonly toasts: ToastsPresenter,
+    private readonly toasts: Pick<ToastsPresenter, 'show'>,
   ) {}
 
   /** The form with nothing about a photograph in it, from the sidebar. */
@@ -71,7 +77,7 @@ export class FeedbackPresenter {
           ? await attachmentsFor({ photo, raw: report.raw && rawFits(photo), strip: report.strip })
           : [];
       // The pictures alone, since `attachmentsFor` already weighed the original against them.
-      const carried = attachments.reduce((total, part) => total + part.data.byteLength, 0);
+      const carried = attachedBytes(attachments);
       if (carried > REQUEST_CEILING) return 'too-large';
 
       await bugReporter.send({

@@ -25,7 +25,7 @@ export const font = stylex.defineVars({
 const COARSE = '@media (pointer: coarse)';
 
 export const size = stylex.defineVars({
-  // Mirrored by `DEFAULT_WIDTH` in `sidebar_presenter.ts`.
+  // Mirrored by `SIDEBAR_DEFAULT_WIDTH` in `sidebar_presenter.ts`.
   sidebar: '208px',
   sidebarStep: '16px',
   // Mirrored by `SIDEBAR_MAX` and `SIDEBAR_SHARE` in `drawer_swipe.ts`.

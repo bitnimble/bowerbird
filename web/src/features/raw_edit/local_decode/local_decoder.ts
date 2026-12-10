@@ -129,16 +129,6 @@ export class LocalDecoder {
   }
 
   /**
-   * Another picture of the same photograph, on the stage this open already has.
-   *
-   * What a reader zooming into a canvas is served: a finer window of it. Not a second
-   * {@link holdPicture}, because the canvas was transferred once and cannot be again.
-   */
-  takePicture(framed: Uint8Array<ArrayBuffer>): Promise<string> {
-    return this.ask(JsonSchema, { kind: 'takePicture', framed }, [framed.buffer]);
-  }
-
-  /**
    * Keeps a prepared rectangle as the tiles it covers, and answers its header.
    *
    * The header is the *reply's*, which is what says the level and canvas the tiles now belong to.

@@ -12,6 +12,7 @@ import { PathSegment, route } from '../../schemas/route';
 import type { ExportHistoryService } from '../../services/exports/export_history_service';
 import type { ExportService } from '../../services/processing/exports/export_service';
 import { respond } from '../respond';
+import { attachment } from '../file_response';
 
 // Taking a photograph away at the reader's own settings (§10.5).
 //
@@ -23,12 +24,6 @@ import { respond } from '../respond';
 // holds the destination - a directory handle, the downloads folder, a folder the shell picked
 // - so it is what places each file, and the progress it draws is its own loop counter.
 
-// Quotes and backslashes would end the header's quoted-string early, and a photograph's own
-// name is free to contain either.
-function attachment(filename: string): string {
-  return `attachment; filename="${filename.replace(/["\\]/g, '')}"`;
-}
-
 export class ExportApi {
   constructor(
     private readonly exports: ExportService,
@@ -39,7 +34,7 @@ export class ExportApi {
      * On the stream rather than in this response, because the response *is* the file: the reader
      * is waiting on it, so anything said before it arrives has to reach them another way.
      */
-    private readonly progressed: (progress: ExportProgress) => void = () => {},
+    private readonly progressed: (progress: ExportProgress) => void,
   ) {}
 
   get routes(): Hono {

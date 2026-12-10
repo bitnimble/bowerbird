@@ -29,7 +29,7 @@ export interface Bounds {
    *
    * Their crop, so that levelling a horizon trims the wedges out of the picture they framed
    * rather than handing back the frame they had already cropped away. The whole frame when they
-   * have chosen nothing, which is the same search as before.
+   * have chosen nothing.
    */
   within?: CropRect;
 }

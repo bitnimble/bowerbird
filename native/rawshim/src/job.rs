@@ -1306,7 +1306,7 @@ pub(crate) fn with_camera_match(analysis: &[u8], camera_match: fit::hdr::CameraM
 
 /// One rectangle of a graded frame, which for a tile is the part of it the reader asked for.
 #[cfg(feature = "renditions")]
-fn keep_only(
+pub(crate) fn keep_only(
     frame: Vec<u16>,
     stride: usize,
     [left, top, width, height]: [usize; 4],
@@ -1320,11 +1320,6 @@ fn keep_only(
 }
 
 /// Everything one photo owes, in the order that shares the most work.
-///
-/// Ordinary Rust scoping does what the worker's `open` list and its `finally` used
-/// to: a decode lives in a local, is borrowed by whatever needs it, and is dropped
-/// when nothing does. There is no list to forget to add to and no `finally` to skip,
-/// which were two of the three ways the old shape could leak a 366MB frame.
 #[cfg(feature = "renditions")]
 pub fn run(job: &Job) -> Result<Outcome, String> {
     let mut lap = trace::clock::laps("  job ");

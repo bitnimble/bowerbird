@@ -12,7 +12,7 @@ import {
   type ScannedFile,
 } from '../../../utils/scan';
 import { isDirInScope, isFileInScope, type LibraryScope } from '../../../utils/scope';
-import { shootContains } from '../../../utils/shoots';
+import { deepestShoot, shootContains } from '../../../utils/shoots';
 import type { LibrariesRepository } from '../../libraries/libraries_repository';
 import { ensureBinFolder } from '../../libraries/bin_folder';
 import type { PhotoMetadataRepository } from '../../photos/metadata/photo_metadata_repository';
@@ -294,23 +294,13 @@ export class ScanReconciler {
     // rather than a scan of every shoot per folder created, which was quadratic
     // in the folders a first mirroring scan makes.
     const byFolder = new Map(shoots.map((s) => [s.folder_path, s.id]));
-    const enclosing = (folder: string): string | null => {
-      const segments = folder.split('/');
-      let prefix = '';
-      let deepest: string | null = null;
-      for (const segment of segments.slice(0, -1)) {
-        prefix = prefix === '' ? segment : `${prefix}/${segment}`;
-        deepest = byFolder.get(prefix) ?? deepest;
-      }
-      return deepest;
-    };
 
     for (const folder of wanted) {
       const dir = seen.get(folder);
       const id = withNewId((candidate) =>
         this.shoots.insert({
           id: candidate,
-          parent_id: enclosing(folder),
+          parent_id: deepestShoot(byFolder, folder),
           library_id: library.id,
           folder_path: folder,
           name: folder.slice(folder.lastIndexOf('/') + 1),
@@ -579,7 +569,7 @@ export class ScanReconciler {
   }
 
   // Unique parent directories of the changed paths ('' = library root).
-  scopeDirs(scopePaths: readonly string[]): string[] {
+  private scopeDirs(scopePaths: readonly string[]): string[] {
     const dirs = new Set<string>();
     for (const p of scopePaths) {
       const slash = p.lastIndexOf('/');

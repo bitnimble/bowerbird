@@ -4,9 +4,6 @@
 //! behind it, and the call reads one unconditionally. Everything timed in this crate is
 //! diagnostic, so on that target the clock stands still rather than taking the decode down with
 //! it. `rawler`'s CRX decoder carries the same local patch for the same reason.
-//!
-//! One type and one `laps`, not a `#[cfg]` per call site: the four paths that report laps did so
-//! by copying the same six lines, and four copies of a platform gate is four things to drift.
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use std::time::Instant as Mark;

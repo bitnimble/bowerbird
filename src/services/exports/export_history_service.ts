@@ -12,6 +12,7 @@ import type {
 import { soleInputOf } from '../../schemas/recipes';
 import type { PhotoEditsRepository } from '../photo_edits/photo_edits_repository';
 import { PATH_OF } from '../photos/paths/photo_paths_repository';
+import { inChunks } from '../photos/photo_batches';
 import type { PhotoRenditionService } from '../photos/renditions/photo_rendition_service';
 import { renditionBuiltAt } from '../processing/renditions/renditions_repository';
 import type { SettingsRepository } from '../settings/settings_repository';
@@ -234,8 +235,7 @@ export class ExportHistoryService {
     const found = new Map<string, QueuedPhoto>();
     // Chunked: SQLite takes 32k bound parameters and a selection's export is not bounded by
     // anything this side of the library's size.
-    for (let from = 0; from < photoIds.length; from += CHUNK) {
-      const chunk = photoIds.slice(from, from + CHUNK);
+    for (const chunk of inChunks(photoIds, CHUNK)) {
       const rows = this.db
         .query(
           // **Neither of the first two is a column.** A photograph is a recipe over files

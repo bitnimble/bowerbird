@@ -760,11 +760,8 @@ async function downloadedModel(
 async function printEnvironment(environment: Environment): Promise<void> {
   const fetching =
     environments.get(environment) ??
-    fetch(printEnvironmentUrls[environment])
-      .then(async (answer) => {
-        if (!answer.ok) throw new Error(`${answer.status} ${answer.statusText}`);
-        holdPrintEnvironment(environment, new Uint8Array(await answer.arrayBuffer()));
-      })
+    bytesAt(printEnvironmentUrls[environment])
+      .then((bytes) => holdPrintEnvironment(environment, bytes))
       .catch((why: unknown) => {
         environments.delete(environment);
         throw why;

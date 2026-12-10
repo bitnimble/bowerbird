@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'bun:test';
-import { inferredLibraryName } from '../../utils/library_name';
 import {
   CreateLibraryRequestSchema,
   DEFAULT_LIBRARY_SETTINGS,
   LibrarySchema,
   UpdateLibraryRequestSchema,
+  inferredLibraryName,
 } from '../libraries';
 
 const base = { root_path: '/photos' };

@@ -245,7 +245,7 @@ pub fn with_added_rotation(bytes: &[u8], rotate: u16) -> Option<Vec<u8>> {
     }
     if let Some(iloc) = child(bytes, children, b"iloc") {
         let base = iloc.body.start;
-        for item in iloc_entries(&bytes[iloc.body]).entries {
+        for item in iloc_entries(&bytes[iloc.body]) {
             if item.construction != 0 || item.external {
                 continue;
             }
@@ -706,7 +706,7 @@ impl<'a> Catalogue<'a> {
 }
 
 /// Apple's auxiliary gain map, which is what an iPhone HEIC carried before ISO 21496-1.
-pub const APPLE_GAIN_MAP: &str = "urn:com:apple:photo:2020:aux:hdrgainmap";
+const APPLE_GAIN_MAP: &str = "urn:com:apple:photo:2020:aux:hdrgainmap";
 
 /// `irot` then `imir` as one orientation.
 ///
@@ -880,7 +880,7 @@ fn read_iinf(body: &[u8]) -> std::collections::HashMap<u32, Entry> {
 
 fn read_iloc(body: &[u8]) -> std::collections::HashMap<u32, Location> {
     let mut out = std::collections::HashMap::new();
-    for entry in iloc_entries(body).entries {
+    for entry in iloc_entries(body) {
         // **Checked, because both halves are eight bytes out of the file.** An `iloc` stating
         // `0xFFFF_FFFF_FFFF_FFFF` for each overflows the add, and `overflow-checks` is on in
         // every profile this ships - so the sum is a panic rather than a wrong offset, which
@@ -935,14 +935,8 @@ struct IlocEntry {
     extents: Vec<IlocExtent>,
 }
 
-struct Iloc {
-    entries: Vec<IlocEntry>,
-}
-
-fn iloc_entries(body: &[u8]) -> Iloc {
-    let mut out = Iloc {
-        entries: Vec::new(),
-    };
+fn iloc_entries(body: &[u8]) -> Vec<IlocEntry> {
+    let mut out = Vec::new();
     let version = body.first().copied().unwrap_or(0);
     let Some(sizes) = body.get(4..6) else {
         return out;
@@ -1032,7 +1026,7 @@ fn iloc_entries(body: &[u8]) -> Iloc {
         if extents.len() < usize::from(count) {
             break;
         }
-        out.entries.push(IlocEntry {
+        out.push(IlocEntry {
             id,
             construction,
             external,

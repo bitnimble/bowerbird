@@ -11,7 +11,7 @@ import { layersOf, type Drawing, type Piece } from './merge_layers';
 import { NO_SHIFT, shiftOf, type Shift } from './merge_rect';
 import type { Decoded } from '../viewer/stage_bitmaps';
 
-export interface Swatch {
+interface Swatch {
   source: number;
   photoId: string;
   /** The frame's own file, or its id where the summary naming it has not arrived. */
@@ -42,7 +42,7 @@ export interface Solved {
 }
 
 /** A drawn piece's outline, and the tile a click on it opens. */
-export interface PiecePath {
+interface PiecePath {
   tile: number | null;
   d: string;
 }

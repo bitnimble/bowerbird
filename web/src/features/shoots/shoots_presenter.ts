@@ -9,15 +9,10 @@ import { CollectionListPresenter } from '../../app/collection_list_presenter';
 import { readSetting, writeSetting } from '../../app/local_setting';
 import type { SidebarPresenter } from '../../app/sidebar_presenter';
 import { describe } from '../../errors';
-import type { ShootsStore, ShootView } from './shoots_store';
+import { basename, parentOf, type ShootsStore, type ShootView } from './shoots_store';
 
 const VIEW_KEY = 'bowerbird.shoots.view';
 const SHOW_HIDDEN_KEY = 'bowerbird.shoots.showHidden';
-
-function parentOf(folderPath: string): string {
-  const slash = folderPath.lastIndexOf('/');
-  return slash < 0 ? '' : folderPath.slice(0, slash);
-}
 
 export class ShootsPresenter extends CollectionListPresenter<ShootsStore> {
   constructor(
@@ -203,9 +198,12 @@ export class ShootsPresenter extends CollectionListPresenter<ShootsStore> {
   // own, and the server adopts what is already inside it (§8.5).
   async adopt(folderPath: string): Promise<void> {
     if (this.store.libraryId === '') return;
-    const slash = folderPath.lastIndexOf('/');
-    const parentPath = slash < 0 ? '' : folderPath.slice(0, slash);
-    await this.create(this.store.libraryId, folderPath.slice(slash + 1), parentPath, 'taken_asc');
+    await this.create(
+      this.store.libraryId,
+      basename(folderPath),
+      parentOf(folderPath),
+      'taken_asc',
+    );
   }
 
   protected override async renameRow(folderPath: string, name: string): Promise<void> {

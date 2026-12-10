@@ -17,12 +17,13 @@
 // reference frame to compare against rather than a threshold.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { type APIRequestContext, expect } from '@playwright/test';
+import { type Page, expect } from '@playwright/test';
 import { PathSegment, route } from '../../../src/schemas/route';
 import { HDR_PHOTOS_DIR } from '../fixture_library';
 import { libraryDataDir, test } from '../fixtures';
 import {
   gotoPhoto,
+  libraryOf,
   photoStage,
   recordCanvasContexts,
   setRenditionSource,
@@ -38,18 +39,10 @@ test.beforeAll(async ({ browser }) => {
 // Where this library's HDR renditions land. `rendition_hdr` decides the directory, so it is
 // read off the library rather than assumed - and a library that came back SDR would send this
 // spec looking in the right place for the wrong claim.
-async function hdrRendition(request: APIRequestContext, photoId: string): Promise<string> {
-  const libraries = (await (
-    await request.get(`${route(PathSegment.api(), PathSegment.libraries())}`)
-  ).json()) as {
-    id: string;
-    root_path: string;
-    rendition_hdr: boolean;
-  }[];
-  const library = libraries.find((l) => l.root_path === HDR_PHOTOS_DIR);
-  expect(library, 'the HDR library is registered').toBeDefined();
-  expect(library!.rendition_hdr, 'the library renders HDR').toBe(true);
-  return path.join(libraryDataDir(library!.id), 'renditions', 'full-hdr', `${photoId}.avif`);
+async function hdrRendition(page: Page, photoId: string): Promise<string> {
+  const library = await libraryOf(page, HDR_PHOTOS_DIR);
+  expect(library.rendition_hdr, 'the library renders HDR').toBe(true);
+  return path.join(libraryDataDir(library.id), 'renditions', 'full-hdr', `${photoId}.avif`);
 }
 
 test('an HDR rendition reaches the GPU and draws a photograph', async ({ page }) => {
@@ -70,7 +63,7 @@ test('an HDR rendition reaches the GPU and draws a photograph', async ({ page })
 
   // The canvas goes ready on whatever the stage has - a grid tile while the render runs - so
   // the file has to arrive before anything is asserted about the picture.
-  const rendition = await hdrRendition(page.request, photoId);
+  const rendition = await hdrRendition(page, photoId);
   await expect.poll(() => existsSync(rendition), { timeout: 180_000 }).toBe(true);
 
   // Opened by id rather than reloading whatever was showing, and its file matched by id too: the library

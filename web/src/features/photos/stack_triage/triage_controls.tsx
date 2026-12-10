@@ -58,8 +58,6 @@ export function nameOf(photo: PhotoSummary): string {
   return photo.file_path?.split('/').pop() ?? photo.id;
 }
 
-// The grid rendition, which is what a band already draws: a contact-sheet row
-// wants the thumbnail, where the session's own rendition is for judging.
 const Verdicts = observer(function Verdicts({ ready }: { ready: boolean }): JSX.Element {
   const store = useStackTriageStore();
   const { stackTriage, toasts } = usePresenters();

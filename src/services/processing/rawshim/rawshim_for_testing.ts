@@ -1,10 +1,8 @@
 // What a test can ask about pixels, for tests and pins alone.
 //
-// This replaces a module that read samples back into a `Buffer`, and the difference
-// is the point: that meant the native side had to hand out an address and keep it
-// valid across calls. Everything the pins actually assert - that a grade is stable,
-// that a decode is scene-referred - is a digest or a statistic, and both are cheaper
-// to compute where the pixels already are.
+// Everything the pins actually assert - that a grade is stable, that a decode is
+// scene-referred - is a digest or a statistic, and both are cheaper to compute where
+// the pixels already are.
 //
 // Lint keeps this out of `src/**`. Nothing here hands samples over, including the one
 // call that reads individual pixels: four triples is a summary like any other.

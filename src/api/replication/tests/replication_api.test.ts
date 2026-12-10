@@ -1257,7 +1257,7 @@ describe('originals moved by a session', () => {
 describe('apply is a trust boundary (§11.2)', () => {
   const POISONS: [string, (db: Database) => void, (db: Database) => number][] = [
     [
-      // The path a photograph is, which now travels inside its recipe - and is checked there
+      // The path a photograph is, which travels inside its recipe - and is checked there
       // (`RecipeCellSchema`), the join onto the library root being just as real for it.
       'a photograph recipe path',
       (db) =>

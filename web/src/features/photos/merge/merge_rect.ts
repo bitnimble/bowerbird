@@ -16,7 +16,7 @@ export interface Rect {
 }
 
 /** A seed's side, as a share of the canvas's long edge: the least a click takes before it grows. */
-export const SEED_SHARE = 0.01;
+const SEED_SHARE = 0.01;
 
 /** The square a click at `point` seeds, kept inside the canvas. */
 export function seedAround(point: Point, canvas: readonly [number, number]): Rect {

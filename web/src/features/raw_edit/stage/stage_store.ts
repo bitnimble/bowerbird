@@ -11,7 +11,7 @@ import type { Region } from '../edits';
 import type { OpenStage } from '../local_decode/local_open';
 import type { SoftProof } from '../proof/soft_proof';
 
-export type EditStatus = 'idle' | 'opening' | 'live' | 'failed';
+type EditStatus = 'idle' | 'opening' | 'live' | 'failed';
 
 /** What an open is doing: the page's own steps, then the module's. */
 export type OpenStep = 'preparing' | 'rendering' | OpenStage;
@@ -180,7 +180,7 @@ export class StageStore {
    */
   @observable accessor levels: JobLevels | null = null;
 
-  /** The adapter behind the tick, for the readout: this is a GPU pipeline now. */
+  /** The adapter behind the tick, for the readout. */
   @observable accessor adapter = '';
 
   @computed get live(): boolean {

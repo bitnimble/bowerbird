@@ -39,8 +39,7 @@
 //
 // The C handles are `formats`', each owned by a Rust value whose `Drop` frees it. The unsafe here
 // is the irreducible part: reading the one command buffer at an entry point. Our own memory is
-// marked nowhere - a `Frame` is an owned Rust value with a real lifetime, and the handle API that
-// needs raw pointers for it sits behind a lint fence, for tests.
+// marked nowhere - a `Frame` is an owned Rust value with a real lifetime.
 #![deny(unsafe_code)]
 #![deny(unfulfilled_lint_expectations)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -243,10 +242,12 @@ pub(crate) fn release_freed_memory() {
 /// Every caller on this side wants a `Frame`; only the FFI boundary wants a pointer, and it is
 /// the one place that builds one.
 pub fn decode_frame(path: &str, at_least_long_edge: u32) -> Option<decode::frame::Frame> {
-    decode_frame_via(
+    decode_frame_cropped(
         DecodeSource::Path(path),
         at_least_long_edge,
         denoise::galosh::Detail::at(0.0, 0.0),
+        None,
+        denoise::galosh::Fit::Measure,
     )
 }
 
@@ -290,20 +291,6 @@ pub fn decode_frame_bytes(
 enum DecodeSource<'a> {
     Path(&'a str),
     Bytes(&'a [u8]),
-}
-
-fn decode_frame_via(
-    source: DecodeSource<'_>,
-    at_least_long_edge: u32,
-    detail: denoise::galosh::Detail,
-) -> Option<decode::frame::Frame> {
-    decode_frame_cropped(
-        source,
-        at_least_long_edge,
-        detail,
-        None,
-        denoise::galosh::Fit::Measure,
-    )
 }
 
 /// `at_least_long_edge` is a floor rather than a size: the smallest long edge that would still
@@ -457,7 +444,7 @@ pub fn fit_hdr_measured(
 /// Sizing belongs to whoever built the frame, not here: the SDR base is resized once
 /// in `job::run` and an embedded preview is shrunk during its JPEG decode, so every
 /// caller already hands over final pixels. A resize at the encode would also land
-/// after `render_base`'s sharpen, which is calibrated for the size it ran at (10.1).
+/// after `hdr::Cut::from_base`'s sharpen, which is calibrated for the size it ran at (10.1).
 #[cfg(feature = "renditions")]
 pub fn save_avif_frame(
     source: units::rgb::RgbRef<'_>,

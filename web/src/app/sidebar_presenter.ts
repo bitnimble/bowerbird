@@ -1,4 +1,4 @@
-import { action, runInAction } from 'mobx';
+import { action } from 'mobx';
 import { type Shoot } from '../../../src/schemas/shoots';
 import { shootsApi } from '../api/shoots';
 import { readSetting, writeSetting } from './local_setting';
@@ -108,7 +108,7 @@ export class SidebarPresenter {
       // that read the list meanwhile, which has given the sidebar something better
       // than the nothing this would leave it with.
       if (this.store.shootsByLibrary.get(libraryId) !== claim) return;
-      runInAction(() => this.store.shootsByLibrary.delete(libraryId));
+      this.forgetShoots(libraryId);
     }
   }
 
@@ -116,5 +116,10 @@ export class SidebarPresenter {
   @action.bound
   adopt(libraryId: string, shoots: Shoot[]): void {
     this.store.shootsByLibrary.set(libraryId, shoots);
+  }
+
+  @action.bound
+  private forgetShoots(libraryId: string): void {
+    this.store.shootsByLibrary.delete(libraryId);
   }
 }

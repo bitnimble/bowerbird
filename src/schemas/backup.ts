@@ -14,7 +14,6 @@ export const SetBackupRequestSchema = z.object({
   path: z.string().min(1),
   name: z.string().trim().min(1).max(120).optional(),
 });
-export type SetBackupRequest = z.infer<typeof SetBackupRequestSchema>;
 export const RemoveBackupQuerySchema = z.object({ fetch_first: z.enum(['1']).optional() });
 export const SetLocalBudgetRequestSchema = z.object({
   local_budget_bytes: z.number().int().positive().nullable(),
@@ -52,7 +51,7 @@ export const BackupAccessSchema = z.enum([
   'unreadable',
 ]);
 export type BackupAccess = z.infer<typeof BackupAccessSchema>;
-export const BackupPhaseSchema = z.enum([
+const BackupPhaseSchema = z.enum([
   'checking',
   'moving',
   'copying',
@@ -66,14 +65,14 @@ const CurrentTransferSchema = z.object({
   bytes_done: z.number().int().nonnegative(),
   bytes_total: z.number().int().nonnegative().nullable(),
 });
-export const BackupActivitySchema = z.object({
+const BackupActivitySchema = z.object({
   phase: BackupPhaseSchema,
   done: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
   current: CurrentTransferSchema.nullable(),
 });
 export type BackupActivity = z.infer<typeof BackupActivitySchema>;
-export const BackupIssueSchema = z.object({
+const BackupIssueSchema = z.object({
   code: BackupIssueCodeSchema,
   phase: BackupPhaseSchema,
   photo_id: z.string().nullable(),
@@ -81,7 +80,7 @@ export const BackupIssueSchema = z.object({
 });
 export type BackupIssue = z.infer<typeof BackupIssueSchema>;
 export const BackupCopyIssuesSchema = z.array(BackupIssueSchema).max(2);
-export const BackupIssuesSchema = z.object({
+const BackupIssuesSchema = z.object({
   total: z.number().int().nonnegative(),
   counts: z.array(z.object({ code: BackupIssueCodeSchema, count: z.number().int().positive() })),
   samples: z.array(BackupIssueSchema).max(10),
@@ -99,7 +98,7 @@ export const BackupReportSchema = z.object({
   issues: BackupIssuesSchema,
 });
 export type BackupReport = z.infer<typeof BackupReportSchema>;
-export const BackupCoverageSchema = z.object({
+const BackupCoverageSchema = z.object({
   originals: z.number().int().nonnegative(),
   backed_up: z.number().int().nonnegative(),
   pending: z.number().int().nonnegative(),
@@ -109,7 +108,7 @@ export const BackupCoverageSchema = z.object({
   missing_originals: z.number().int().nonnegative(),
 });
 export type BackupCoverage = z.infer<typeof BackupCoverageSchema>;
-export const ConfiguredBackupStatusSchema = z.object({
+const ConfiguredBackupStatusSchema = z.object({
   library_id: IdSchema,
   configured: z.literal(true),
   peer_id: PeerIdSchema,
@@ -146,7 +145,7 @@ export const BackupRunResponseSchema = z.object({
 });
 export type BackupRunResponse = z.infer<typeof BackupRunResponseSchema>;
 
-export const FetchBackProgressSchema = z.object({
+const FetchBackProgressSchema = z.object({
   done: z.number().int().nonnegative(),
   total: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),

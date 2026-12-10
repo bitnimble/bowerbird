@@ -142,7 +142,7 @@ pub struct Photo {
 }
 
 /// The Luminance an unset slider takes: the network's light, with a quarter of the photo's grain.
-pub const LUMINANCE: f64 = 75.0;
+pub(crate) const LUMINANCE: f64 = 75.0;
 
 /// A Luminance position as how much of the network's light to keep and the share of the photo's
 /// noise variance to add as grain, together leaving `1 - luminance / 100` of its noise.
@@ -477,11 +477,7 @@ impl Upscaler {
 
     /// The network on the fastest arm this device runs: the matrix units, then `half` WGSL, then
     /// `float`.
-    pub fn fastest(
-        gpu: &'static gpu::Gpu,
-        manifest: &str,
-        weights: &[u8],
-    ) -> Result<Upscaler, String> {
+    fn fastest(gpu: &'static gpu::Gpu, manifest: &str, weights: &[u8]) -> Result<Upscaler, String> {
         for arm in Arm::ALL {
             if let Some(built) = Upscaler::new(gpu, manifest, weights, arm)? {
                 return Ok(built);

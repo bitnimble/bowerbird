@@ -20,7 +20,7 @@ const RECONCILE_BATCH_SIZE = 64;
 // ever written here: rows about other peers arrive by replication, because a
 // location is a fact about the peer that holds the bytes.
 
-export interface MaterialisationFlag {
+interface MaterialisationFlag {
   library_id: string;
   photo_id: string;
   target_path: string;

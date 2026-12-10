@@ -36,8 +36,8 @@ export class LibrariesApi {
     // the one thing here that is a question about shoots rather than about the library.
     private readonly shoots: ShootsService,
     private readonly detectStacks: (libraryId: string) => number | Promise<number>,
-    private readonly activityFor: (libraryId: string) => Activity[] = () => [],
-    private readonly globalActivity: () => Activity[] = () => [],
+    private readonly activityFor: (libraryId: string) => Activity[],
+    private readonly globalActivity: () => Activity[],
   ) {
     const app = new Hono();
 

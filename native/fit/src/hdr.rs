@@ -921,14 +921,14 @@ pub enum Stage {
 
 /// A stage's output per sample, on the device: the colour, then its luma - the layout
 /// `fit_score.slang` reads as `below`.
-pub struct Evaluated {
-    pub buffer: gpu::Buffer,
+struct Evaluated {
+    buffer: gpu::Buffer,
     count: usize,
 }
 
 impl Evaluated {
     /// The outputs back on the host, one `[r, g, b, luma]` per sample.
-    pub async fn read(&self, gpu: &'static gpu::Gpu) -> Option<Vec<[f32; 4]>> {
+    async fn read(&self, gpu: &'static gpu::Gpu) -> Option<Vec<[f32; 4]>> {
         if self.count == 0 {
             return Some(Vec::new());
         }
@@ -1049,7 +1049,7 @@ fn probe_grade(colour: &HdrColour) -> render::grade::Grade<'_> {
 ///
 /// A sample is `(r, g, b, neighbourhood)`: the scene colour with diffuse white at 1.0, and the
 /// neighbourhood's brightness the lattice reads beside it (`neighbourhood_plane`).
-pub fn evaluate(
+fn evaluate(
     gpu: &'static gpu::Gpu,
     colour: &HdrColour,
     samples: &[[f32; 4]],
@@ -1076,7 +1076,7 @@ pub fn evaluate(
 ///
 /// Which is every caller inside the fit: `gathered` writes them off the plane the probe is about,
 /// and the fit asks dozens of probes about the same pairs.
-pub fn evaluate_over(
+fn evaluate_over(
     gpu: &'static gpu::Gpu,
     colour: &HdrColour,
     input: &gpu::Buffer,
@@ -1853,7 +1853,7 @@ struct Moments {
 /// How much a camera channel at `level` says about the colour: nothing at the floor, where it
 /// reports what it was clipped to, all of it by twice `CAMERA_CRUSHED`, and smoothly between.
 /// `fit_moments.slang` has its own copy.
-pub fn trust(level: f64) -> f64 {
+fn trust(level: f64) -> f64 {
     let x = (level / (2.0 * CAMERA_CRUSHED)).clamp(0.0, 1.0);
     x * x * (3.0 - 2.0 * x)
 }
@@ -1954,37 +1954,6 @@ const RIDGE_CANDIDATES: [f64; 6] = [0.15, 0.05, 0.02, 0.008, 0.002, 0.0005];
 /// picture and cheap enough to ask of seven candidates a round.
 pub(crate) const FRAME_STRIDE: usize = 4;
 
-/// The matrix, at the least damping this frame can support.
-///
-/// A fixed ridge cannot serve both ends of what arrives here. Damping exists because a
-/// frame whose colours all sit near the grey axis cannot constrain nine free parameters;
-/// but held at the value such a frame needs, a frame that *can* constrain one does not
-/// get it - IMG_8789 has saturated grass and saturated browns, its camera scales green
-/// by 0.884 on the one and 0.690 on the other, only the off-diagonals can say that, and
-/// damped to near-identity they cannot. The dogs come out olive however the pairs are
-/// weighted.
-///
-/// So the frame chooses, on the sum of two scores. The pairs are asked with the same hue
-/// balance the fit uses, because that is the question the balance exists to ask - an even
-/// score lets 120k pairs of lawn outvote 16k of dog and picks the ridge that suits grass.
-/// The picture is asked evenly, because a picture is seen by area, and on some frames the
-/// pairs are not a sample of it at all: `FRAME` in `fit_pairs.slang` carries that argument
-/// and the set it selects. IMG_9808 is why the picture has a voice - sky and snow, no colour
-/// spread to pin nine parameters down, and the least damped candidate came back with a blue
-/// row of `[-0.285, -0.334, 1.619]` that reads as an improvement hue-balanced while the
-/// hillside renders acid yellow-green and the frame's own deltaE doubles.
-///
-/// **A sum, not a veto.** Refusing any candidate more than a margin worse on the picture and
-/// falling to the next rung is a cliff: a frame a hair past the margin loses the whole
-/// matrix, and the rung it lands on may be the identity, which is a different photograph.
-/// Summed, the picture's loss is weighed against the pairs' gain in the same units, and what
-/// the choice does as a frame drifts is drift with it. Each score's [`harm`] against the
-/// identity's joins the sum, so no one class of colour pays for the rest.
-///
-/// The residual the solve itself minimises was tried for this and is close to useless:
-/// it is the quantity every candidate is optimising, in a space where a wild matrix
-/// looks fine, and on a near-neutral frame all of them score it identically to the last
-/// bit so the choice fell to list order.
 /// The candidates the moments of the pairs `toned` holds offer, or only the identity where they
 /// are empty.
 ///
@@ -2029,6 +1998,37 @@ async fn ridge_candidates(
     Some(std::iter::once(IDENTITY).chain(ridged).collect())
 }
 
+/// The matrix, at the least damping this frame can support.
+///
+/// A fixed ridge cannot serve both ends of what arrives here. Damping exists because a
+/// frame whose colours all sit near the grey axis cannot constrain nine free parameters;
+/// but held at the value such a frame needs, a frame that *can* constrain one does not
+/// get it - IMG_8789 has saturated grass and saturated browns, its camera scales green
+/// by 0.884 on the one and 0.690 on the other, only the off-diagonals can say that, and
+/// damped to near-identity they cannot. The dogs come out olive however the pairs are
+/// weighted.
+///
+/// So the frame chooses, on the sum of two scores. The pairs are asked with the same hue
+/// balance the fit uses, because that is the question the balance exists to ask - an even
+/// score lets 120k pairs of lawn outvote 16k of dog and picks the ridge that suits grass.
+/// The picture is asked evenly, because a picture is seen by area, and on some frames the
+/// pairs are not a sample of it at all: `FRAME` in `fit_pairs.slang` carries that argument
+/// and the set it selects. IMG_9808 is why the picture has a voice - sky and snow, no colour
+/// spread to pin nine parameters down, and the least damped candidate came back with a blue
+/// row of `[-0.285, -0.334, 1.619]` that reads as an improvement hue-balanced while the
+/// hillside renders acid yellow-green and the frame's own deltaE doubles.
+///
+/// **A sum, not a veto.** Refusing any candidate more than a margin worse on the picture and
+/// falling to the next rung is a cliff: a frame a hair past the margin loses the whole
+/// matrix, and the rung it lands on may be the identity, which is a different photograph.
+/// Summed, the picture's loss is weighed against the pairs' gain in the same units, and what
+/// the choice does as a frame drifts is drift with it. Each score's [`harm`] against the
+/// identity's joins the sum, so no one class of colour pays for the rest.
+///
+/// The residual the solve itself minimises was tried for this and is close to useless:
+/// it is the quantity every candidate is optimising, in a space where a wild matrix
+/// looks fine, and on a near-neutral frame all of them score it identically to the last
+/// bit so the choice fell to list order.
 fn fitted_matrix(
     matrices: &[[[f64; 3]; 3]],
     scores: &[Score],
@@ -2919,7 +2919,7 @@ struct Wide {
 ///
 /// One layout, so a bind group made for either fits both, and the caller picks the pipeline off
 /// whether the plane it is searching into carries its statistics.
-pub struct Searching {
+pub(crate) struct Searching {
     layout: wgpu::BindGroupLayout,
     tabulated: Banded,
     inline: Banded,
@@ -2943,7 +2943,7 @@ impl Searching {
 const LANE_MOST_PATCH: isize = 3;
 const LANE_MOST_SEARCH: isize = 4;
 
-pub fn search_device(gpu: &'static gpu::Gpu) -> &'static Searching {
+pub(crate) fn search_device(gpu: &'static gpu::Gpu) -> &'static Searching {
     static BUILT: gpu::Cache<Searching> = gpu::Cache::new();
     BUILT.get(gpu, || {
         const WGSL: &str = shaders::CORRESPOND.source;
@@ -3542,7 +3542,7 @@ impl DevicePlane {
 /// camera match on it than on anything else - but the callers reach it from inside `rayon`, which
 /// cannot await. So the points are gathered first, handed over in one dispatch outside any parallel
 /// region, and consumed afterwards. Nothing has to await inside a `par_iter`.
-pub async fn corresponded(
+async fn corresponded(
     gpu: &'static gpu::Gpu,
     ours: &DevicePlane,
     theirs: &DevicePlane,
@@ -3554,8 +3554,8 @@ pub async fn corresponded(
 /// `corresponded`, left where it was written, for a caller that reads the offsets in a shader.
 ///
 /// The whole `Asking` comes back rather than its buffer: it holds the bind group and the uniform
-/// the dispatch points at, and destroying either between the submit and the queue reaching it is
-/// the failure `Tabulated` records.
+/// the dispatch points at, and destroying either between the submit and the queue reaching it
+/// would break the dispatch.
 async fn corresponded_grid(
     gpu: &'static gpu::Gpu,
     ours: &DevicePlane,
@@ -3721,10 +3721,10 @@ fn dispatch_span(points: usize, per_group: usize) -> usize {
 /// One correspondence dispatch's own buffers, so a caller can record it beside whatever else it
 /// wanted done in the same round trip - the settle builds the plane it searches there too.
 struct Asking {
-    pub found: gpu::Buffer,
+    found: gpu::Buffer,
     staging: gpu::Buffer,
-    /// Held rather than read, as `Tabulated`'s is and for the same reason. `filler` is bound at
-    /// the stats slot for an untabulated plane, so it is one of these too.
+    /// Held rather than read, so the bound uniform outlives the submit. `filler` is bound at the
+    /// stats slot for an untabulated plane, so it is one of these too.
     #[expect(dead_code)]
     push: gpu::Buffer,
     #[expect(dead_code)]
@@ -4184,13 +4184,7 @@ async fn neighbourhood_plane(
     let plane = DevicePlane::luma_of(gpu, &mut recording, &blurred.buffer, width, height);
     let out = staged(&mut recording, &plane.buffer, width * height);
     recording.submit();
-    let of = gpu::read_back(gpu, &out, |mapped| {
-        mapped
-            .par_chunks_exact(4)
-            .map(|word| f64::from(f32::from_ne_bytes([word[0], word[1], word[2], word[3]])))
-            .collect::<Vec<f64>>()
-    })
-    .await?;
+    let of = plane_read(gpu, &out, width, height).await?.data;
     Some(Neighbourhood {
         buffer: plane.buffer,
         of,

@@ -222,41 +222,6 @@ impl Composition {
 /// multiplication that undo each other do so without rounding.
 pub const FOCAL_OF_ONE: f64 = 4096.0;
 
-/// How one source of a recipe reaches the canvas.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Placement {
-    /// The recipe lays this source on the canvas pixel for pixel, so the canvas *is* the
-    /// photograph and the gather is the frame's own lens warp
-    /// ([`render::base::Gather::window`]).
-    Direct,
-    /// The source has to be rotated and projected onto the canvas, which is `composite_gather`'s job.
-    Projected,
-}
-
-/// Which of the two a source takes.
-///
-/// **Asked of the recipe rather than remembered by the caller**, so a one-source recipe that
-/// arrived as JSON from a peer takes the same path as one built here - and so that the answer
-/// cannot disagree with the arithmetic it stands for. Everything tested here is exactly what
-/// [`Composition::of_one`] establishes; a recipe failing any of it is projected, which is always
-/// correct and only ever slower.
-pub fn placement(spec: &Composition, index: usize) -> Placement {
-    let Some(source) = spec.sources.get(index) else {
-        return Placement::Projected;
-    };
-    let identity = source.rotation == [1.0, 0.0, 0.0, 0.0];
-    let square_on = spec.projection == Projection::Rectilinear
-        && spec.canvas == source.size
-        && spec.centre == [source.size[0] as f64 / 2.0, source.size[1] as f64 / 2.0]
-        // The one condition that is a product rather than an equality: it is what makes a canvas
-        // pixel and a source pixel the same step.
-        && (spec.radians_per_pixel * source.focal - 1.0).abs() < 1e-12;
-    match spec.sources.len() == 1 && identity && square_on {
-        true => Placement::Direct,
-        false => Placement::Projected,
-    }
-}
-
 /// How far down a canvas's own mipmap a stage of this size reads from.
 ///
 /// **The editor's answer to "how much of this picture is worth preparing".** A stage is a few
@@ -653,63 +618,6 @@ mod tests {
                 );
             }
         }
-    }
-
-    /// A one-source recipe is gathered as the photograph's own window; anything else is projected.
-    #[test]
-    fn only_a_recipe_that_changes_nothing_is_direct() {
-        let size = [6000, 4000];
-        assert_eq!(
-            placement(&Composition::of_one(size, LensSpec::none()), 0),
-            Placement::Direct
-        );
-        // Through JSON, since that is how a recipe arrives from a peer.
-        let text = serde_json::to_string(&Composition::of_one(size, LensSpec::none())).unwrap();
-        let back: Composition = serde_json::from_str(&text).unwrap();
-        assert_eq!(placement(&back, 0), Placement::Direct);
-
-        let turned = Composition {
-            sources: vec![SourceSpec {
-                rotation: normalise(from_axis_angle([0.0, 0.2, 0.0])),
-                ..Composition::of_one(size, LensSpec::none())
-                    .sources
-                    .remove(0)
-            }],
-            ..Composition::of_one(size, LensSpec::none())
-        };
-        assert_eq!(
-            placement(&turned, 0),
-            Placement::Projected,
-            "a pointed source is projected"
-        );
-
-        let mut scaled = Composition::of_one(size, LensSpec::none());
-        scaled.radians_per_pixel *= 2.0;
-        assert_eq!(
-            placement(&scaled, 0),
-            Placement::Projected,
-            "a canvas at another scale"
-        );
-
-        let mut bent = Composition::of_one(size, LensSpec::none());
-        bent.projection = Projection::Cylindrical;
-        assert_eq!(placement(&bent, 0), Placement::Projected, "a curved canvas");
-
-        let mut off = Composition::of_one(size, LensSpec::none());
-        off.centre[0] += 1.0;
-        assert_eq!(
-            placement(&off, 0),
-            Placement::Projected,
-            "a canvas framed off its source"
-        );
-
-        // Two sources, whatever either one of them says.
-        let mut pair = Composition::of_one(size, LensSpec::none());
-        pair.sources.push(pair.sources[0].clone());
-        assert_eq!(placement(&pair, 0), Placement::Projected);
-        assert_eq!(placement(&pair, 1), Placement::Projected);
-        // And an index nothing is at.
-        assert_eq!(placement(&pair, 7), Placement::Projected);
     }
 
     /// A level leaves at least `supersample` canvas pixels per stage pixel, so the draw minifies

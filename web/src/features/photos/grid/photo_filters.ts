@@ -2,6 +2,7 @@ import {
   type PhotoDaysResponse,
   type PhotoFormat,
   type PhotoModelsResponse,
+  type PhotoSelection,
   type Triage,
 } from '../../../../../src/schemas/photos';
 import type { PhotoSource } from '../photos_store';
@@ -34,6 +35,26 @@ export interface PhotoFilters {
 
 export type ModelPair = PhotoModelsResponse['pairs'][number];
 export type PhotoDay = PhotoDaysResponse['days'][number];
+
+export function filterFields(f: PhotoFilters, expandStacks: boolean): PhotoSelection['filters'] {
+  return {
+    rated: f.rated,
+    triage: f.triage,
+    is_missing: f.isMissing,
+    is_hidden: f.isHidden,
+    taken_from: f.takenFrom,
+    taken_to: f.takenTo,
+    camera_models: f.cameraModels,
+    lens_models: f.lensModels,
+    formats: f.formats,
+    labels: f.labels,
+    match: f.match,
+    // Which listing the positions are into, so a selection made on an expanded
+    // grid resolves against the same rows it was made from (§19.5.4).
+    ...(expandStacks ? { expand_stacks: true } : {}),
+    ...(f.search != null && f.search !== '' ? { q: f.search } : {}),
+  };
+}
 
 /**
  * Each day's count as a 0..1 weight against the busiest day in the collection, for the

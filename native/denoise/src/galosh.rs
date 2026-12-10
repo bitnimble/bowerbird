@@ -26,14 +26,10 @@ use gpu::dispatch::Whole;
 ///
 /// **Wide enough that the reduction is not a serial walk.** These stride the whole frame five times
 /// over - three IRLS iterations and two residual passes - and at 64 that is 16384 work items
-/// sharing 6 million 2x2 blocks, about 366 apiece one after another. At 512 the cold denoise on a
-/// 61MP frame runs 4080ms against 4187, measured on binaries built in advance and run back to back
-/// on a quiet machine.
+/// sharing 6 million 2x2 blocks, about 366 apiece one after another.
 ///
-/// More partials is a different summation order in the finalize, so this is the one place in the
-/// denoise that is not bit-identical across the change: differenced over 180 million samples, a
-/// quarter of a percent of them move, by a mean of 0.003 counts of 65535. What pins it now is
-/// `the_fit_is_the_one_this_sensor_has`, since nothing else reads the fit's absolute value.
+/// The partial count sets the finalize's summation order; `the_fit_is_the_one_this_sensor_has`
+/// pins the fit's absolute value.
 const DR_WORKGROUPS: u32 = 512;
 
 /// Sizes of the histograms, the table and the partials `prelude.slang` declares, held against its
@@ -55,7 +51,7 @@ const P_SIGMA_SQ: usize = 14;
 /// `prelude.slang`'s floor on the shot-noise slope, held against its text by
 /// `the_alpha_floor_is_the_one_the_shader_declares`. The GAT divides by it; this is not a
 /// judgement about how clean a sensor may be.
-pub const ALPHA_MIN: f32 = 1e-8;
+const ALPHA_MIN: f32 = 1e-8;
 
 /// How far apart the four per-slot dark references may sit before the fit contradicts itself.
 ///
@@ -65,7 +61,7 @@ pub const ALPHA_MIN: f32 = 1e-8;
 /// than that is not describing a sensor with unusual offsets; it is describing something the
 /// blocks it read cannot have said, which is what a reduction that came back wrong looks like.
 /// Held against the shader by `the_achromatic_range_is_the_one_the_shader_declares`.
-pub const ACHROMATIC_RANGE: f32 = 4.0;
+const ACHROMATIC_RANGE: f32 = 4.0;
 
 /// What `ne_finalize` holds in workgroup storage, the most any kernel here does.
 const WORKGROUP_STORAGE: u32 = 23_556;
@@ -918,13 +914,6 @@ pub fn dispatched() -> Vec<(&'static str, u32)> {
 }
 
 /// The inverse-GAT table, kept between calls.
-///
-/// **What made a denoise cost the same whatever it was given.** `build_inv_lut.slang` says so in
-/// its own first paragraph - the table depends on nothing but (α, σ²), so its cost is the same at
-/// any resolution - and it was built afresh on every call regardless: 373ms of a 61MP frame's
-/// 5690ms, and 373ms of a 1152px tile's 507ms. A call was therefore ~395ms plus ~88ms per
-/// megapixel, which is why cutting a frame into seventy tiles cost 34s where the frame whole cost
-/// 5.7s. Nothing else in the chain has a dispatch whose size the region does not set.
 ///
 /// Held as the values rather than as the buffers because 32KB is nothing to upload and a buffer
 /// would have to be shared across calls that can run at once. Bounded, and moved to the front on
@@ -1982,18 +1971,6 @@ mod tests {
     /// sites, so the declaration is not in the generated WGSL.
     #[test]
     fn the_params_slots_are_the_ones_the_shader_declares() {
-        const SLANG: &str = include_str!("../../../slang/galosh/prelude.slang");
-        let declared = |name: &str| {
-            let opener = format!("public static const int {name} = ");
-            let start = SLANG
-                .find(&opener)
-                .unwrap_or_else(|| panic!("{name} is declared"));
-            let rest = &SLANG[start + opener.len()..];
-            let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
-            digits
-                .parse::<usize>()
-                .unwrap_or_else(|_| panic!("{name} is a number"))
-        };
         for (name, here) in [
             ("P_UNIFIED_SIGMA", P_UNIFIED_SIGMA),
             ("P_DARK_REF0", P_DARK_REF0),
@@ -2001,7 +1978,7 @@ mod tests {
             ("P_SIGMA_SQ", P_SIGMA_SQ),
         ] {
             assert_eq!(
-                declared(name),
+                declared_int(name),
                 here,
                 "{name}: the shader and this host disagree"
             );
@@ -2010,23 +1987,14 @@ mod tests {
 
     #[test]
     fn the_table_sizes_are_the_ones_the_shader_declares() {
-        const SLANG: &str = include_str!("../../../slang/galosh/prelude.slang");
         for (name, here) in [
             ("SIGMA_BINS", SIGMA_BINS),
             ("LUT_SIZE", LUT_SIZE),
             ("UNDER_BLACK_SUMS", super::UNDER_BLACK_SUMS),
         ] {
-            let opener = format!("public static const int {name} = ");
-            let start = SLANG
-                .find(&opener)
-                .unwrap_or_else(|| panic!("{name} is declared"));
-            let digits: String = SLANG[start + opener.len()..]
-                .chars()
-                .take_while(char::is_ascii_digit)
-                .collect();
             assert_eq!(
-                digits.parse::<usize>().ok(),
-                Some(here),
+                declared_int(name),
+                here,
                 "{name}: the shader and this host disagree"
             );
         }
@@ -2071,16 +2039,9 @@ mod tests {
     /// would leave a fit crossing the API able to do what the test below describes.
     #[test]
     fn the_alpha_floor_is_the_one_the_shader_declares() {
-        const SLANG: &str = include_str!("../../../slang/galosh/prelude.slang");
-        let opener = "public static const float ALPHA_MIN = ";
-        let start = SLANG.find(opener).expect("the prelude declares ALPHA_MIN");
-        let literal: String = SLANG[start + opener.len()..]
-            .chars()
-            .take_while(|c| *c != ';')
-            .collect();
-        let declared: f32 = literal.trim().parse().expect("ALPHA_MIN is a number");
         assert_eq!(
-            declared, ALPHA_MIN,
+            declared_float("ALPHA_MIN"),
+            ALPHA_MIN,
             "the shader and this host floor alpha differently"
         );
     }
@@ -2108,23 +2069,42 @@ mod tests {
     /// blocks on. Moved in the shader alone, the refusal stops meaning anything.
     #[test]
     fn the_achromatic_range_is_the_one_the_shader_declares() {
+        assert_eq!(
+            declared_float("ACHROMATIC_RANGE"),
+            ACHROMATIC_RANGE,
+            "the shader and this host gate neutrality differently"
+        );
+    }
+
+    fn declared_int(name: &str) -> usize {
         const SLANG: &str = include_str!("../../../slang/galosh/prelude.slang");
-        let opener = "public static const float ACHROMATIC_RANGE = ";
+        let opener = format!("public static const int {name} = ");
         let start = SLANG
-            .find(opener)
-            .expect("the prelude declares ACHROMATIC_RANGE");
+            .find(&opener)
+            .unwrap_or_else(|| panic!("{name} is declared"));
+        let digits: String = SLANG[start + opener.len()..]
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect();
+        digits
+            .parse()
+            .unwrap_or_else(|_| panic!("{name} is a number"))
+    }
+
+    fn declared_float(name: &str) -> f32 {
+        const SLANG: &str = include_str!("../../../slang/galosh/prelude.slang");
+        let opener = format!("public static const float {name} = ");
+        let start = SLANG
+            .find(&opener)
+            .unwrap_or_else(|| panic!("the prelude declares {name}"));
         let literal: String = SLANG[start + opener.len()..]
             .chars()
             .take_while(|c| *c != ';')
             .collect();
-        let declared: f32 = literal
+        literal
             .trim()
             .parse()
-            .expect("ACHROMATIC_RANGE is a number");
-        assert_eq!(
-            declared, ACHROMATIC_RANGE,
-            "the shader and this host gate neutrality differently"
-        );
+            .unwrap_or_else(|_| panic!("{name} is a number"))
     }
 
     /// A fit whose per-slot references have drifted apart is refused rather than applied.

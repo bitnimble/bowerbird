@@ -59,7 +59,7 @@ function build(bytes = 1): {
 
   const store = new FeedbackStore();
   const toasts = { show: (message: string): void => void shown.push(message) };
-  return { store, presenter: new FeedbackPresenter(store, toasts as never), asked, reports, shown };
+  return { store, presenter: new FeedbackPresenter(store, toasts), asked, reports, shown };
 }
 
 test('a report nobody attached a photograph to asks the server for nothing', async () => {

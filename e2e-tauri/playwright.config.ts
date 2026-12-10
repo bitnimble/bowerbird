@@ -19,7 +19,7 @@ export default defineConfig({
   testMatch: /.*\.desktop\.ts$/,
   fullyParallel: false,
   workers: 1,
-  // The open is a real LibRaw decode plus a camera fit, which is seconds.
+  // The open is a real RAW decode plus a camera fit, which is seconds.
   timeout: 120_000,
   reporter: [['list']],
   webServer: {

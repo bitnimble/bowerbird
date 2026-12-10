@@ -212,14 +212,6 @@ export class FakeDecoder {
 
   takeTiles(framed: Uint8Array, asked: [number, number, number, number][]): Promise<string> {
     this.kept.push(asked);
-    return this.takePicture(framed);
-  }
-
-  /** Every picture handed over after the open, which is what a zoom into a canvas is served. */
-  readonly took: Uint8Array[] = [];
-
-  takePicture(framed: Uint8Array): Promise<string> {
-    this.took.push(framed);
     // The header the module answers with, which is the one that arrived: the page reads where the
     // window sits out of it, and the module has nothing to add.
     const view = new DataView(framed.buffer, framed.byteOffset, framed.byteLength);

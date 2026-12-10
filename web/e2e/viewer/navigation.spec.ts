@@ -14,6 +14,7 @@ import {
   gotoPhoto,
   openPhoto,
   photoIdOfImageUrl,
+  photoControls,
   showMetadata,
   shownFrame,
   tiles,
@@ -201,10 +202,6 @@ test('the panels keep their shape while the next photo is loading', async ({ pag
     details.getByRole('group', { name: /^(Info|Edits|Camera|Rendition details|Original)$/ }),
   ).toHaveCount(5);
 });
-
-function photoControls(page: Page): Locator {
-  return page.getByRole('group', { name: 'Photo controls' });
-}
 
 // The bar names the file on screen by its path, which is empty until the photo's row is in.
 function pathOf(page: Page): Locator {

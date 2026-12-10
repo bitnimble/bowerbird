@@ -12,7 +12,8 @@ import type {
 } from '../../../photos/renditions/photo_processing_repository';
 import { dataPathForLibraryId } from '../../../../utils/paths';
 import { ProcessingService } from '../processing_service';
-import type { CompositeJob, RenditionJob, RenditionSource } from '../../workers/processing_types';
+import type { CompositeJob, RenditionJob } from '../../workers/processing_types';
+import type { RenditionSource } from '../../../../schemas/common';
 import type { HeaderMetadata } from '../../analysis/metadata';
 import {
   CRASH,

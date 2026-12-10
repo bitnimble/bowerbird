@@ -189,11 +189,6 @@ impl View {
         View { window, ..self }
     }
 
-    /// Whether this is the whole picture rather than a piece of one.
-    pub fn is_whole(&self) -> bool {
-        self.window.at == units::px::At::ORIGIN && self.window.size == self.photograph
-    }
-
     /// The buffer this view produces, in its own pixels.
     pub fn size(&self) -> units::px::Size<units::px::Drawn> {
         units::px::Size {
@@ -252,10 +247,8 @@ mod tests {
         assert_eq!(view.size().raw(), (1000, 800));
         assert_eq!(view.origin().raw(), (500, 400));
         assert_eq!(view.drawn().raw(), (3000, 2000));
-        assert!(!view.is_whole());
 
         let whole = View::whole(photograph);
-        assert!(whole.is_whole());
         assert_eq!(whole.size().raw(), (6000, 4000));
         assert_eq!(whole.origin().raw(), (0, 0));
     }

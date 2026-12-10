@@ -219,14 +219,9 @@ const TRANSCODE_CAPACITY = 32 * 1024 * 1024;
  */
 export function transcodeJpeg(filePath: string, longEdge: number, quality: number): Buffer {
   const path = Buffer.from(`${filePath}\0`);
-  let out = new Uint8Array(TRANSCODE_CAPACITY);
-  let written = Number(shim().bb_transcode_jpeg(path, longEdge, quality, ptr(out), out.byteLength));
-  if (written > out.byteLength) {
-    out = new Uint8Array(written);
-    written = Number(shim().bb_transcode_jpeg(path, longEdge, quality, ptr(out), out.byteLength));
-  }
-  if (written < 0) throw new Error(`rawshim could not transcode ${filePath}`);
-  return Buffer.from(out.subarray(0, written));
+  const call = (out: Uint8Array): number =>
+    Number(shim().bb_transcode_jpeg(path, longEdge, quality, ptr(out), out.byteLength));
+  return bytesBack(call, `rawshim could not transcode ${filePath}`);
 }
 
 /**
@@ -259,14 +254,7 @@ export function writeGainMap(
         out.byteLength,
       ),
     );
-  let out = new Uint8Array(TRANSCODE_CAPACITY);
-  let written = call(out);
-  if (written > out.byteLength) {
-    out = new Uint8Array(written);
-    written = call(out);
-  }
-  if (written < 0) throw new Error(`rawshim could not write a gain map for ${basePath}`);
-  return Buffer.from(out.subarray(0, written));
+  return bytesBack(call, `rawshim could not write a gain map for ${basePath}`);
 }
 
 /**
@@ -301,12 +289,16 @@ export function exportStill(
   const name = Buffer.from(`${format}\0`);
   const call = (out: Uint8Array): number =>
     Number(shim().bb_export_still(path, name, distance, ptr(out), out.byteLength));
+  return bytesBack(call, `rawshim could not write ${filePath} as ${format}`);
+}
+
+function bytesBack(call: (out: Uint8Array) => number, failure: string): Buffer {
   let out = new Uint8Array(TRANSCODE_CAPACITY);
   let written = call(out);
   if (written > out.byteLength) {
     out = new Uint8Array(written);
     written = call(out);
   }
-  if (written < 0) throw new Error(`rawshim could not write ${filePath} as ${format}`);
+  if (written < 0) throw new Error(failure);
   return Buffer.from(out.subarray(0, written));
 }

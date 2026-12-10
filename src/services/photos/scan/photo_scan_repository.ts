@@ -72,10 +72,10 @@ export interface ScanModification {
  */
 const SCAN_FROM = 'FROM photos JOIN photo_inputs i ON i.photo_id = photos.id';
 
-export const SCAN_COLUMNS =
+const SCAN_COLUMNS =
   'photos.id AS id, i.path AS file_path, photos.file_hash, photos.is_missing, photos.date_updated, photos.file_size';
 
-export interface ScanRow {
+interface ScanRow {
   id: string;
   file_path: string;
   file_hash: string | null;

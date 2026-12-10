@@ -9,7 +9,6 @@ export const PaginationSchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(500).default(100),
 });
-export type Pagination = z.infer<typeof PaginationSchema>;
 
 // Both widths in circulation, and no width between them: ids were eight
 // characters until peers began minting them offline, and every one of those rows
@@ -31,18 +30,15 @@ export const RenditionSchema = z.enum(RENDITIONS);
 // The two halves of an import, which land at different times and are worth
 // telling apart everywhere: the grid tile the gallery shows (~18ms), then the
 // photo viewer's renditions (~1.5s). See DESIGN §10.2.
-export const PROCESSING_STAGES = ['tile', 'renditions'] as const;
+const PROCESSING_STAGES = ['tile', 'renditions'] as const;
 export const ProcessingStageSchema = z.enum(PROCESSING_STAGES);
 export type ProcessingStage = z.infer<typeof ProcessingStageSchema>;
 
 export const UpdatedCountSchema = z.object({ updated: z.number().int() });
-export type UpdatedCount = z.infer<typeof UpdatedCountSchema>;
 
 export const DeletedCountSchema = z.object({ deleted: z.number().int() });
-export type DeletedCount = z.infer<typeof DeletedCountSchema>;
 
 export const QueuedCountSchema = z.object({ queued: z.number().int() });
-export type QueuedCount = z.infer<typeof QueuedCountSchema>;
 
 // Every list endpoint accepts this filter. Default excludes soft-deleted rows.
 // stringbool(), not coerce.boolean(): Boolean("false") is true, so

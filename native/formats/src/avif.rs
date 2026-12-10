@@ -35,9 +35,9 @@ pub struct StillOptions {
 }
 
 const AVIF_RANGE_LIMITED: raw::avifRange = raw::avifRange::AVIF_RANGE_LIMITED;
-/// What an ordinary 8-bit picture uses, and what libheif was writing. Limited range
-/// spends 7% of the code values on headroom a still has no use for, and it costs
-/// measurably: the same quantizer scored SSIM 0.878 limited against 0.902 full.
+/// What an ordinary 8-bit picture uses. Limited range spends 7% of the code values on headroom
+/// a still has no use for, and it costs measurably: the same quantizer scored SSIM 0.878 limited
+/// against 0.902 full.
 const AVIF_RANGE_FULL: raw::avifRange = raw::avifRange::AVIF_RANGE_FULL;
 /// The depth every HDR still is written at, and it is twelve rather than ten because ten is
 /// not finer than the eight-bit SDR it replaces: at the luminance of a daylit sky one 10-bit
@@ -52,9 +52,9 @@ const AVIF_RANGE_FULL: raw::avifRange = raw::avifRange::AVIF_RANGE_FULL;
 const AVIF_DEPTH: u32 = 12;
 const AVIF_PIXEL_FORMAT_YUV444: raw::avifPixelFormat =
     raw::avifPixelFormat::AVIF_PIXEL_FORMAT_YUV444;
-const AVIF_PIXEL_FORMAT_YUV420: raw::avifPixelFormat =
+pub(crate) const AVIF_PIXEL_FORMAT_YUV420: raw::avifPixelFormat =
     raw::avifPixelFormat::AVIF_PIXEL_FORMAT_YUV420;
-const AVIF_RGB_FORMAT_RGB: raw::avifRGBFormat = raw::avifRGBFormat::AVIF_RGB_FORMAT_RGB;
+pub(crate) const AVIF_RGB_FORMAT_RGB: raw::avifRGBFormat = raw::avifRGBFormat::AVIF_RGB_FORMAT_RGB;
 /// libsharpyuv's solver for the 4:2:0 chroma, in place of a 2x2 box average; a no-op at 4:4:4.
 ///
 /// **The box average is what speckles a saturated red.** Chroma is stored once per 2x2 and Y'
@@ -71,18 +71,18 @@ const AVIF_CHROMA_DOWNSAMPLING_SHARP_YUV: raw::avifChromaDownsampling =
     raw::avifChromaDownsampling::AVIF_CHROMA_DOWNSAMPLING_SHARP_YUV;
 /// The curve that solver works under, sRGB's for every file, a PQ still's included.
 const SHARP_YUV_TRANSFER: u16 = 13;
-const AVIF_RESULT_OK: raw::avifResult = raw::avifResult::AVIF_RESULT_OK;
+pub(crate) const AVIF_RESULT_OK: raw::avifResult = raw::avifResult::AVIF_RESULT_OK;
 // A flag set is a `uint32_t` typedef beside its enum, so its bits are written as that typedef: the
 // enum's `.0` is `unsigned` to the Unixes and `int` to MSVC, and fits only on the first.
 const AVIF_PLANES_YUV: raw::avifPlanesFlags = 1;
 const AVIF_ADD_IMAGE_FLAG_SINGLE: raw::avifAddImageFlags = 1 << 1;
-const AVIF_TRANSFORM_IROT: u32 = 1 << 2;
+pub(crate) const AVIF_TRANSFORM_IROT: u32 = 1 << 2;
 /// CICP's SMPTE ST 2084.
 const PQ_TRANSFER: u16 = 16;
 /// `avifImageContentTypeFlag`'s gain map bit, which decoding one is off without.
 const AVIF_IMAGE_CONTENT_GAIN_MAP: u32 = 1 << 2;
 
-fn max_threads() -> i32 {
+pub(crate) fn max_threads() -> i32 {
     std::thread::available_parallelism()
         .map(|n| n.get() as i32)
         .unwrap_or(1)
@@ -221,8 +221,7 @@ impl Drop for Output {
 ///
 /// 8-bit RGB out of whatever depth is in the file: libavif scales during the YUV
 /// conversion. No tone mapping and no transfer applied - an SDR rendition is already sRGB,
-/// and a PQ still hands back its PQ code values, which is what libheif did too.
-///
+/// and a PQ still hands back its PQ code values.
 pub fn decode(bytes: &[u8]) -> Result<Rgb, String> {
     let (data, width, height) = decode_at(bytes, 8)?;
     Ok(Rgb {

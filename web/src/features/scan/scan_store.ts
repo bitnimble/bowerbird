@@ -14,10 +14,6 @@ export class ScanStore {
   /** The library a Stop was asked of, until its run reports idle. */
   @observable.ref accessor stoppingLibraryIds: ReadonlySet<string> = new Set();
 
-  @computed get isBusy(): boolean {
-    return this.status != null && this.status.status !== 'idle';
-  }
-
   isStopping(libraryId: string): boolean {
     return this.stoppingLibraryIds.has(libraryId);
   }

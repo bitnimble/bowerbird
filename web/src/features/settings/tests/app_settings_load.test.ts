@@ -11,7 +11,7 @@ settingsApi.getDefaults = (): Promise<Settings> => Promise.resolve(DEFAULT_SETTI
 
 function build(): { store: AppSettingsStore; presenter: AppSettingsPresenter } {
   const store = new AppSettingsStore();
-  return { store, presenter: new AppSettingsPresenter(store, { showError: () => {} } as never) };
+  return { store, presenter: new AppSettingsPresenter(store, { showError: () => {} }) };
 }
 
 test('a load that fails stops loading with no settings', async () => {

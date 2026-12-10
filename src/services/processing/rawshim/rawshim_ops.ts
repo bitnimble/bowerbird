@@ -74,9 +74,7 @@ function name(raw: Uint8Array, at: number, size: number): string | null {
  * Dimensions, orientation, capture time, GPS and the exposure a RAW records, with
  * no pixel decoded.
  *
- * One flat struct of our own, read at fixed offsets and size-checked at the first call,
- * rather than five C structs reached at hardcoded offsets with one of them found by
- * assuming where another sits inside a sixth (§10.4).
+ * One flat struct of our own, read at fixed offsets and size-checked at the first call (§10.4).
  */
 export function readHeaderFields(filePath: string): RawHeaderFields {
   const S = shim();

@@ -7,6 +7,7 @@ import { Row } from '../../../ui/row';
 import { color } from '../../../ui/tokens.stylex';
 import { Tooltip } from '../../../ui/tooltip';
 import { swatchRegion } from './merge_mask';
+import type { Point } from './merge_rect';
 import { MergePageStrings } from './merge_page.strings';
 import type { MergePresenter } from './merge_presenter';
 import type { MergeStore } from './merge_store';
@@ -94,11 +95,6 @@ const FLYOUT_GAP = 8;
 /** How coarsely the stage is searched for a clear spot, when the tile leaves room on neither side. */
 const FLYOUT_STEP = 16;
 
-interface Point {
-  x: number;
-  y: number;
-}
-
 /**
  * The flyout's own box, computed rather than measured: it is one row of fixed swatches, and
  * reading it off the element would be a layout read in the path every pan and zoom runs through.
@@ -106,7 +102,7 @@ interface Point {
  * Capped at the stage, which the row scrolls inside of - a twelve-frame burst is wider than most
  * stages, and a flyout wider than what clips it can only hang off the side.
  */
-export function flyoutSize(swatches: number, stage: Size): Size {
+function flyoutSize(swatches: number, stage: Size): Size {
   const width = swatches * SWATCH_BOX + Math.max(0, swatches - 1) * SWATCH_GAP + FLYOUT_CHROME;
   return {
     width: stage.width > 0 ? Math.min(width, stage.width) : width,

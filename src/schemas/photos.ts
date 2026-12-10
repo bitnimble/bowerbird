@@ -15,10 +15,10 @@ import { ViewerRenditionSchema } from './settings';
 
 // The cull verdict. 'untriaged' is the wire spelling of a NULL column: a photo
 // the user has not judged yet, which is the set they most often want to see.
-export const TriageSchema = z.enum(['untriaged', 'picked', 'rejected']);
+const TriageSchema = z.enum(['untriaged', 'picked', 'rejected']);
 export type Triage = z.infer<typeof TriageSchema>;
 
-export const CompositeKindSchema = z.enum([
+const CompositeKindSchema = z.enum([
   'panorama',
   'assembly',
   'exposureBracket',
@@ -36,10 +36,10 @@ export const COMPOSITE_KINDS_SQL = CompositeKindSchema.options
 export const CameraFileFormatSchema = z.enum(['jpeg', 'heif']);
 export type CameraFileFormat = z.infer<typeof CameraFileFormatSchema>;
 
-export const OriginalElsewhereSchema = z.enum(['reachable', 'unreachable']);
+const OriginalElsewhereSchema = z.enum(['reachable', 'unreachable']);
 export type OriginalElsewhere = z.infer<typeof OriginalElsewhereSchema>;
 
-export const PhotoSummarySchema = z.object({
+const PhotoSummarySchema = z.object({
   id: IdSchema,
   library_id: IdSchema,
   shoot_id: IdSchema.nullable(),
@@ -279,7 +279,7 @@ export type UpdatePhotoRequest = z.infer<typeof UpdatePhotoRequestSchema>;
 // The two fields a cull sets, over a whole selection (§18.3.1). Not the rest of
 // an update: notes and the rendition a photo reopens at are each about one
 // photograph, and setting either over a burst is nothing anyone means to ask for.
-export const PhotoMarksSchema = UpdatePhotoRequestSchema.pick({ rating: true, triage: true });
+const PhotoMarksSchema = UpdatePhotoRequestSchema.pick({ rating: true, triage: true });
 export type PhotoMarks = z.infer<typeof PhotoMarksSchema>;
 
 const CommaListSchema = z
@@ -363,7 +363,7 @@ export type PhotoListQuery = z.infer<typeof PhotoListQuerySchema>;
 
 // The same filters as a list query, in JSON rather than in a query string, so a
 // body can carry them without the string coercions the URL form needs.
-export const PhotoFiltersSchema = z.object({
+const PhotoFiltersSchema = z.object({
   include_deleted: z.boolean().optional(),
   is_deleted: z.boolean().optional(),
   is_missing: z.boolean().optional(),
@@ -446,7 +446,6 @@ export const MergeSchema = z.object({ target: PhotoTargetSchema, mergeId: z.stri
 export type Merge = z.infer<typeof MergeSchema>;
 
 export const BurstMergeSchema = MergeSchema.extend({ scale: BurstScaleSchema });
-export type BurstMerge = z.infer<typeof BurstMergeSchema>;
 
 // Where given rows sit in a collection now (§19.6.1). Same scope and filters as
 // a selection, because it is the same listing being asked about; a key is a photo
@@ -462,7 +461,6 @@ export const PhotoPositionsRequestSchema = z.object({
 export type PhotoPositionsRequest = z.infer<typeof PhotoPositionsRequestSchema>;
 
 export const PhotoPositionsResponseSchema = z.record(z.string(), z.array(z.number().int().min(0)));
-export type PhotoPositionsResponse = z.infer<typeof PhotoPositionsResponseSchema>;
 
 // Which bodies, lenses and file formats a collection holds, so the filter menu
 // offers those and not every one the catalogue knows.
@@ -539,16 +537,13 @@ export const DeletePhotosRequestSchema = z.object({
   target: PhotoTargetSchema,
   batch: IdSchema.optional(),
 });
-export type DeletePhotosRequest = z.infer<typeof DeletePhotosRequestSchema>;
 
 export const MarkPhotosRequestSchema = PhotoMarksSchema.extend({ target: PhotoTargetSchema });
-export type MarkPhotosRequest = z.infer<typeof MarkPhotosRequestSchema>;
 
 // Putting a selection away, or bringing it back. Not one of the marks: hiding carries its own
 // stamp so that a rating arriving from a peer cannot undo it, and a batch of both would have to
 // move two.
 export const HidePhotosRequestSchema = z.object({ target: PhotoTargetSchema, hidden: z.boolean() });
-export type HidePhotosRequest = z.infer<typeof HidePhotosRequestSchema>;
 
 export const PasteEditsRequestSchema = z.object({
   target: PhotoTargetSchema,
@@ -559,7 +554,6 @@ export const PasteEditsRequestSchema = z.object({
   /** The photo open in the editor, left alone here for the editor to paste into itself. */
   editing: IdSchema.optional(),
 });
-export type PasteEditsRequest = z.infer<typeof PasteEditsRequestSchema>;
 
 export const PastedEditsSchema = z.object({
   pasted: z.number().int().min(0),
@@ -573,7 +567,6 @@ export const PreferPhotosRequestSchema = z.object({ photo_ids: z.array(IdSchema)
 
 // Unbounded, unlike a request's `PhotoIdListSchema`: this is a whole selection spelled out.
 export const PhotoIdsResponseSchema = z.object({ photo_ids: z.array(IdSchema) });
-export type PhotoIdsResponse = z.infer<typeof PhotoIdsResponseSchema>;
 
 export const RenditionJobResponseSchema = z.union([
   z.object({ job: z.null() }),

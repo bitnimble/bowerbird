@@ -31,12 +31,18 @@ import { SelectionPresenter } from './grid/selection_presenter';
 import { PhotosPresenterStrings } from './photos_presenter.strings';
 import {
   isStack,
+  scopeOf,
   sourceKey,
   type PhotoSource,
   type TileSubject,
   type ViewMode,
 } from './photos_store';
-import { openingFilters, reachableModels, type PhotoFilters } from './grid/photo_filters';
+import {
+  filterFields,
+  openingFilters,
+  reachableModels,
+  type PhotoFilters,
+} from './grid/photo_filters';
 import { SelectionRanges } from './selection';
 import type { Span } from '../../ui/virtual_rows';
 import { SharePresenter } from './viewer/share_presenter';
@@ -54,12 +60,6 @@ import type { ViewerStore } from './viewer/viewer_store';
 import type { PanelColumn } from './viewer/viewer_edges';
 import type { RenderingIntent } from '../../../../src/schemas/rendering_intent';
 
-// Blocks of rows kept in memory at once. A scroll through a hundred thousand
-// photos would otherwise accumulate every row it passed; two and a half thousand
-// is far more than any viewport plus its overscan can hold, and small enough
-// that the whole cache is a few megabytes whatever the library's size.
-export const MAX_BLOCKS = 24;
-
 // How many photographs the viewer holds either side of the open one. The query
 // costs the same for two as for fifty, so this is chosen to outrun a held arrow
 // key rather than to save a row.
@@ -67,20 +67,6 @@ const NEIGHBOUR_WINDOW = 50;
 
 const PREFERRED_TILES = 200;
 const PREFER_DELAY_MS = 300;
-
-// The collection a selection's positions are into. The bin and the missing view
-// are the library plus a filter, so the server needs no scope of its own for
-// them (§18.3.3).
-function scopeOf(source: PhotoSource): PhotoSelection['scope'] {
-  switch (source.kind) {
-    case 'shoot':
-      return { kind: 'shoot', id: source.shootId };
-    case 'album':
-      return { kind: 'album', id: source.albumId };
-    default:
-      return { kind: 'library', id: source.libraryId };
-  }
-}
 
 // What makes a view that view rather than something the reader ticked: the Bin is
 // only the soft-deleted rows, the missing view only the ones whose file has gone.
@@ -296,18 +282,13 @@ export class PhotosPresenter {
       this.resolving.add(stackId);
       try {
         const photos = await stacksApi.listPhotos(stackId, scope);
-        runInAction(() => this.rememberStack(stackId, photos));
+        this.stackActionsPresenter.rememberStack(stackId, photos);
       } catch (err) {
         this.fail(err);
       } finally {
         this.resolving.delete(stackId);
       }
     }
-  }
-
-  @action.bound
-  private rememberStack(stackId: string, photos: PhotoSummary[]): void {
-    this.stackActionsPresenter.rememberStack(stackId, photos);
   }
 
   /** Held rows from the top of the view down whose tile is still owed, nearest first. */
@@ -364,9 +345,7 @@ export class PhotosPresenter {
       // handed in, so `!==` is true of the collection this was asked for.
       const current = this.listing.source;
       if (current == null || sourceKey(current) !== sourceKey(source)) return;
-      runInAction(() => {
-        this.listingPresenter.setFacets(pairs, formats, days);
-      });
+      this.listingPresenter.setFacets(pairs, formats, days);
     } catch {
       // The menu stays as the collection opened it, which is empty: a list short of a
       // row, or a calendar with no dots, is not worth an error over the gallery.
@@ -449,7 +428,7 @@ export class PhotosPresenter {
    */
   @action.bound
   private forgetDetails(): void {
-    this.detailPresenter.forgetRemembered();
+    this.viewerPresenter.forgetRemembered();
   }
 
   // --- view controls ---
@@ -1118,30 +1097,16 @@ export class PhotosPresenter {
   // These act on the focused tile, so the whole cull can happen in the grid
   // without opening each photo.
 
-  // The pointer moving the cursor, which every click does so that the cull keys
-  // carry on from what was last touched. It draws nothing: a ring a click left
-  // behind outlives the gesture that made it and marks a photograph nobody is
-  // about to act on (§18.3.1).
   @action.bound
   focusAt(index: number): void {
     this.selectionPresenter.focusAt(index);
   }
 
-  // Leaves the cursor on the photo the viewer was showing, so the grid it returns
-  // to scrolls to where the reader got to rather than to where they went in. Only
-  // the cursor: a reader who selected a set and opened one of them with Enter has
-  // not asked for that set to be cut down to the photo they stepped to.
-  //
-  // A photo whose row this client is not holding cannot be scrolled to at all -
-  // the grid works in positions - so the view is left where it was.
   @action.bound
   focusOpenPhoto(): void {
     this.selectionPresenter.focusOpenPhoto();
   }
 
-  // The cursor moves without choosing anything: a selection is entered
-  // deliberately (§18.3.1), and arrowing through a shoot is browsing. Building one
-  // from the keyboard is Space, which toggles without moving.
   @action.bound
   moveFocus(delta: number): void {
     this.selectionPresenter.moveFocus(delta);
@@ -1319,15 +1284,6 @@ export class PhotosPresenter {
     this.toasts.showError(describe(err), detail(err));
   }
 
-  // The current selection as something a bulk request can carry: the collection,
-  // the filters it was made under, and the runs of positions - never the ids,
-  // which the server reads off the same listing the grid was built from
-  // (§18.3.3). So acting on a hundred thousand photos is one small request, and
-  // nothing is fetched to make a selection at all.
-  //
-  // Null when there is nothing selected, or when the view is a slice the server
-  // has no scope for - which cannot happen, since the bin and the missing view
-  // are the library plus a filter.
   async toggleBand(
     stackId: string,
     position: number,
@@ -1352,8 +1308,6 @@ export class PhotosPresenter {
     this.selectionPresenter.toggleMember(photo);
   }
 
-  // Shift-click inside an open band. The span is over the band's own order, which
-  // is the collection's (`bandScope`), so it reads the way a run of rows does.
   @action.bound
   extendMembersTo(photo: PhotoSummary): void {
     this.selectionPresenter.extendMembersTo(photo);
@@ -1400,27 +1354,11 @@ export class PhotosPresenter {
   // second copy of this is a position meaning one photograph here and another
   // there (§19.5.1).
   private selectionFilters(expandStacks = this.listing.expandStacks): PhotoSelection['filters'] {
-    const source = this.listing.source;
-    const f = this.listing.filters;
     return {
-      rated: f.rated,
-      triage: f.triage,
-      is_missing: f.isMissing,
-      is_hidden: f.isHidden,
-      taken_from: f.takenFrom,
-      taken_to: f.takenTo,
-      camera_models: f.cameraModels,
-      lens_models: f.lensModels,
-      formats: f.formats,
-      labels: f.labels,
-      match: f.match,
-      // Which listing the positions are into, so a selection made on an expanded
-      // grid resolves against the same rows it was made from (§19.5.4).
-      ...(expandStacks ? { expand_stacks: true } : {}),
-      ...(f.search != null && f.search !== '' ? { q: f.search } : {}),
+      ...filterFields(this.listing.filters, expandStacks),
       // Last, because these are what makes the view that view rather than a
       // chip the reader could clear.
-      ...viewFilters(source),
+      ...viewFilters(this.listing.source),
     };
   }
 
@@ -1430,7 +1368,19 @@ export class PhotosPresenter {
     return done;
   }
 
-  /** Public for the actions a sibling domain owns: eviction is replication's (§7.6). */
+  /**
+   * The current selection as something a bulk request can carry: the collection,
+   * the filters it was made under, and the runs of positions - never the ids,
+   * which the server reads off the same listing the grid was built from
+   * (§18.3.3). So acting on a hundred thousand photos is one small request, and
+   * nothing is fetched to make a selection at all.
+   *
+   * Null when there is nothing selected, or when the view is a slice the server
+   * has no scope for - which cannot happen, since the bin and the missing view
+   * are the library plus a filter.
+   *
+   * Public for the actions a sibling domain owns: eviction is replication's (§7.6).
+   */
   selectionTarget(): PhotoTarget | null {
     const source = this.listing.source;
     if (source == null || !this.marks.hasSelection) return null;
@@ -1487,9 +1437,7 @@ export class PhotosPresenter {
   ): Promise<boolean> {
     // Behind whatever is already writing, so two writes to one photo cannot land
     // out of the order they were asked for.
-    const done = this.writing.then(() => this.write(photoId, fields, options));
-    this.writing = done.catch(() => undefined);
-    return done;
+    return this.enqueueWrite(() => this.write(photoId, fields, options));
   }
 
   private async write(
@@ -1545,8 +1493,7 @@ export class PhotosPresenter {
       // the server's filter logic to drift out of step.
       const f = this.listing.filters;
       const mayLeaveView =
-        (fields.triage !== undefined && f.triage != null) ||
-        (fields.rating !== undefined && f.rated != null);
+        (fields.triage != null && f.triage != null) || (fields.rating != null && f.rated != null);
       // Not awaited, and deliberately outside the write chain. The chain orders
       // the *writes*; a re-read is a view concern nobody waits on, and awaiting it
       // here holds the next write behind a whole collection pass - which is

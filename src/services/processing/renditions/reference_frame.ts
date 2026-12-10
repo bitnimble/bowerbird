@@ -3,7 +3,6 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 export const REFERENCE_FRAME = {
-  filename: 'reference_frame.ARW',
   path: join(import.meta.dir, '../../../../assets/reference_frame.ARW'),
   url: 'https://github.com/bitnimble/bowerbird/releases/download/reference-frame/reference_frame.ARW',
   byteLength: 74_784_768,

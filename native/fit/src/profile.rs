@@ -266,7 +266,7 @@ impl Sampled {
 
 /// One `fit_grids.slang` pass.
 #[track_caller]
-pub fn pass(
+fn pass(
     gpu: &'static gpu::Gpu,
     recording: &mut gpu::Recording<'_>,
     pipeline: &wgpu::ComputePipeline,
@@ -1863,9 +1863,6 @@ mod tests {
         );
     }
 
-    /// The geometry search minimises this and nothing else, so a luma curve that does
-    /// not track the tone difference between the two frames would leave the search
-    /// ranking candidates on the difference in exposure rather than in alignment.
     /// The bins `fit_obj_bins` fills, for a mapping stated outright: twenty pairs a level, each
     /// grey, so luma is the level itself and the mapping is the only thing a curve can be reading.
     fn bins_of(mapping: impl Fn(u8) -> u8) -> ([f64; 256], [f64; 256]) {
@@ -1883,6 +1880,9 @@ mod tests {
         (f64::from(level) * 0.75 + 20.0).min(255.0) as u8
     }
 
+    /// The geometry search minimises this and nothing else, so a luma curve that does
+    /// not track the tone difference between the two frames would leave the search
+    /// ranking candidates on the difference in exposure rather than in alignment.
     #[test]
     fn a_luma_curve_recovers_a_known_tone_mapping() {
         let (sum, count) = bins_of(tone_mapped);

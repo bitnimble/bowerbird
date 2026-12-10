@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { IdSchema } from './common';
 import { ViewerRenditionSchema } from './settings';
 
-export const FrameTvSchema = z.object({
+const FrameTvSchema = z.object({
   id: z.string(),
   name: z.string(),
   host: z.string(),

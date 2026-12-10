@@ -73,9 +73,7 @@ const ShootsOverflow = observer(function ShootsOverflow(): JSX.Element {
 });
 
 // The library's folders, with the shoots among them, rather than the shoots
-// alone (§18.3.2). An empty list beside a library full of subfolders was the
-// catalogue lying by omission: the photographs had imported, the folders were
-// right there on disk, and nothing on screen said so.
+// alone (§18.3.2).
 export const ShootsPage = observer(function ShootsPage(): JSX.Element {
   const { libraryId = '' } = useParams();
   const store = useShootsStore();

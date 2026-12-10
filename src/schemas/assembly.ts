@@ -33,7 +33,7 @@ const WarpSchema = z.tuple([
 ]);
 export type Warp = z.infer<typeof WarpSchema>;
 
-export const SeamsSchema = z.object({
+const SeamsSchema = z.object({
   pick: z.array(z.number().int().nonnegative()).max(MOST_TILES),
   // What each tile asked for when these were solved, which a render holds against the recipe's own:
   // a tile flipped between its subject and the ground names the same frame and means another shape.
@@ -163,7 +163,7 @@ export type AssemblyJobStarted = z.infer<typeof AssemblyJobStartedSchema>;
  * The layers are URLs rather than bytes, one per `analysed.recipe.sources` in that order - they are
  * pictures, and the page decodes each through `ImageDecoder` as it does every other rendition.
  */
-export const CarvedSchema = z.object({
+const CarvedSchema = z.object({
   analysed: AnalysedSchema,
   layers: z.array(z.string()),
 });

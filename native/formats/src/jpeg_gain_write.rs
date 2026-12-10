@@ -13,8 +13,9 @@
 //! as the base being SDR: this format is picked when the file is going somewhere unknown, and a
 //! one-channel map is what every reader of either spelling handles.
 
+use crate::avif::AVIF_RESULT_OK;
 use crate::avif_gain_write::{
-    AVIF_RESULT_OK, GainMap, HDR_CICP, SDR_CICP, UNSPECIFIED, decode, orientation_tag, said,
+    GainMap, HDR_CICP, SDR_CICP, UNSPECIFIED, decode, orientation_tag, said,
 };
 use crate::raw;
 

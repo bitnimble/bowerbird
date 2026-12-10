@@ -307,7 +307,7 @@ export function planesFrom(
   });
 }
 
-export async function planesOf(
+async function planesOf(
   device: GPUDevice,
   frame: VideoFrame,
   region: Region,
@@ -963,11 +963,11 @@ export function colourWords(
   headroom: number,
   sample: readonly [number, number],
   layout: { depth: number; chroma: number },
-  shift: readonly [number, number] = [0, 0],
-  gain = 1,
-  rotation: 0 | 90 | 180 | 270 = 0,
-  proof = 0,
-  sourcePeak = 1,
+  shift: readonly [number, number],
+  gain: number,
+  rotation: 0 | 90 | 180 | 270,
+  proof: number,
+  sourcePeak: number,
 ): Float32Array {
   const words = new Float32Array(COLOUR_BYTES / 4);
   words.set([

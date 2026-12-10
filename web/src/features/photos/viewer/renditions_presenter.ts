@@ -20,7 +20,7 @@ export class RenditionsPresenter {
     private readonly refreshDetail: (activity?: RequestActivity) => Promise<void>,
     private readonly fail: (error: unknown) => void,
     private readonly isCurrent: (photoId: string) => boolean,
-    private readonly localRenderFor: (photoId: string) => () => () => void = () => () => () => {},
+    private readonly localRenderFor: (photoId: string) => () => () => void,
   ) {}
 
   // This photo's render, made again from the RAW rather than served from the file
@@ -72,7 +72,7 @@ export class RenditionsPresenter {
     //
     // A copy served whole is there whenever its file is, so there is nothing to wait for and no
     // detail to wait for it to be reported in (`store.servedWhole`).
-    if (rendition === 'camera' || this.store.servedWhole(photoId, rendition) || !(force || !built))
+    if (rendition === 'camera' || this.store.servedWhole(photoId, rendition) || (built && !force))
       return true;
     if (this.store.unreachable(photoId)) return false;
 

@@ -15,7 +15,7 @@ export type ViewerRendition = z.infer<typeof ViewerRenditionSchema>;
 // two follow whatever was chosen last, either across the catalogue or for the
 // photo being opened. `best_available` takes the highest of them already on
 // disk, so it never costs a build - the camera's JPEG where nothing is.
-export const ViewerRenditionModeSchema = z.enum([
+const ViewerRenditionModeSchema = z.enum([
   'embedded',
   'full',
   'max',

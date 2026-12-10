@@ -167,7 +167,7 @@ fn held(
     })
 }
 
-async fn read_floats(gpu: &'static gpu::Gpu, staging: &gpu::Buffer) -> Option<Vec<f64>> {
+pub(crate) async fn read_floats(gpu: &'static gpu::Gpu, staging: &gpu::Buffer) -> Option<Vec<f64>> {
     gpu::read_back(gpu, staging, |mapped| {
         mapped
             .chunks_exact(4)

@@ -59,7 +59,7 @@ export const ReflectionOverlay = observer(function ReflectionOverlay({
   natural,
 }: {
   store: ReflectionStore;
-  presenter: ReflectionPresenter;
+  presenter: Pick<ReflectionPresenter, 'paint'>;
   view: View;
   /** The viewport's box, observed by the zoom hook, so nothing here reads layout. */
   box: Size;

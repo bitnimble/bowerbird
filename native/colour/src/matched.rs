@@ -107,21 +107,17 @@ pub struct HdrColour {
     pub saturation: f64,
     /// The hue-dependent part, where the frame supported fitting one.
     ///
-    /// None is not a failure - it is the model this had before there was a chroma axis,
-    /// and a frame with too little colour to fit one is better served by it.
+    /// None is not a failure: a frame with too little colour to fit one is better served by
+    /// `saturation` alone.
     pub chroma: Option<ChromaMap>,
     /// The neighbourhood the map above reads; empty whenever `chroma` is `None`.
     pub neighbourhood: NeighbourhoodThumb,
     /// The hue-balanced CIEDE2000 the fit scores itself by, on pairs it was not fitted from,
     /// with the cast term of `folded` in it.
     ///
-    /// **Still not a measure of whether the render looks right**, and it has been read as one.
-    /// It was a bare mean ΔE76 when IMG_8789 reported 2.47 here and rendered its bird bath
-    /// and stone wall visibly green; it now carries a distance function that does not discount
-    /// near-neutral error, a signed term that a cast cannot hide from, and a holdout that
-    /// memorising cannot flatter. What it still cannot see is anything the fit solves rather
-    /// than chooses, and it remains one number over a whole frame - so a render is what says
-    /// a render is right.
+    /// **Not a measure of whether the render looks right**, and it has been read as one. It
+    /// cannot see anything the fit solves rather than chooses, and it is one number over a whole
+    /// frame - so a render is what says a render is right.
     pub delta_e: f64,
     pub exposure: units::light::Stops,
     pub curve: Vec<[f64; 2]>,

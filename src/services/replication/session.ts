@@ -133,7 +133,7 @@ export type Guard = <T>(fn: () => T) => Promise<T>;
  * page applies", which is true of a pull between two replicas in one process and
  * is not true of anything the server does.
  */
-export const unsynchronised: Guard = (fn) => Promise.resolve(fn());
+const unsynchronised: Guard = (fn) => Promise.resolve(fn());
 
 /** A session in both directions, which is what "replicate with that peer" means. */
 export function replicate(a: Replica, b: Replica, limit = PAGE_ROWS): void {

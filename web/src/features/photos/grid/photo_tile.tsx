@@ -135,7 +135,7 @@ export const PhotoTile = observer(function PhotoTile({
   const layout = layoutOf(listing.mode, inStrip);
   const frame = useRef<HTMLDivElement>(null);
   // A rendition 404s while processing is still writing it, and the announcement
-  // is what brings it back: the version is this row's own `date_reprocessed`,
+  // is what brings it back: the version is this row's own `tile_built_at`,
   // which the announcement for this photo writes into it, so a new URL is one
   // tile asking again for itself the moment there is something to fetch. No
   // other tile in the grid observes that field.

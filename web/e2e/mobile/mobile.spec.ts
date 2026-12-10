@@ -11,6 +11,7 @@ import {
   gotoLibrary,
   gotoPhoto,
   openPhoto,
+  photoControls,
   photoStage,
   picks,
   selectedTiles,
@@ -114,10 +115,6 @@ async function openFirstPhoto(page: Page): Promise<void> {
 // The drawer, hidden or not.
 function drawer(page: Page): Locator {
   return page.getByRole('navigation', { name: 'Sidebar', includeHidden: true });
-}
-
-function photoControls(page: Page): Locator {
-  return page.getByRole('group', { name: 'Photo controls' });
 }
 
 function sheet(page: Page): Locator {

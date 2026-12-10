@@ -26,9 +26,6 @@ export interface ShellFrames {
   white: number;
 }
 
-// Fit, zoom and pan live in `zoom_pan.ts`, because the editor's canvas needs the same
-// gesture.
-
 // How long the previous photo may stay on screen after moving to one this stage was not
 // holding - a jump from the grid, or a rendition that had to be built. Past it the stage
 // goes to its own background, the panels beside it already describing the photo in the URL.
@@ -452,8 +449,7 @@ export function PhotoStage({
   // the length of the build.
   //
   // Nothing is unpainted by this: the frames stay where they are, rasters and all, and
-  // only what is *shown* changes. Wiping them was what the cap did when a step meant
-  // tearing the stage down, and with the neighbours held it took them with it.
+  // only what is *shown* changes.
   //
   // Timed from when the covering started rather than from the last step: stepping faster
   // than the cap leaves the timer running instead of restarting it, so holding the arrow

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import {
   CreateLibraryRequestSchema,
   DEFAULT_BIN_NAME,
+  inferredLibraryName,
   type CreateLibraryRequest,
 } from '../../../../src/schemas/libraries';
 import { useLibrariesStore, usePresenters } from '../../app/stores_context';
@@ -26,7 +27,6 @@ import { DENOISERS } from '../raw_edit/denoisers';
 import { RawEditPanelStrings } from '../raw_edit/raw_edit_panel.strings';
 import { SettingsStrings } from '../settings/settings_page.strings';
 import { AddLibraryStrings } from './add_library_dialog.strings';
-import { inferredLibraryName } from './inferred_library_name';
 import { commonParent } from './common_parent';
 
 const styles = stylex.create({

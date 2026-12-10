@@ -1,5 +1,5 @@
 import { readDiagnostics } from './diagnostics';
-import { type Attached, REQUEST_CEILING } from './photo_attachments';
+import { type Attached, attachedBytes, REQUEST_CEILING } from './photo_attachments';
 
 export interface BugReport {
   message: string;
@@ -45,7 +45,7 @@ class BugReporter {
 
     // Refused here rather than by the ingest, which answers a request over its ceiling with a
     // 413 and no event at all - so a report with one file too many would simply not arrive.
-    const carried = report.attachments.reduce((total, part) => total + part.data.byteLength, 0);
+    const carried = attachedBytes(report.attachments);
     if (carried > REQUEST_CEILING) throw new Error('this report is larger than Sentry will take');
 
     sentry.setContext('bowerbird', { ...(await readDiagnostics()) });

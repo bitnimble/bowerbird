@@ -223,15 +223,6 @@ export function keystoneFromGuides(
   return normalised.slice(0, 8) as Keystone;
 }
 
-/** Where a corrected point comes from, as fractions. The renderers' map, for tests and the UI. */
-export function keystoneAt(keystone: Keystone, x: number, y: number): { x: number; y: number } {
-  const w = keystone[6] * x + keystone[7] * y + 1;
-  return {
-    x: (keystone[0] * x + keystone[1] * y + keystone[2]) / w,
-    y: (keystone[3] * x + keystone[4] * y + keystone[5]) / w,
-  };
-}
-
 /**
  * Where a point of the source ends up, which is the correction as the reader sees it happen.
  *

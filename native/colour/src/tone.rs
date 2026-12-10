@@ -159,7 +159,7 @@ pub fn use_body_anchor(on: bool) {
     BODY_ANCHOR.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-pub fn body_anchor_wanted() -> bool {
+fn body_anchor_wanted() -> bool {
     BODY_ANCHOR.load(std::sync::atomic::Ordering::Relaxed)
 }
 

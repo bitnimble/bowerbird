@@ -4,7 +4,6 @@ import {
   type ColourProfile,
   type Denoiser,
   type EditDoc,
-  type EditState,
   neutralEdits,
   type ToneCurve,
 } from '../../../../../src/schemas/photo_edits';
@@ -189,16 +188,16 @@ export class RawEditPresenter {
     );
     this.crop = new CropPresenter(stage, editStore, cropStore, {
       preview: (patch) => this.preview(patch),
-      write: (patch) => this.write(patch),
+      write: (patch) => this.edit.write(patch),
       settle: (patch) => this.settle(patch),
-      commit: () => void this.commit(),
+      commit: () => void this.edit.commit(),
       showGeometry: () => this.showGeometry(),
       closeKeystone: () => this.keystone.closeForSibling(),
       closeRepair: () => this.setRepairing(false),
     });
     this.keystone = new KeystonePresenter(stage, editStore, keystoneStore, this.crop, {
       preview: (patch) => this.preview(patch),
-      commit: () => void this.commit(),
+      commit: () => void this.edit.commit(),
       showGeometry: () => this.showGeometry(),
       closeRepair: () => this.setRepairing(false),
     });
@@ -219,7 +218,7 @@ export class RawEditPresenter {
       local: () => this.local,
       closed: () => this.closed,
       preview: (patch) => this.preview(patch),
-      write: (patch) => void this.write(patch),
+      write: (patch) => void this.edit.write(patch),
       settle: (patch) => this.settle(patch),
       flushReprepare: () => this.prepare.flush(),
       swept: () => this.prepare.swept(),
@@ -408,7 +407,7 @@ export class RawEditPresenter {
    * source pixels have to cover the same box, so the backing store is capped by the region's
    * own resolution rather than the panel's - past 1:1 there is nothing left to resolve and the
    * compositor's upscale is the honest answer. Zoomed back out it has to grow again. Which is
-   * `sizeStage`'s, on the frame this asks for.
+   * `stageSize`'s, on the frame this asks for.
    */
   @action.bound
   showRegion(region: Region): void {
@@ -514,7 +513,7 @@ export class RawEditPresenter {
       // that failed leaves `doc` null, which is the editor usable at neutral.
       // Before `applyState`, whose re-prepare resolves the document's denoiser against the library's.
       this.edit.opened(saved);
-      if (saved != null) this.applyState(saved);
+      if (saved != null) this.edit.applyState(saved);
       const adoptStage = this.adoptsStage();
       const { header, local } = await fetchPrepared(
         photoId,
@@ -579,10 +578,6 @@ export class RawEditPresenter {
 
   settleToneCurve(curve: ToneCurve | null): void {
     this.settle({ toneCurve: curve });
-  }
-
-  private write(patch: Partial<EditDoc>): EditDoc | null {
-    return this.edit.write(patch);
   }
 
   drawEdit(next: EditDoc): void {
@@ -875,9 +870,9 @@ export class RawEditPresenter {
    * tab that decoded the RAW holds the whole photograph and every zoom is already answered from
    * it.
    *
-   * Debounced rather than per frame, for `wantReprepare`'s reason - a pinch is sixty regions a
-   * second. `TILE_REACH` keeps a quarter of a viewport in hand on every side, so a reader has to
-   * cross that before anything they are looking at is missing.
+   * Debounced rather than per frame, for `PreparePresenter.want`'s reason - a pinch is sixty
+   * regions a second. `TILE_REACH` keeps a quarter of a viewport in hand on every side, so a
+   * reader has to cross that before anything they are looking at is missing.
    */
   private wantWindow(): void {
     if (!this.stage.preparedElsewhere || this.closed) return;
@@ -1059,9 +1054,6 @@ export class RawEditPresenter {
   private windowPass: Promise<void> = Promise.resolve();
   /** Whether the server has already answered a finer ask with the level it had just served. */
   private atFinest = false;
-  private commit(): Promise<void> {
-    return this.edit.commit();
-  }
 
   async undo(): Promise<void> {
     await this.edit.undo();
@@ -1073,10 +1065,6 @@ export class RawEditPresenter {
 
   cancel(): Promise<boolean> {
     return this.edit.cancel();
-  }
-
-  private applyState(state: EditState, keepDoc = false): void {
-    this.edit.applyState(state, keepDoc);
   }
 
   close(): void {

@@ -5,7 +5,6 @@ import { registerDom } from '../../../../test_dom';
 import { FITTED } from '../../../photos/viewer/zoom_pan';
 import { EditStore } from '../../edit/edit_store';
 import { StageStore } from '../../stage/stage_store';
-import type { ReflectionPresenter } from '../reflection_presenter';
 import { ReflectionStore, type StrokeOutline } from '../reflection_store';
 
 registerDom();
@@ -50,7 +49,7 @@ function open({
       painted.push(points);
       return Promise.resolve();
     },
-  } as unknown as ReflectionPresenter;
+  };
   render(
     <ReflectionOverlay
       store={store}

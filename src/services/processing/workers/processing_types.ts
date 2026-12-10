@@ -1,8 +1,4 @@
-import {
-  type ProcessingStage,
-  RENDITION_SOURCES,
-  type RenditionSource,
-} from '../../../schemas/common';
+import type { ProcessingStage, RenditionSource } from '../../../schemas/common';
 import type { DustSettings } from '../../../schemas/dust_settings';
 import type { CompositeWant, JobAdjust, JobGeometry } from '../../../schemas/jobs';
 import type { CameraTone, Denoiser, Repair } from '../../../schemas/photo_edits';
@@ -12,16 +8,10 @@ import type { RenderingIntent } from '../../../schemas/rendering_intent';
 import type { HeaderMetadata } from '../analysis/metadata';
 import type { Rendition } from '../renditions/renditions';
 
-export type { RenditionSource };
-
 /** A derived file that has just been written, and the stamp its row now carries. */
 export interface RenditionWritten {
   stage: ProcessingStage;
   version: string;
-}
-
-export function isRenditionSource(value: string): value is RenditionSource {
-  return (RENDITION_SOURCES as readonly string[]).includes(value);
 }
 
 // How a scene-linear decode is anchored (§10.7). The two travel together because

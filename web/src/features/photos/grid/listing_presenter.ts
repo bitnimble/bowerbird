@@ -13,7 +13,13 @@ import { describe } from '../../../errors';
 import type { ScrollRailPresenter } from './scroll_rail_presenter';
 import type { ListingStore } from './listing_store';
 import { BLOCK, columnsAtZoom, tileWidthForColumns } from './grid_layout';
-import { openingFilters, type ModelPair, type PhotoDay, type PhotoFilters } from './photo_filters';
+import {
+  filterFields,
+  openingFilters,
+  type ModelPair,
+  type PhotoDay,
+  type PhotoFilters,
+} from './photo_filters';
 import type { PhotoSource, ViewMode } from '../photos_store';
 import { type IndexSample, SelectionRanges } from '../selection';
 import { loadViewState, saveViewState } from '../view_state';
@@ -58,8 +64,8 @@ export class ListingPresenter {
   private queuedRefresh: Promise<void> | null = null;
   private queuedRefreshActivity: RequestActivity = 'background';
   private zoomSettle: ReturnType<typeof setTimeout> | undefined;
-  // The photo the run in hand was asked for. Observable, because the reaction
-  // above compares against it.
+  // The photo the run in hand was asked for. Observable, because the neighbour
+  // reaction in `PhotosPresenter` compares against it.
   @observable accessor neighboursFor: string | null = null;
 
   constructor(
@@ -292,8 +298,7 @@ export class ListingPresenter {
     // all, so there is nothing to re-express and no ground to claim the reader's
     // photographs have gone. It happens whenever a refresh starts with the rows
     // cleared, which since the collapse can be switched off under the reader
-    // (§19.5.4) includes the gap right after that switch - where a sync poll used
-    // to wipe the selection it had just carried across.
+    // (§19.5.4) includes the gap right after that switch.
     if (before.size === 0 || landed.length === 0) return;
     // The old positions this re-read can actually speak for: the blocks it both
     // held rows for and read back. Everywhere else, a gap in the samples is
@@ -386,26 +391,13 @@ export class ListingPresenter {
     count = true,
     expandStacks = this.listing.expandStacks,
   ): PhotoListParams {
-    const f = this.listing.filters;
     return {
       offset,
       limit,
       count,
-      rated: f.rated,
-      triage: f.triage,
-      is_missing: f.isMissing,
-      is_hidden: f.isHidden,
-      taken_from: f.takenFrom,
-      taken_to: f.takenTo,
-      camera_models: f.cameraModels,
-      lens_models: f.lensModels,
-      formats: f.formats,
-      labels: f.labels,
-      match: f.match,
-      ...(expandStacks ? { expand_stacks: true } : {}),
       // No ordering: the collection's own is the answer, and asking for it back
       // rather than stating it is what keeps there being one copy of it.
-      ...(f.search != null && f.search !== '' ? { q: f.search } : {}),
+      ...filterFields(this.listing.filters, expandStacks),
     };
   }
 
@@ -534,8 +526,8 @@ export class ListingPresenter {
     this.selection.resetCollection(); // a different collection, so the cursor has nothing to keep its place in
     this.listing.filters = openingFilters(source);
     // The last collection's bodies and lenses, which are not this one's. Cleared
-    // rather than left for `loadModels` to replace, or the menu offers a body this
-    // collection was never shot on until it answers.
+    // rather than left for `PhotosPresenter.loadFilterFacets` to replace, or the
+    // menu offers a body this collection was never shot on until it answers.
     this.listing.modelPairs = [];
     this.listing.formatOptions = [];
     this.listing.photoDays = [];

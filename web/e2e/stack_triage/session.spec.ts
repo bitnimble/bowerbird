@@ -7,6 +7,7 @@ import {
   bands,
   frames,
   gotoLibrary,
+  libraryOf,
   openPhotoId,
   photoStage,
   shownFrame,
@@ -314,11 +315,7 @@ test('a session runs to its end, writes its verdicts, and ends on a live photo i
   // listing rather than the Next button, because this fixture library is nothing
   // but the stack: collapsed, it is one row, so there is genuinely nothing after
   // it to step to.
-  const libraries = (await (
-    await page.request.get(`${route(PathSegment.api(), PathSegment.libraries())}`)
-  ).json()) as { id: string; root_path: string }[];
-  const library = libraries.find((entry) => entry.root_path === TRIAGE_DIR);
-  if (library == null) throw new Error('the triage library is not listed');
+  const library = await libraryOf(page, TRIAGE_DIR);
   const listing = (await (
     await page.request.get(
       `${route(PathSegment.api(), PathSegment.libraries(), library.id, PathSegment.photos())}?limit=50`,

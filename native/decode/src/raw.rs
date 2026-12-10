@@ -142,12 +142,11 @@ pub fn upright_preview_rgb_with(
 }
 
 fn upright_preview_of(source: &rawler::rawsource::RawSource, want: Preview) -> Option<Vec<u8>> {
-    let source = &source;
     let decoder = rawler::get_decoder(source).ok()?;
     let params = rawler::decoders::RawDecodeParams::default();
     let previews = decoder.preview_jpegs(source, &params).ok()?;
     let jpeg = chosen(&previews, want)?;
-    let upright = upright_of(decoder.as_ref(), &source, &params);
+    let upright = upright_of(decoder.as_ref(), source, &params);
     tagged(jpeg, upright).map(std::borrow::Cow::into_owned)
 }
 
@@ -160,22 +159,14 @@ fn tagged(
     jpeg: &[u8],
     upright: rawler::decoders::Orientation,
 ) -> Option<std::borrow::Cow<'_, [u8]>> {
-    use rawler::decoders::Orientation as O;
     // **Said in EXIF rather than performed on the pixels.** `jpeg::with_orientation` says why: the
     // turn costs a 60MP decode and re-encode on a full-resolution preview, and thirty-six bytes
     // carry it instead. Everything downstream reads it - a browser, a downloaded file, and
     // `jpeg::decode`, which applies the tag before it reduces.
-    let tag = match upright {
-        O::HorizontalFlip => 2,
-        O::Rotate180 => 3,
-        O::VerticalFlip => 4,
-        O::Transpose => 5,
-        O::Rotate90 => 6,
-        O::Transverse => 7,
-        O::Rotate270 => 8,
-        O::Normal | O::Unknown => return Some(std::borrow::Cow::Borrowed(jpeg)),
-    };
-    formats::jpeg::with_orientation(jpeg, tag).map(std::borrow::Cow::Owned)
+    match formats::orientation::exif_tag(upright) {
+        1 => Some(std::borrow::Cow::Borrowed(jpeg)),
+        tag => formats::jpeg::with_orientation(jpeg, tag).map(std::borrow::Cow::Owned),
+    }
 }
 
 /// One tile of a photograph, decoding only the part of the file the tile needs.
@@ -680,12 +671,12 @@ async fn region_mosaic(
     let halve = view.scale.halves();
     let decoder = rawler::get_decoder(source).ok()?;
     let params = rawler::decoders::RawDecodeParams::default();
-    let upright = upright_of(decoder.as_ref(), &source, &params);
+    let upright = upright_of(decoder.as_ref(), source, &params);
 
     // Dummy first, for `crop_area`: the tile is in the crop's coordinates and the region to decode
     // is in the sensor's, so the offset between them has to be known before anything is read. A
     // dummy decode skips the decompression, which is the whole cost.
-    let shape = decoder.raw_image(&source, &params, true).ok()?;
+    let shape = decoder.raw_image(source, &params, true).ok()?;
     // A DNG is read whole whatever `dummy` says, so a linear one is already here to window.
     if is_linear(&shape) {
         let held = linear(decoder.as_ref(), shape, upright).await;
@@ -773,7 +764,7 @@ async fn region_mosaic(
 
     let held = crate::raw_cache::region(source, &params, region, || {
         let (image, covered) = decoder
-            .raw_image_region_tight(&source, &params, region, false)
+            .raw_image_region_tight(source, &params, region, false)
             .ok()?;
         Some(crate::raw_cache::Region { image, covered })
     })?;
@@ -990,38 +981,18 @@ fn uncached(path: &std::path::Path) -> std::io::Result<(Vec<u8>, usize)> {
     Ok((bytes, at))
 }
 
-/// Where there is no O_DIRECT, so [`decode_fitted`] maps the file as it always did.
+/// Where there is no O_DIRECT, so [`decode_fitted`] maps the file instead.
 #[cfg(not(target_os = "linux"))]
 fn uncached(_: &std::path::Path) -> std::io::Result<(Vec<u8>, usize)> {
     Err(std::io::Error::other("O_DIRECT is Linux's"))
 }
 
-/// The same decode, from bytes already in hand.
-///
-/// What preparing an edit needs: the server has read the file to hash it and hands the buffer
-/// straight on, so opening the path again would read it twice.
-pub fn decode_bytes(
-    bytes: &[u8],
-    detail: denoise::galosh::Detail,
-    at_least_long_edge: u32,
-    fit: denoise::galosh::Fit,
-    dust: denoise::dust::Wanted<'_>,
-) -> Option<Frame> {
-    blocking(decode_bytes_async(
-        bytes,
-        detail,
-        at_least_long_edge,
-        fit,
-        dust,
-    ))
-}
-
-/// The same, awaited, which is the only spelling a browser can take.
+/// The same decode, from bytes already in hand, awaited, which is the only spelling a browser can
+/// take.
 ///
 /// The chain's one readback is the demosaic's, and wgpu's WebGPU backend cannot be blocked for a
-/// map ([`gpu::read_back`]). Native drives this to completion without ever suspending, which
-/// is what lets every blocking entry point above stay exactly as blocking as it was.
-pub async fn decode_bytes_async(
+/// map ([`gpu::read_back`]).
+pub(crate) async fn decode_bytes_async(
     bytes: &[u8],
     detail: denoise::galosh::Detail,
     at_least_long_edge: u32,
@@ -1124,7 +1095,7 @@ pub async fn open_bytes(bytes: &[u8]) -> Result<crate::Held, String> {
 
 /// The same, from a file this process can open.
 #[cfg(feature = "renditions")]
-pub async fn open_path(path: &str) -> Result<crate::Held, String> {
+pub(crate) async fn open_path(path: &str) -> Result<crate::Held, String> {
     let source = rawler::rawsource::RawSource::new(std::path::Path::new(path))
         .map_err(|why| format!("could not read {path}: {why}"))?;
     open(&source).await
@@ -3333,7 +3304,7 @@ fn colour_of(image: &rawler::RawImage) -> Option<mosaic::demosaic::Colour> {
 
 /// The lowest of those, which is [`crate::frame::Frame::neutral_ceiling`]: the level a neutral
 /// clips at, since it clips as soon as any one of its channels does.
-fn neutral_ceiling_of(ceiling: [f32; 3]) -> f32 {
+pub(crate) fn neutral_ceiling_of(ceiling: [f32; 3]) -> f32 {
     ceiling.iter().copied().fold(f32::INFINITY, f32::min)
 }
 
@@ -3449,9 +3420,7 @@ async fn as_shot_of(
     gpu: &'static gpu::Gpu,
     image: &rawler::RawImage,
 ) -> Option<colour::white_balance::Illuminant> {
-    let wb = image.wb_coeffs;
-    let cam_mul = [wb[0], wb[1], wb[2], wb[3]];
-    colour::white_balance::as_shot(gpu, &cam_mul, &xyz_to_cam_of(image)?).await
+    colour::white_balance::as_shot(gpu, &image.wb_coeffs, &xyz_to_cam_of(image)?).await
 }
 
 #[cfg(test)]

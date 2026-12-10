@@ -20,7 +20,7 @@ const PREPARES_HERE_AT_MOST = 10_000 * 10_000;
 const SMALL_MEMORY_GB = 4;
 
 /** What this build is running on, as far as the question below is concerned. */
-export interface Client {
+interface Client {
   /** Chromium's, where it reports one. */
   memoryGb?: number;
 }
@@ -50,6 +50,6 @@ export function preparesOnTheBackend(
 }
 
 /** What this build is running in, read once: the answer does not change while a photograph is open. */
-export function describeClient(): Client {
+function describeClient(): Client {
   return { memoryGb: deviceMemoryGb() };
 }

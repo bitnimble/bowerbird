@@ -68,8 +68,8 @@ export class SettingsRepository {
   private write(key: string, value: string): void {
     this.db
       .query(
-        'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = ?',
+        'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
       )
-      .run(key, value, value);
+      .run(key, value);
   }
 }

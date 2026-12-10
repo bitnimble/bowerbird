@@ -30,3 +30,9 @@ export function fileResponse(
     headers: responseHeaders,
   });
 }
+
+// Quotes and backslashes would end the header's quoted-string early, and a file
+// on disk is free to contain either.
+export function attachment(filename: string): string {
+  return `attachment; filename="${filename.replace(/["\\]/g, '')}"`;
+}

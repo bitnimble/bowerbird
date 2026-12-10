@@ -21,22 +21,6 @@ pub struct Tile {
     pub height: usize,
 }
 
-impl Tile {
-    /// The window grown by `halo` on every side, which is what a tile needs.
-    ///
-    /// The denoise is local with a bounded reach, so a tile denoised on its own disagrees with its
-    /// neighbour along the seam unless both were computed with the context that reaches across
-    /// it. The halo is trimmed off by the demosaic's own crop.
-    pub fn with_halo(self, halo: usize) -> Tile {
-        Tile {
-            left: self.left.saturating_sub(halo),
-            top: self.top.saturating_sub(halo),
-            width: self.width + halo * 2,
-            height: self.height + halo * 2,
-        }
-    }
-}
-
 /// The number `assemble.slang` and `linearise.slang` both switch on.
 pub fn code(orientation: rawler::decoders::Orientation) -> u32 {
     match orientation {
@@ -48,6 +32,21 @@ pub fn code(orientation: rawler::decoders::Orientation) -> u32 {
         O::Transverse => 6,
         O::Rotate270 => 7,
         O::Normal | O::Unknown => 0,
+    }
+}
+
+/// The EXIF orientation tag for a turn, since a HEIF's turn comes out of its boxes and the
+/// catalogue's column is the EXIF tag whatever the container was.
+pub fn exif_tag(turn: rawler::decoders::Orientation) -> u16 {
+    match turn {
+        O::Normal | O::Unknown => 1,
+        O::HorizontalFlip => 2,
+        O::Rotate180 => 3,
+        O::VerticalFlip => 4,
+        O::Transpose => 5,
+        O::Rotate90 => 6,
+        O::Transverse => 7,
+        O::Rotate270 => 8,
     }
 }
 

@@ -36,3 +36,17 @@ export function mostSpecificShoot<T extends { folder_path: string }>(
   }
   return best;
 }
+
+export function deepestShoot(
+  byFolder: ReadonlyMap<string, string>,
+  relPath: string,
+): string | null {
+  const segments = relPath.split('/');
+  let prefix = '';
+  let deepest: string | null = null;
+  for (const segment of segments.slice(0, -1)) {
+    prefix = prefix === '' ? segment : `${prefix}/${segment}`;
+    deepest = byFolder.get(prefix) ?? deepest;
+  }
+  return deepest;
+}

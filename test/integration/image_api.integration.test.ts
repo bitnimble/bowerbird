@@ -63,7 +63,7 @@ function buildApp(
   } as unknown as PhotoRenditionService;
   const app = new Hono();
   // No tile renderer: nothing here asks for one, and standing up the real decode would make
-  // every case in this file wait on LibRaw to assert something about HTTP.
+  // every case in this file wait on a RAW decode to assert something about HTTP.
   app.route(
     '/image',
     new ImageApi(

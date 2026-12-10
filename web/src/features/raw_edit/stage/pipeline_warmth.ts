@@ -27,7 +27,7 @@ const PipelineRecipeSchema = z.object({
   /** When a session last drew with it, which is what earns it a place in the warm-up. */
   lastDrawn: z.number().nullable().default(null),
 });
-export type PipelineRecipe = z.infer<typeof PipelineRecipeSchema>;
+type PipelineRecipe = z.infer<typeof PipelineRecipeSchema>;
 
 const RecipesSchema = z.object({ recipes: z.array(PipelineRecipeSchema) });
 export type Recipes = z.infer<typeof RecipesSchema>;
@@ -470,7 +470,7 @@ function recorded<K extends object, V>(records: WeakMap<K, V>, held: K | null | 
 
 function isPlain(value: object): boolean {
   const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
+  return prototype === Object.prototype || prototype == null;
 }
 
 function sameRecipe(a: PipelineRecipe, b: PipelineRecipe): boolean {

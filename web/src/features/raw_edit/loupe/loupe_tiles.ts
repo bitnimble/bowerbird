@@ -4,7 +4,7 @@
  * The glass shows the *export's* pixels: the rendition pipeline runs over that crop and this
  * holds what came back. That pipeline is the wasm module in this page, on every host.
  *
- * What a tile still buys, now that the stage under it is the same pipeline, is resolution. The
+ * What a tile buys over the stage, which runs the same pipeline, is resolution. The
  * stage draws the frame the open prepared, which is fitted to a size a canvas can hold; a tile is
  * decoded at the sensor's own, so magnifying one is looking at detail the stage never had.
  *
@@ -102,10 +102,6 @@ export function covers(
  * start to the grid pushes the glass against the tile's far edge, so at some positions there is
  * the whole margin of slack on one side and *none* on the other, and a one-pixel move refetches.
  * Centred, the slack is symmetric and the whole margin is usable in every direction.
- *
- * Nothing is lost by giving up the shared addresses, because a held tile is found by asking
- * which one covers the glass rather than by naming it - so returning to somewhere already
- * fetched still costs nothing.
  */
 export function tileFor(
   centre: { x: number; y: number },
@@ -163,9 +159,6 @@ export class LoupeTiles {
    * By coverage rather than by name, which is what lets the rectangles be centred on the
    * pointer: two fetches a few pixels apart are different rectangles and either of them answers
    * for both positions.
-   *
-   * Newest first, so a sweep back and forth finds the tile it just used rather than walking the
-   * whole history to reach it.
    */
   covering(
     centre: { x: number; y: number },

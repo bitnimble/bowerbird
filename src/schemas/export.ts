@@ -72,7 +72,7 @@ export const EXPORT_FORMATS = {
 } as const;
 
 export type ExportFormat = keyof typeof EXPORT_FORMATS;
-export const ExportFormatSchema = z.enum(['jpeg', 'avif', 'jxl', 'png', 'tiff']);
+const ExportFormatSchema = z.enum(['jpeg', 'avif', 'jxl', 'png', 'tiff']);
 
 export const ExportOptionsSchema = z.object({
   format: ExportFormatSchema.default('jpeg'),

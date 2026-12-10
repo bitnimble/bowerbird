@@ -11,6 +11,7 @@ import {
   editDiagnostics,
   editorFailure,
   editPreview,
+  editTool,
   editTools,
   emulateHdrDisplay,
   firstPhotoId,
@@ -41,9 +42,7 @@ type Box = Point & { width: number; height: number };
 // The first two build their payload in-process, against a Vulkan adapter. This one is the
 // module compiled to wasm, on the browser's own adapter, driven by the page - so it is the
 // only one that can see the bindings and the page disagreeing.
-// Serial and in order: these share one photograph and one server, and they edit it. The
-// global config already runs one worker and no parallel files; stated here so the file does not
-// depend on that staying true.
+// Serial and in order: these share one photograph and one server, and they edit it.
 test.describe.configure({ timeout: 180_000, mode: 'serial' });
 
 // The editor opens a photo by id, so a spec needs a synced library before it can open
@@ -222,10 +221,6 @@ function undo(page: Page): Locator {
   return page.getByRole('group', { name: 'Photo controls' }).getByRole('button', { name: 'Undo' });
 }
 
-function tool(page: Page, name: 'Cursor' | 'Loupe' | 'Crop' | 'Remove'): Locator {
-  return editTools(page).getByRole('radio', { name });
-}
-
 /** The pointer the reader is shown over a point of the page. */
 async function cursorAt(page: Page, at: Point): Promise<string> {
   return page.evaluate(({ x, y }) => {
@@ -267,7 +262,7 @@ test('the crop rectangle takes a drag, and the drag reaches the document', async
   await open(page);
   const wasAt = await savedRev(page, photoId);
 
-  await tool(page, 'Crop').click();
+  await editTool(page, 'Crop').click();
   await expect.poll(async () => cropRect(page)).not.toBeNull();
   const rect = await cropRect(page);
   if (rect == null) throw new Error('the crop has no rectangle');
@@ -284,7 +279,7 @@ test('the crop rectangle takes a drag, and the drag reaches the document', async
   await expect.poll(async () => savedRev(page, photoId), { timeout: 30_000 }).not.toBe(wasAt);
   const cropped = await savedRev(page, photoId);
   // Leaving a mode is choosing another one, so the way out of the crop is the cursor.
-  await tool(page, 'Cursor').click();
+  await editTool(page, 'Cursor').click();
   await expect.poll(async () => cropRect(page)).toBeNull();
 
   // Put the rectangle back. Left cropped, this photograph reaches the specs below as a
@@ -436,7 +431,7 @@ test('a loop drawn around something is offered fills, and one is kept', async ({
   const stage = photoStage(page);
   const details = page.getByRole('region', { name: 'Photo details' });
 
-  await tool(page, 'Remove').click();
+  await editTool(page, 'Remove').click();
   // The tool's surface covers the stage, and offers to draw.
   const box = await stageBox(page);
   const centre = { x: box.x + box.width * 0.45, y: box.y + box.height * 0.45 };
@@ -532,7 +527,7 @@ test('a loop drawn around something is offered fills, and one is kept', async ({
   // Taken off again: left in, the specs below open a photograph with a hole filled in it.
   await details.getByRole('button', { name: 'Delete removal 1' }).click();
   await expect(kept).toBeHidden();
-  await tool(page, 'Cursor').click();
+  await editTool(page, 'Cursor').click();
 });
 
 function rebuilding(page: Page): Locator {
@@ -579,7 +574,7 @@ test('moving the sharpening prepares the photograph again, and the editor stays 
 test('the straighten lands on exactly zero when a drag comes near it', async ({ page }) => {
   await open(page);
 
-  await tool(page, 'Crop').click();
+  await editTool(page, 'Crop').click();
   const straighten = page.getByRole('slider', { name: 'Straighten' });
   // The slider's own root, innermost of the groups around it, is the box its track spans.
   const track = page.getByRole('group').filter({ has: straighten }).last();
@@ -596,7 +591,7 @@ test('the straighten lands on exactly zero when a drag comes near it', async ({ 
   await page.mouse.up();
 
   await expect(straighten).toHaveValue('0');
-  await tool(page, 'Cursor').click();
+  await editTool(page, 'Cursor').click();
 });
 
 /**
@@ -813,7 +808,7 @@ test('the loupe follows a real pointer, takes a real wheel, and sharpens from a 
   const declined = watchForComplaints(page);
   await open(page);
 
-  await tool(page, 'Loupe').click();
+  await editTool(page, 'Loupe').click();
   // The glass is a canvas of its own, drawn by the same pipeline rather than a scaled copy.
   const loupe = photoStage(page).getByRole('img', { name: 'Magnified view', includeHidden: true });
   const scale = photoStage(page).getByText(/^[\d.]+×$/);
@@ -860,7 +855,7 @@ test('the loupe follows a real pointer, takes a real wheel, and sharpens from a 
   await expect(scale).not.toHaveText('2.0×');
 
   // Leaving the tool puts the glass away.
-  await tool(page, 'Cursor').click();
+  await editTool(page, 'Cursor').click();
   await expect(loupe).toBeHidden();
 });
 

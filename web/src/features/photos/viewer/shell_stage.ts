@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 import { shellStage } from '../../../api/transport';
 
 /** An HDR frame the shell has prepared, for it to show behind the page, lit as `ShellStage`. */
-export interface BehindPage {
+interface BehindPage {
   source: string;
   headroom: number;
   white: number;

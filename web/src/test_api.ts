@@ -12,8 +12,10 @@ import { exportsApi } from './api/exports';
 import { folderRulesApi } from './api/folder_rules';
 import { frameTvsApi } from './api/frame_tvs';
 import { importsApi } from './api/imports';
+import { labelsApi } from './api/labels';
 import { librariesApi } from './api/libraries';
 import { logsApi } from './api/logs';
+import { modelsApi } from './api/models';
 import { photoEditsApi } from './api/photo_edits';
 import { photosApi } from './api/photos';
 import { renditionsApi } from './api/renditions';
@@ -40,8 +42,10 @@ const RESTORE = [
   folderRulesApi,
   frameTvsApi,
   importsApi,
+  labelsApi,
   librariesApi,
   logsApi,
+  modelsApi,
   photoEditsApi,
   photosApi,
   renditionsApi,

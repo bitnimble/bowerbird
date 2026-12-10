@@ -123,24 +123,18 @@ pub async fn seam_field<E>(
         for held in [frame, &stacked, &clipped, &tint, &level] {
             recording.holding(held);
         }
-        fn bound(binding: u32, buffer: &gpu::Buffer) -> wgpu::BindGroupEntry<'_> {
-            wgpu::BindGroupEntry {
-                binding,
-                resource: buffer.as_entire_binding(),
-            }
-        }
         let group = gpu.bind_group(&wgpu::BindGroupDescriptor {
             label: Some("assembly levels"),
             layout: &kernel.layout,
             entries: &[
-                bound(0, &uniform),
-                bound(1, frame),
-                bound(2, &stacked),
-                bound(3, &clipped),
-                bound(4, &noise),
-                bound(5, base.light_of_code()),
-                bound(6, &tint),
-                bound(7, &level),
+                crate::repair::entry(0, &uniform),
+                crate::repair::entry(1, frame),
+                crate::repair::entry(2, &stacked),
+                crate::repair::entry(3, &clipped),
+                crate::repair::entry(4, &noise),
+                crate::repair::entry(5, base.light_of_code()),
+                crate::repair::entry(6, &tint),
+                crate::repair::entry(7, &level),
             ],
         });
         let (x, y) = gpu::compute::groups(count);

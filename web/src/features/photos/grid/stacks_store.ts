@@ -8,7 +8,7 @@ import type { Expansion } from './bands';
  * How far it has got is not here: the bar is the toast's, so it moves several times a second where
  * this is written twice - and a tile that observed the fraction would re-render for every strip.
  */
-export interface MergingRows {
+interface MergingRows {
   positions: Set<number>;
   photoIds: Set<string>;
 }

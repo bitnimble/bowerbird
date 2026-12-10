@@ -30,7 +30,7 @@ import {
 } from './colour_wheel';
 import type { ColourWheelStore, Dot, FieldArrow } from './colour_wheel_store';
 
-export interface ColourWheelHost {
+interface ColourWheelHost {
   local: () => LocalSource | null;
   preview: (patch: Partial<EditDoc>) => void;
   settle: (patch: Partial<EditDoc>) => void;

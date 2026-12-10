@@ -95,8 +95,8 @@ const MAX_SCALE: f64 = 0.01;
 ///
 /// The near one is measured rather than picked: swept over 1.5 to 10px on frames of known
 /// aberration, the signal peaks at 1.5-2 and is gone by 5-6, while the standard error
-/// stays flat, so the ratio is best there. It sat at 3 first, which read about half the
-/// fringe that was actually present.
+/// stays flat, so the ratio is best there. At 3 it reads about half the fringe actually
+/// present.
 ///
 /// **The far one exists to see damage the near one cannot.** A correction far too large
 /// pushes the channel clean out of the near window, and the split there collapses to
@@ -229,10 +229,9 @@ const MIN_BINS: usize = 3;
 
 /// The largest displacement at the corner the search will consider.
 ///
-/// It was 2.5, which is narrower than the frame the header cites throughout: 5.05px at the
-/// corner is 4.29px at the outermost bin, so that bin hit the wall and returned nothing -
-/// declining exactly the frames with a large genuine fringe, which is the failure the
-/// regression above was replaced for.
+/// Wide enough for the frame the header cites: 5.05px at the corner is 4.29px at the
+/// outermost bin, and a narrower reach leaves that bin against the wall, declining exactly
+/// the frames with a large genuine fringe.
 const REACH: f64 = 6.0;
 
 /// How far either side of the coarse answer a bin is refined, in pixels.
@@ -405,11 +404,9 @@ pub async fn measure(frame: &crate::tca_device::Frame) -> Option<[Vec<f64>; 2]> 
                 samples.push((at, shift));
             }
         }
-        // **This channel only.** `return None` here threw the other one away: red
-        // resolving four bins and blue two left the frame uncorrected entirely, which is
-        // the wrong way round when red is most of what the eye sees. An empty knot slice
-        // reads as no correction for that channel (`spline_at`) and leaves the other
-        // standing.
+        // **This channel only**, so red resolving four bins and blue two still corrects red,
+        // which is most of what the eye sees. An empty knot slice reads as no correction for
+        // that channel (`spline_at`) and leaves the other standing.
         if samples.len() < MIN_BINS {
             continue;
         }
@@ -758,12 +755,10 @@ mod tests {
     #[test]
     fn a_radial_colour_cast_is_not_a_misregistration() {
         // **Why this exists.** Measured on real astro frames, the estimate fires on
-        // frames whose stars are visibly clean and invents 1.9-2.4px of correction,
-        // which the module header's "always towards zero, so it under-corrects and never
-        // over-corrects" says cannot happen. A radial colour cast is the obvious
-        // candidate: it is a smooth radial R-minus-G trend, which is what the regressor
-        // keys on, and nothing corrects it before this runs - the falloff is applied by the
-        // lens stage, after the fit that calls this.
+        // frames whose stars are visibly clean and invents 1.9-2.4px of correction. A
+        // radial colour cast is the obvious candidate: it is a smooth radial R-minus-G
+        // trend, which is what the regressor keys on, and nothing corrects it before this
+        // runs - the falloff is applied by the lens stage, after the fit that calls this.
         //
         // Nothing here is displaced by even a fraction of a pixel, so any scale reported
         // is entirely manufactured.
@@ -823,7 +818,7 @@ mod tests {
     fn noise_alone_is_not_a_misregistration() {
         // **The over-correction this is chasing.** `REDUCE` was set to 4 because the
         // estimate climbs with it - 0.08px, 0.70, 2.97 on a frame carrying 5.05 - and
-        // the header records that it "keeps climbing and never plateaus". A quantity
+        // `REDUCE`'s doc records that it "keeps climbing and never plateaus". A quantity
         // that grows with how hard the frame is averaged, without converging, is as
         // easily an artifact of the averaging as a recovery of the truth. If it is an
         // artifact, a registered frame of pure noise manufactures a scale of its own,

@@ -13,7 +13,7 @@ import { PhotoTargetSchema } from './photos';
 // Strict arms, so a request naming two scopes is refused rather than resolved: a
 // loose object matches the first arm and strips the rest, which is the silent
 // precedence this union exists to remove.
-export const BlobScopeSchema = z.union([
+const BlobScopeSchema = z.union([
   z.object({ photo_ids: z.array(IdSchema).min(1) }).strict(),
   z.object({ shoot_id: IdSchema }).strict(),
   z.object({ library: z.literal(true) }).strict(),
@@ -25,33 +25,21 @@ export const PushBlobsRequestSchema = z.object({
   peer_id: IdSchema,
   scope: BlobScopeSchema,
 });
-export type PushBlobsRequest = z.infer<typeof PushBlobsRequestSchema>;
 
 export const EvictBlobsRequestSchema = z.object({
   peer_id: IdSchema,
   target: PhotoTargetSchema,
 });
-export type EvictBlobsRequest = z.infer<typeof EvictBlobsRequestSchema>;
 
 export const BlobCommitRequestSchema = z.object({
   content_hash: z.string().regex(/^[0-9a-f]{64}$/),
 });
-export type BlobCommitRequest = z.infer<typeof BlobCommitRequestSchema>;
 
 export const BlobQueueResponseSchema = z.object({ queued: z.number().int() });
-export type BlobQueueResponse = z.infer<typeof BlobQueueResponseSchema>;
 
-export const TransferDirectionSchema = z.enum(['push', 'pull']);
+const TransferDirectionSchema = z.enum(['push', 'pull']);
 export type TransferDirection = z.infer<typeof TransferDirectionSchema>;
-export const TransferStateSchema = z.enum([
-  'queued',
-  'active',
-  'paused',
-  'done',
-  'failed',
-  'cancelled',
-]);
-export type TransferState = z.infer<typeof TransferStateSchema>;
+const TransferStateSchema = z.enum(['queued', 'active', 'paused', 'done', 'failed', 'cancelled']);
 
 export const TransferSchema = z.object({
   id: z.string(),
@@ -88,11 +76,8 @@ export const EvictResultSchema = z.object({
 export type EvictResult = z.infer<typeof EvictResultSchema>;
 
 export const BlobHashResponseSchema = z.object({ content_hash: z.string() });
-export type BlobHashResponse = z.infer<typeof BlobHashResponseSchema>;
 export const BlobRenditionStatusSchema = z.object({ current: z.boolean() });
-export type BlobRenditionStatus = z.infer<typeof BlobRenditionStatusSchema>;
 export const BlobAppendResponseSchema = z.object({ staged: z.number().int().min(0) });
-export type BlobAppendResponse = z.infer<typeof BlobAppendResponseSchema>;
 // `held` short-circuits a push whose earlier run completed but whose location
 // row has not replicated back yet: the diff would re-send, and the receiver's
 // own file would then read as a collision.
@@ -100,7 +85,6 @@ export const BlobStageResponseSchema = z.object({
   staged: z.number().int().min(0),
   held: z.boolean(),
 });
-export type BlobStageResponse = z.infer<typeof BlobStageResponseSchema>;
 /** A peer's answer to "do you hold this original, right now" (§7.6). */
 // A union, not a boolean beside a nullable hash: the caller deletes its own copy on
 // the strength of a "yes", and what makes that safe is the hash matching what it

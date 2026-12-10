@@ -2,15 +2,12 @@ import * as stylex from '@stylexjs/stylex';
 import { observer } from 'mobx-react-lite';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { GalleryThumbnails, Info } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { readSetting, writeSetting } from '../../../app/local_setting';
 import { useDeviceSettingsStore, usePresenters, useViewerStore } from '../../../app/stores_context';
 import { useIsMobile, useIsTouch } from '../../../app/device';
-import { Button } from '../../../ui/button';
 import { EdgeResizer } from '../../../ui/edge_resizer';
 import { EmptyState } from '../../../ui/empty_state';
-import { ICON } from '../../../ui/icon';
 import { Page, PageHead } from '../../../ui/page';
 import { Panel } from '../../../ui/panel';
 import { Row } from '../../../ui/row';
@@ -39,7 +36,7 @@ import { useDetailBox, useStripView } from './detail_page_hooks';
 import { PANEL_MAX_WIDTH, PANEL_MIN_WIDTH, panelEdge, stripEdge } from './viewer_edges';
 import { styles } from './photo_detail_page.stylex';
 import { PhotoTriage } from './detail_triage';
-import { DetailNav } from './detail_nav';
+import { DetailNav, PanelsToggle, StripToggle } from './detail_nav';
 import { DetailFrame } from './detail_frame';
 import { DetailInfo } from './detail_info';
 import { DetailFilmstrip } from './detail_filmstrip';
@@ -481,28 +478,8 @@ export const PhotoDetailPage = observer(function PhotoDetailPage(): JSX.Element 
           <div {...stylex.props(styles.verdictControl)}>
             <PhotoTriage photoId={photoId} stretch />
           </div>
-          <Button
-            iconOnly
-            variant={stripOpen ? 'primary' : 'default'}
-            aria-label={
-              stripOpen ? PhotoDetailStrings.hideFilmstrip() : PhotoDetailStrings.showFilmstrip()
-            }
-            aria-expanded={stripOpen}
-            onClick={toggleStrip}
-          >
-            <GalleryThumbnails size={ICON} />
-          </Button>
-          <Button
-            iconOnly
-            variant={sheetOpen ? 'primary' : 'default'}
-            aria-label={
-              sheetOpen ? PhotoDetailStrings.hideMetadata() : PhotoDetailStrings.showMetadata()
-            }
-            aria-expanded={sheetOpen}
-            onClick={() => setSheetOpen(!sheetOpen)}
-          >
-            <Info size={ICON} />
-          </Button>
+          <StripToggle open={stripOpen} onToggle={toggleStrip} />
+          <PanelsToggle open={sheetOpen} onToggle={() => setSheetOpen(!sheetOpen)} />
         </Row>
       )}
     </div>

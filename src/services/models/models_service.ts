@@ -20,7 +20,7 @@ const InstalledSchema = ModelVersionSchema.extend({
 });
 export type Installed = z.infer<typeof InstalledSchema>;
 
-export const BUNDLED_MODELS: Installed = {
+const BUNDLED_MODELS: Installed = {
   revision: bundled.revision,
   committed_at: bundled.committed_at,
   git_oids: Object.fromEntries(Object.entries(bundled.files).map(([name, f]) => [name, f.git_oid])),

@@ -90,7 +90,6 @@ export class ScanService implements LibraryLifecycleListener {
       albums,
       shoots,
       folderRules,
-      processing,
       edits,
       materialise,
       pendingMoves,

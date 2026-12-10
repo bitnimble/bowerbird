@@ -159,9 +159,10 @@ impl Held {
             // One, which is what the field means for a frame whose white balance was applied by
             // somebody else's camera: all three channels clip at full scale together. A linear
             // DNG's balance is the table's, so its channels keep a RAW's separate ceilings.
-            neutral_ceiling: self.camera.as_ref().map_or(1.0, |camera| {
-                camera.ceiling.iter().copied().fold(f32::INFINITY, f32::min)
-            }),
+            neutral_ceiling: self
+                .camera
+                .as_ref()
+                .map_or(1.0, |camera| crate::raw::neutral_ceiling_of(camera.ceiling)),
             wb_gains: self
                 .camera
                 .as_ref()

@@ -1,4 +1,5 @@
 import { AppError } from '../../../errors';
+import type { RenditionSource } from '../../../schemas/common';
 import { CompositionSchema, canvasLongEdgeFor } from '../../../schemas/composition';
 import type { ExportOptions } from '../../../schemas/export';
 import type { CompositeKind } from '../../../schemas/photos';
@@ -6,7 +7,7 @@ import { renditionPathFor } from '../../../utils/paths';
 import type { SettingsRepository } from '../../settings/settings_repository';
 import { encoderQuality } from '../analysis/quality';
 import { PANORAMA_TILE_SCALE, type Rendition } from '../renditions/renditions';
-import type { HdrGrade, RenditionSource, RenditionTarget } from '../workers/processing_types';
+import type { HdrGrade, RenditionTarget } from '../workers/processing_types';
 
 const EXPORT_THUMBNAIL_EDGE = 400;
 const EXPORT_THUMBNAIL_QUALITY = 60;

@@ -22,7 +22,7 @@ pub const ANALYSIS_LONG: usize = 3000;
 /// a 100MP one put between their canvas and [`ANALYSIS_LONG`]. What it does not include is the lens
 /// gather's own resample, which sits between the two stages and can only correlate further, so this
 /// is the generous end.
-pub fn correlated_samples(ratio: f64) -> f64 {
+fn correlated_samples(ratio: f64) -> f64 {
     (0.94 + 0.67 * ratio.max(1.0).ln()).max(1.0)
 }
 

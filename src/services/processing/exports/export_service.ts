@@ -67,7 +67,7 @@ export class ExportService {
     /**
      * Which panorama a photograph is a frame of, where the catalogue knows about panoramas at
      * all. Optional so the tests that are about formats and quality build one of these without
-     * one, as they did before a panorama could be exported.
+     * one.
      */
     private readonly panoramas?: CompositesService,
     private readonly activity: LibraryActivity = new LibraryActivity(),

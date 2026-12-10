@@ -1,5 +1,3 @@
-// What the page still decides about the picture, now that the module draws it.
-//
 // The tick is `rawshim`'s: it holds the frame, builds the uniform and draws onto the canvas this
 // thread hands it (`wasm.rs`). Two things cannot move there, because both are the *page's* to
 // know - the header the open answers with, which is what the panel reads, and how large the

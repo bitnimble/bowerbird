@@ -41,7 +41,7 @@ pub struct Layer {
 
 impl Layer {
     /// Ten bytes an output pixel, given back the moment the blend has read them.
-    fn reclaim(self) {
+    pub(crate) fn reclaim(self) {
         let Layer { rgb, weight } = self;
         drop(weight);
         rgb.reclaim();
@@ -101,7 +101,7 @@ fn through_code(through: Through) -> u32 {
 
 /// Where a layer's weight comes from, as `composite_gather.slang`'s `weighting` names it.
 #[derive(Clone, Copy)]
-pub enum Weighed<'a> {
+enum Weighed<'a> {
     /// How deep inside its own frame each pixel sits: a panorama's.
     Feather,
     /// §5.2's field: an assembly's.
@@ -264,7 +264,7 @@ fn tables(recording: &mut gpu::Recording<'_>, from: &Gathered<'_>) -> (gpu::Buff
 
 /// What one source of an assembly reads out of §5.2's fields.
 #[derive(Clone, Copy)]
-pub struct Masked<'a> {
+struct Masked<'a> {
     /// The signed distance field, and the per-pixel tile index beside it.
     pub signed: &'a gpu::Buffer,
     pub tile_of: &'a gpu::Buffer,
@@ -282,7 +282,7 @@ pub struct Masked<'a> {
 ///
 /// `Masked`, the weight is read from §5.2's field rather than computed as a feather, and the warp is
 /// the owning tile's rather than the source's.
-pub fn gather_layer(
+fn gather_layer(
     gpu: &'static gpu::Gpu,
     from: &Gathered<'_>,
     p: &Composition,

@@ -1,10 +1,8 @@
 //! Which colour each photosite carries, as a period rather than as a 2x2.
 //!
-//! **Every stage below this once took `[u32; 4]` and asked `(row & 1, col & 1)` for a colour.** That
-//! is true of every Bayer sensor and of nothing else: Fuji's X-Trans repeats over 6x6, with 20 greens
-//! to 8 reds and 8 blues, and no 2x2 of it contains one of each colour. So the pattern travels as its
-//! own period and its own colours, and the arithmetic a reader used to spell for itself - the
-//! modulo, the count of a colour, whether a 2x2 exists at all - is here once.
+//! **A pattern travels as its own period and its own colours.** Fuji's X-Trans repeats over 6x6,
+//! with 20 greens to 8 reds and 8 blues, and no 2x2 of it contains one of each colour, so the
+//! modulo, the count of a colour, and whether a 2x2 exists at all are here once.
 //!
 //! A shader reads [`Cfa::shape`], which is `mosaic.slang`'s group 0 and the one description of a
 //! pattern both demosaics share.
@@ -176,9 +174,7 @@ impl Cfa {
     /// picture rather than an error.** A stage reads a photosite's colour from where it sits inside
     /// the region, so an origin off the period relabels every sample in it - and what comes back has
     /// the right shape, the right exposure, and a lattice of false colour at the pattern's own pitch
-    /// laid over the whole frame. Bayer hid this for as long as it did because aligning to a 2x2
-    /// site is the same arithmetic as making a coordinate even, which several callers were already
-    /// doing for reasons of their own.
+    /// laid over the whole frame.
     pub fn align_origin(&self, left: usize, top: usize) -> (usize, usize) {
         let (w, h) = (self.width as usize, self.height as usize);
         (left / w * w, top / h * h)

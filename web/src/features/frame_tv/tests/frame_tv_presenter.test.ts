@@ -32,13 +32,7 @@ function presenter(
   return {
     store,
     toasts,
-    presenter: new FrameTvPresenter(
-      store,
-      settings,
-      viewer as never,
-      photos as never,
-      new ToastsPresenter(toasts),
-    ),
+    presenter: new FrameTvPresenter(store, settings, viewer, photos, new ToastsPresenter(toasts)),
   };
 }
 

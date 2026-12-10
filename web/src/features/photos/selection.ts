@@ -1,5 +1,5 @@
 /** A run of selected positions in a collection. Both ends inclusive. */
-export interface SelectionRange {
+interface SelectionRange {
   start: number;
   end: number;
 }

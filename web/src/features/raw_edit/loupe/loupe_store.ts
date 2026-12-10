@@ -8,7 +8,7 @@ import { RepairStore } from '../repair/repair_store';
 export const LOUPE_SIZE = 400;
 
 /** Where the magnification starts, and the ends the wheel is held between. */
-export const LOUPE_DEFAULT_MAGNIFICATION = 2;
+const LOUPE_DEFAULT_MAGNIFICATION = 2;
 export const LOUPE_MIN_MAGNIFICATION = 1;
 export const LOUPE_MAX_MAGNIFICATION = 16;
 

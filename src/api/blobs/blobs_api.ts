@@ -173,9 +173,7 @@ export class BlobsApi {
     const file = Bun.file(abs);
     if (!isOnDisk(abs)) throw new AppError('NOT_FOUND', `original not on disk: ${photo.id}`);
     const size = file.size;
-    const offset = rangeOffset(c.req.method === 'GET' ? c.req.header('range') : undefined);
-    if (offset > size)
-      throw new AppError('VALIDATION_ERROR', `range starts at ${offset} of a ${size}-byte file`);
+    const offset = requestedOffset(c, size);
     const headers: Record<string, string> = {
       'Content-Type': 'application/octet-stream',
       'Content-Length': String(size - offset),
@@ -255,9 +253,7 @@ export class BlobsApi {
       throw new AppError('NOT_FOUND', `no current ${kind} rendition here for ${photo.id}`);
     }
     const size = file.size;
-    const offset = rangeOffset(c.req.method === 'GET' ? c.req.header('range') : undefined);
-    if (offset > size)
-      throw new AppError('VALIDATION_ERROR', `range starts at ${offset} of a ${size}-byte file`);
+    const offset = requestedOffset(c, size);
     const headers: Record<string, string> = {
       'Content-Type': RENDITION_CONTENT_TYPE,
       'Content-Length': String(size - offset),
@@ -308,12 +304,7 @@ export class BlobsApi {
       throw new AppError('NOT_FOUND', `no current camera JPEG here for ${photo.id}`);
     const { bytes: jpeg, builtFrom } = found;
     const file = soleInputOf(photo.recipe) ?? '';
-    const offset = rangeOffset(c.req.method === 'GET' ? c.req.header('range') : undefined);
-    if (offset > jpeg.length)
-      throw new AppError(
-        'VALIDATION_ERROR',
-        `range starts at ${offset} of a ${jpeg.length}-byte file`,
-      );
+    const offset = requestedOffset(c, jpeg.length);
     const headers: Record<string, string> = {
       'Content-Type': isRendered(file) ? originalMediaType(file) : 'image/jpeg',
       'Content-Length': String(jpeg.length - offset),
@@ -523,4 +514,11 @@ function rangeOffset(header: string | undefined): number {
   const match = /^bytes=(\d+)-$/.exec(header);
   if (match == null) throw new AppError('VALIDATION_ERROR', `unsupported range: ${header}`);
   return Number(match[1]);
+}
+
+function requestedOffset(c: Context, size: number): number {
+  const offset = rangeOffset(c.req.method === 'GET' ? c.req.header('range') : undefined);
+  if (offset > size)
+    throw new AppError('VALIDATION_ERROR', `range starts at ${offset} of a ${size}-byte file`);
+  return offset;
 }

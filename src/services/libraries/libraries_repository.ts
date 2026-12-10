@@ -8,7 +8,7 @@ import type { OptionalStage, RenderedRendition } from '../../schemas/render_stag
 import { stamp } from '../replication/stamps';
 
 /** The bin folder's identity, which is not on `Library` (§4.1). */
-export interface BinIdentity {
+interface BinIdentity {
   dev: number | null;
   ino: number | null;
   birthtime: number | null;

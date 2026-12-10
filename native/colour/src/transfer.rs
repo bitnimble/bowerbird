@@ -96,7 +96,7 @@ fn hlg_scene(signal: f64) -> f64 {
 
 /// The primaries a picture's code values are in, as CIE xy chromaticities.
 ///
-/// Chromaticities rather than four hardcoded matrices: the matrix is derived below, so a space
+/// Chromaticities rather than three hardcoded matrices: the matrix is derived below, so a space
 /// added here is three pairs of numbers off its own specification rather than nine off somebody's
 /// arithmetic.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -125,12 +125,6 @@ impl Primaries {
     pub const DISPLAY_P3: Primaries = Primaries {
         red: (0.680, 0.320),
         green: (0.265, 0.690),
-        blue: (0.150, 0.060),
-        white: D65,
-    };
-    pub const ADOBE_RGB: Primaries = Primaries {
-        red: (0.640, 0.330),
-        green: (0.210, 0.710),
         blue: (0.150, 0.060),
         white: D65,
     };

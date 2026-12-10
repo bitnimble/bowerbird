@@ -11,7 +11,7 @@ import { ExportHistoryStore } from '../export_history_store';
 restoreApiAfterTests();
 
 const toasted: string[] = [];
-const toasts = { show: (message: string) => toasted.push(message) } as never;
+const toasts = { show: (message: string) => toasted.push(message) };
 
 function run(id: string, photoIds: string[]): ExportRun {
   return {

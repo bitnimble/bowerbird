@@ -6,13 +6,9 @@
 //! this looks the answer up. What changes is what crosses to the GPU: the mosaic every later stage
 //! reads is `f32` and 241MB at 61MP, and the samples it is made from are `u16` and 120MB.
 //!
-//! **The mosaic stays where it is written**, which is what makes the stage worth having. It lost to
-//! the CPU while it did not: 26-30ms threaded against 86ms here, because everything it produced came
-//! straight back for `galosh::fit` and the tiled demosaic to read on the host. 361MB of traffic to
-//! replace 26ms of arithmetic loses however the kernel is written. So it hands back a [`Mosaic`]
-//! rather than a `Vec<f32>`, and the denoise and RCD read that buffer. Measured on a 61MP frame,
-//! quiet box, the editor's open, warm runs: conditioning and the fit together were 1022-1072ms and
-//! are 757-778ms, and the whole decode 2367-2407ms against 1947-2002ms.
+//! **The mosaic stays where it is written**, which is what makes the stage worth having: it hands
+//! back a [`Mosaic`] rather than a `Vec<f32>`, and the denoise and RCD read that buffer. Read back
+//! to the host, 361MB of traffic to replace 26ms of arithmetic loses however the kernel is written.
 //!
 //! Its own module rather than more of `demosaic.rs` because the denoise sits between the two, and
 //! than more of `base.rs` because that one's frame is the demosaiced one.
@@ -374,7 +370,7 @@ impl Shading<'_> {
 /// The mosaic, from the samples and `decode::raw::curve`'s answer for every level.
 ///
 /// None where the frame is empty, the samples are short of it, or the curve is not the whole
-/// domain - the caller's cue for the CPU, which answers those in microseconds.
+/// domain.
 pub fn normalise(
     gpu: &gpu::Gpu,
     kernels: &Condition,

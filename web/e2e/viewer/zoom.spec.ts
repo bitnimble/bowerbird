@@ -7,6 +7,7 @@ import { PHOTO_NAMES, ZOOM_PHOTOS_DIR } from '../fixture_library';
 import {
   FIRST_FRAME,
   gotoPhoto,
+  photoControls,
   photoStage,
   setHideSidebarInViewer,
   setRenditionSource,
@@ -87,10 +88,6 @@ test('the photo fits the stage, clicks step fit, double, own pixels, and the men
   await stepZoom(page);
   await expect(shownFrame(page)).toHaveCSS('cursor', 'zoom-in');
 });
-
-function photoControls(page: Page): Locator {
-  return page.getByRole('group', { name: 'Photo controls' });
-}
 
 // The magnification, in the bar with the rest of the controls.
 function readout(page: Page): Locator {

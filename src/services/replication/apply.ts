@@ -24,10 +24,7 @@ import { shareAcrossLinks } from '../photos/links/linked_photos';
 // names it. Pages arrive in stamp order, which respects causality on the peer
 // that wrote them but says nothing about a receiver that holds only some of it.
 // Every kind, and the compiler says so: a `Record` keyed by the union means a kind
-// added to `REPLICATED_ENTITIES` and forgotten here will not build. Left off a
-// list, it sorted at `indexOf` -1 - ahead of `library`, ahead of everything - and
-// the first such kind with a parent would have deferred every session, for ever,
-// with nothing to see. `folder_rule` and `blob_location` were both off it.
+// added to `REPLICATED_ENTITIES` and forgotten here will not build.
 const ORDER: Record<ReplicatedKind, number> = {
   library: 0,
   shoot: 1,
@@ -164,8 +161,7 @@ function unclaimed(change: Change): string[] {
  * stack routinely arrives pages before the additions that keep it whole. Asked
  * mid-session, a peer dissolves a stack whose other members are still coming, then
  * refuses them when they land, while the peer that had them all along dissolves
- * nothing: the two never agree again. That is what two earlier attempts at this
- * rule got wrong.
+ * nothing: the two never agree again.
  *
  * Only stacks a membership has actually *left*, which the graves say: a stack that
  * is small because nobody has sent its members yet has none. What this writes is an

@@ -217,4 +217,3 @@ export const styles = stylex.create({
     gap: '8px',
   },
 });
-export type RawEditPanelStyles = typeof styles;

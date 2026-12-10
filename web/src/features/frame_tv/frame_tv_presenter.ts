@@ -16,8 +16,8 @@ export class FrameTvPresenter {
   constructor(
     private readonly store: FrameTvStore,
     private readonly settings: AppSettingsStore,
-    private readonly viewer: ViewerStore,
-    private readonly photos: PhotosPresenter,
+    private readonly viewer: Pick<ViewerStore, 'frameOf'>,
+    private readonly photos: Pick<PhotosPresenter, 'selectionTarget'>,
     private readonly toasts: ToastsPresenter,
   ) {}
 

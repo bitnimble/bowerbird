@@ -17,7 +17,6 @@ import { Row, Spacer } from '../../ui/row';
 import { Text } from '../../ui/text';
 import { AddLibraryDialog } from '../libraries/add_library_dialog';
 import { AddLibraryStrings } from '../libraries/add_library_dialog.strings';
-import { libraryLabel } from '../libraries/library_label';
 import { AddReplicaDialog } from '../replication/add_replica_dialog';
 import { AddReplicaStrings } from '../replication/add_replica_dialog.strings';
 import { NumberSetting, ToggleSetting, useSettingWriter } from '../settings/settings_controls';
@@ -117,7 +116,7 @@ const LibraryStep = observer(function LibraryStep(): JSX.Element {
           {store.libraries.map((library) => (
             <ListRow key={library.id}>
               <ListBody>
-                <ListName>{libraryLabel(library)}</ListName>
+                <ListName>{library.name}</ListName>
                 {!isSyncedCopy(library, devicePhotos) && <ListMeta>{library.root_path}</ListMeta>}
               </ListBody>
             </ListRow>

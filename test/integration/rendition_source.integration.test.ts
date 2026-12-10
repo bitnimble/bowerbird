@@ -1,5 +1,5 @@
 // The embedded-JPEG path lifts the camera's own rendering out of the RAW instead
-// of demosaicing it (§10.3). It is a different LibRaw call chain from the render
+// of demosaicing it (§10.3). It is a different decode call chain from the render
 // path, so it needs a real file to prove anything.
 //   docker exec bowerbird-dev bun test test/integration
 import { expect, test } from 'bun:test';

@@ -30,11 +30,11 @@ function subtitleOf(shoot: Shoot, prefix: string): string {
   return hiddenShoot(shoot) ? CollectionListStrings.hiddenSubtitle(subtitle) : subtitle;
 }
 
-function basename(folderPath: string): string {
+export function basename(folderPath: string): string {
   return folderPath.slice(folderPath.lastIndexOf('/') + 1);
 }
 
-function parentOf(folderPath: string): string {
+export function parentOf(folderPath: string): string {
   const slash = folderPath.lastIndexOf('/');
   return slash < 0 ? '' : folderPath.slice(0, slash);
 }

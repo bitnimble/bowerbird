@@ -186,9 +186,9 @@ async function decodePicture(
   blob: Blob,
   natural: { width: number; height: number },
   signal: AbortSignal,
-  cap = DECODE_CAP,
-  cropped = false,
-  priority: Pick<DecodeOptions, 'urgent' | 'promoted'> = {},
+  cap: number,
+  cropped: boolean,
+  priority: Pick<DecodeOptions, 'urgent' | 'promoted'>,
 ): Promise<
   Pick<Decoded, 'picture' | 'close' | 'width' | 'height' | 'rotation' | 'flat' | 'maxCll' | 'hdr'>
 > {
@@ -380,7 +380,7 @@ export async function decodeDetail(source: string): Promise<Decoded> {
 export function releaseDetail(source: string): void {
   const held = detailHeld.get(source);
   if (held != null) {
-    closeDetail(held);
+    closeDecoded(held);
     detailHeld.delete(source);
   }
   const running = detailInFlight.get(source);
@@ -390,11 +390,11 @@ export function releaseDetail(source: string): void {
   }
 }
 
-// Marked before it is closed, exactly as `keepOnly` does: a draw that started before this and
+// Marked before it is closed: a draw that started before this and
 // resolves after it reads the flag, and drawing a closed frame is an invalid texture rather
 // than an exception - so without it the failure is a blank canvas and a console full of GPU
 // validation errors.
-function closeDetail(decoded: Decoded): void {
+function closeDecoded(decoded: Decoded): void {
   decoded.closed = true;
   decoded.close();
 }
@@ -458,7 +458,7 @@ function decodedAt(
   store: Map<string, Decoded>,
   running: Map<string, Running>,
   cap: number,
-  cropped = false,
+  cropped: boolean,
   activity: RequestActivity = 'interactive',
 ): Promise<Decoded> {
   const already = store.get(source);
@@ -508,10 +508,7 @@ function decodedAt(
     // reachable (below), and overwriting silently would leave the first unreachable and open -
     // which is the whole file, held until the tab does.
     const stale = store.get(source);
-    if (stale != null && stale !== decoded) {
-      stale.closed = true;
-      stale.close();
-    }
+    if (stale != null && stale !== decoded) closeDecoded(stale);
     store.set(source, decoded);
     forget(running, source, abort);
     return decoded;
@@ -566,8 +563,7 @@ export function keepOnly(
   }
   for (const [source, decoded] of held) {
     if (live.has(source)) continue;
-    decoded.closed = true;
-    decoded.close();
+    closeDecoded(decoded);
     held.delete(source);
   }
   for (const [source, running] of inFlight) {

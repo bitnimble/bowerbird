@@ -1,7 +1,6 @@
 import type { Database } from '../../../db/driver';
-import { OrderingSchema, type Ordering } from '../../../schemas/common';
+import { OrderingSchema, type Ordering, type RenditionSource } from '../../../schemas/common';
 import type { ProcessingWork } from '../../../schemas/libraries';
-import type { RenditionSource } from '../../processing/workers/processing_types';
 import { renditionVariant, type RenditionVariant } from '../../processing/renditions/renditions';
 import {
   FULL_VARIANT_OF_LIBRARY,

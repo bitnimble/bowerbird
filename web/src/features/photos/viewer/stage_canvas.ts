@@ -30,7 +30,7 @@ export interface CanvasSize {
 }
 
 /** One masked layer over an already-drawn canvas. */
-export interface MaskedLayer {
+interface MaskedLayer {
   picture: LayerPicture;
   /** Alpha per canvas pixel, at the canvas's own size - `merge_mask.ts` rasterises it. */
   mask: OffscreenCanvas | HTMLCanvasElement;

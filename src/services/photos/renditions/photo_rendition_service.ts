@@ -126,7 +126,7 @@ export class PhotoRenditionService {
   }
 
   // The photo and its library, and nothing else. Everything that serves bytes or
-  // builds a file wants these four columns; `get` above assembles the detail
+  // builds a file wants these four columns; `PhotoReadService.get` assembles the detail
   // view's payload - a second query for album membership, a stat per rendition,
   // a join for the ordering date - which a grid page of 100 tiles would pay for
   // 100 times over.

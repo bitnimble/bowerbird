@@ -3,7 +3,7 @@
 // `frames.spec.ts`; this is about the files behind them.
 import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { type APIRequestContext, expect } from '@playwright/test';
+import { type Page, expect } from '@playwright/test';
 import { orientationOfAvif } from 'avif-hdr-video';
 import { PathSegment, route } from '../../../src/schemas/route';
 import { PHOTO_NAMES, RENDITION_PHOTOS_DIR } from '../fixture_library';
@@ -11,6 +11,7 @@ import { libraryDataDir, test } from '../fixtures';
 import {
   bulkAction,
   gotoPhoto,
+  libraryOf,
   openPhoto,
   openPhotoId,
   photoAction,
@@ -38,26 +39,14 @@ test.beforeAll(async ({ browser }) => {
 });
 
 // Where this library's renditions land. Generated files live outside every
-// library root now (§3) and the directory is keyed by the library's id, so the
+// library root (§3) and the directory is keyed by the library's id, so the
 // path is asked for rather than built from the root the spec already holds.
 // The large renditions are filed under `<rendition>-hdr` when the library builds
 // them in HDR, so the directory is read off the library rather than assumed.
-async function renditionPath(
-  request: APIRequestContext,
-  rendition: string,
-  photoId: string,
-): Promise<string> {
-  const libraries = (await (
-    await request.get(`${route(PathSegment.api(), PathSegment.libraries())}`)
-  ).json()) as {
-    id: string;
-    root_path: string;
-    rendition_hdr: boolean;
-  }[];
-  const library = libraries.find((l) => l.root_path === RENDITION_PHOTOS_DIR);
-  expect(library, 'the rendition library is registered').toBeDefined();
-  const dir = library!.rendition_hdr ? `${rendition}-hdr` : rendition;
-  return path.join(libraryDataDir(library!.id), 'renditions', dir, `${photoId}.avif`);
+async function renditionPath(page: Page, rendition: string, photoId: string): Promise<string> {
+  const library = await libraryOf(page, RENDITION_PHOTOS_DIR);
+  const dir = library.rendition_hdr ? `${rendition}-hdr` : rendition;
+  return path.join(libraryDataDir(library.id), 'renditions', dir, `${photoId}.avif`);
 }
 
 // A photo can be marked processed while its renditions are gone: a failed build,
@@ -80,7 +69,7 @@ test('opening a photo whose rendition is gone builds that rendition back', async
   await setViewerRendition(page.request, 'full');
 
   const photoId = await gotoPhoto(page, RENDITION_PHOTOS_DIR);
-  const full = await renditionPath(page.request, 'full', photoId);
+  const full = await renditionPath(page, 'full', photoId);
   await expect.poll(() => existsSync(full), { timeout: 90_000 }).toBe(true);
   rmSync(full, { force: true });
 
@@ -121,7 +110,7 @@ test('a chosen rendition is cached on disk, and survives a tile rebuild', async 
 
   // The photo's own renditions are the embedded rendition, so only the render had
   // to be built and stored; the embedded one is served from what already existed.
-  const cached = await renditionPath(page.request, 'full', photoId);
+  const cached = await renditionPath(page, 'full', photoId);
   expect(existsSync(cached)).toBe(true);
 
   // Every rendition stays on offer whichever one is showing, the camera's JPEG
@@ -236,7 +225,7 @@ test('i and o switch between the camera JPEG and the render, and the cache can b
   // The file is the cache, so nothing rebuilds a rendition once it exists. This
   // is the escape hatch for working on the pipeline: the same choice, but the
   // stored copy is dropped first.
-  const cached = await renditionPath(page.request, 'full', photoId);
+  const cached = await renditionPath(page, 'full', photoId);
   const before = statSync(cached).mtimeMs;
   const fetchedBefore = new Set(fetched);
   await photoAction(page, 'Actions', 'Rebuild rendition');
@@ -378,7 +367,7 @@ test('viewer rotation turns embedded display and tags full AVIF without moving c
     .toEqual([before[1], before[0]]);
 
   await photoAction(page, 'Rendition', 'Rendered RAW', { exact: true });
-  const full = await renditionPath(page.request, 'full', photoId);
+  const full = await renditionPath(page, 'full', photoId);
   await expect
     .poll(() => (existsSync(full) ? orientationOfAvif(new Uint8Array(readFileSync(full))) : null), {
       timeout: 90_000,

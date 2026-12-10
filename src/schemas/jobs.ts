@@ -32,10 +32,9 @@ export type JobGrade = z.infer<typeof JobGradeSchema>;
  * render with a list of outputs, which is what lets several renditions of a photo share
  * the decode, the fit, the filter and the colour transform (§10.3).
  */
-export const JobOutputSchema = z.enum(['pq', 'srgb']);
-export type JobOutput = z.infer<typeof JobOutputSchema>;
+const JobOutputSchema = z.enum(['pq', 'srgb']);
 
-export const JobTargetSchema = z.object({
+const JobTargetSchema = z.object({
   rendition: RenditionSchema,
   output: JobOutputSchema,
   outputPath: z.string(),
@@ -54,7 +53,7 @@ export const JobTargetSchema = z.object({
 });
 export type JobTarget = z.infer<typeof JobTargetSchema>;
 
-export const JobGeometrySchema = z.object({
+const JobGeometrySchema = z.object({
   crop: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   angleDegrees: z.number(),
   rotate: z.number(),
@@ -99,17 +98,11 @@ export const JobAdjustSchema = z.object({
 export type JobAdjust = z.infer<typeof JobAdjustSchema>;
 
 /** `composite_job::Shape`: what an align is looking for, which decides how it looks. */
-export const AlignShapeSchema = z.enum([
-  'pan',
-  'exposureBracket',
-  'focusBracket',
-  'pixelShift',
-  'burst',
-]);
+const AlignShapeSchema = z.enum(['pan', 'exposureBracket', 'focusBracket', 'pixelShift', 'burst']);
 export type AlignShape = z.infer<typeof AlignShapeSchema>;
 
 /** `composite_job::Want`: what a composite job asks of its sources, and what that needs. */
-export const CompositeWantSchema = z.discriminatedUnion('want', [
+const CompositeWantSchema = z.discriminatedUnion('want', [
   z.object({ want: z.literal('align'), shape: AlignShapeSchema }),
   /** Writes the seam volume to `volumePath`. */
   z.object({ want: z.literal('analyse'), volumePath: z.string() }),
@@ -125,7 +118,7 @@ export const CompositeWantSchema = z.discriminatedUnion('want', [
 ]);
 export type CompositeWant = z.infer<typeof CompositeWantSchema>;
 
-export const JobCompositeSourceSchema = z.object({
+const JobCompositeSourceSchema = z.object({
   photoId: z.string(),
   rawFilePath: z.string(),
   /** A picture to search instead of the RAW's own preview, where one is the same picture. */
@@ -135,11 +128,10 @@ export const JobCompositeSourceSchema = z.object({
 });
 export type JobCompositeSource = z.infer<typeof JobCompositeSourceSchema>;
 
-export const JobCompositeSchema = z.intersection(
+const JobCompositeSchema = z.intersection(
   z.object({ sources: z.array(JobCompositeSourceSchema) }),
   CompositeWantSchema,
 );
-export type JobComposite = z.infer<typeof JobCompositeSchema>;
 
 export const DustSettingsSchema = z.object({
   enabled: z.boolean(),
@@ -285,14 +277,14 @@ export type NoiseFit = z.infer<typeof NoiseFitSchema>;
  * All three or none: a tile handed a set without the floor is refused and measures its own off its
  * own crop, which is a different photograph's worth of shadows.
  */
-export const JobLevelsSchema = z.object({
+const JobLevelsSchema = z.object({
   white: z.number(),
   peak: z.number(),
   floor: z.number(),
 });
 export type JobLevels = z.infer<typeof JobLevelsSchema>;
 
-export const RawHeaderFieldsSchema = z.object({
+const RawHeaderFieldsSchema = z.object({
   width: z.number(),
   height: z.number(),
   orientation: z.number(),

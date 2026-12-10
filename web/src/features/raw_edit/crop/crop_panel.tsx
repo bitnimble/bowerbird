@@ -11,7 +11,7 @@ import { EditControl } from '../edit_control';
 import { EditToolsStrings } from '../edit_tools.strings';
 import { reading } from '../edit_sliders';
 import type { EditStore } from '../edit/edit_store';
-import type { RawEditPanelStyles } from '../raw_edit_panel.stylex';
+import { styles } from '../raw_edit_panel.stylex';
 import { RawEditPanelStrings } from '../raw_edit_panel.strings';
 import type { RawEditPresenter } from '../stage/raw_edit_presenter';
 import type { StageStore } from '../stage/stage_store';
@@ -30,12 +30,10 @@ const StraightenControl = observer(function StraightenControl({
   edit,
   stage,
   presenter,
-  styles,
 }: {
   edit: EditStore;
   stage: StageStore;
   presenter: RawEditPresenter;
-  styles: RawEditPanelStyles;
 }): JSX.Element {
   const angle = edit.doc?.cropAngle ?? 0;
   const reset = !stage.editable || angle === 0 ? null : () => presenter.settleStraighten(0);
@@ -79,17 +77,15 @@ export const GeometryControls = observer(function GeometryControls({
   stage,
   store,
   presenter,
-  styles,
 }: {
   edit: EditStore;
   stage: StageStore;
   store: CropStore;
   presenter: RawEditPresenter;
-  styles: RawEditPanelStyles;
 }): JSX.Element {
   return (
     <>
-      <StraightenControl edit={edit} stage={stage} presenter={presenter} styles={styles} />
+      <StraightenControl edit={edit} stage={stage} presenter={presenter} />
       <CheckLabel style={styles.check}>
         <input
           type="checkbox"
@@ -115,19 +111,17 @@ export const CropPanel = observer(function CropPanel({
   stage,
   store,
   presenter,
-  styles,
   section,
 }: {
   edit: EditStore;
   stage: StageStore;
   store: CropStore;
   presenter: RawEditPresenter;
-  styles: RawEditPanelStyles;
-  section?: 'aspect' | 'geometry';
+  section: 'aspect' | 'geometry';
 }): JSX.Element {
   return (
     <>
-      {(section == null || section === 'aspect') && (
+      {section === 'aspect' && (
         <Panel
           style={styles.group}
           titleStyle={styles.groupTitle}
@@ -142,15 +136,9 @@ export const CropPanel = observer(function CropPanel({
           />
         </Panel>
       )}
-      {(section == null || section === 'geometry') && (
+      {section === 'geometry' && (
         <Panel style={styles.group} titleStyle={styles.groupTitle} title={EditToolsStrings.crop()}>
-          <GeometryControls
-            edit={edit}
-            stage={stage}
-            store={store}
-            presenter={presenter}
-            styles={styles}
-          />
+          <GeometryControls edit={edit} stage={stage} store={store} presenter={presenter} />
         </Panel>
       )}
     </>

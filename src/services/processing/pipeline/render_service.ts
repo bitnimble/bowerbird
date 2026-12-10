@@ -1,4 +1,5 @@
 import type { AssemblyRecipe } from '../../../schemas/assembly';
+import type { RenditionSource } from '../../../schemas/common';
 import type { ExportOptions } from '../../../schemas/export';
 import type { AlignShape, Job } from '../../../schemas/jobs';
 import type { LibraryConfiguration as Library } from '../../../schemas/libraries';
@@ -14,11 +15,7 @@ import type { Rendition } from '../renditions/renditions';
 import type { CompositeWorker } from '../workers/composite_worker';
 import type { Missing, Shown } from '../workers/prepare_pool';
 import { RenderBudget } from '../workers/render_budget';
-import type {
-  CompositeJobSource,
-  RenditionSource,
-  RenditionWritten,
-} from '../workers/processing_types';
+import type { CompositeJobSource, RenditionWritten } from '../workers/processing_types';
 import type { RenderTiming, RenderedRendition } from '../../../schemas/render_stages';
 import type { RenderTimingsFile } from '../renditions/render_timings_file';
 import { RenderTargets } from './render_targets';
@@ -27,7 +24,7 @@ import { CompositeRenderer } from './composite_renderer';
 import { PrepareRenderer } from './prepare_renderer';
 import { SinglePhotoRenderer } from './single_photo_renderer';
 import { ExportRenderer } from './export_renderer';
-import { LibraryActivity } from '../../activity/library_activity';
+import type { LibraryActivity } from '../../activity/library_activity';
 
 export abstract class RenderService {
   protected readonly targets: RenderTargets;
@@ -52,7 +49,7 @@ export abstract class RenderService {
     protected readonly compositeOf: (
       photoId: string,
     ) => { kind: CompositeKind; recipe: unknown; sources: CompositeJobSource[] } | null,
-    protected readonly activity: LibraryActivity = new LibraryActivity(),
+    protected readonly activity: LibraryActivity,
   ) {
     this.targets = new RenderTargets(settings);
     this.composites = new CompositeRenderer(

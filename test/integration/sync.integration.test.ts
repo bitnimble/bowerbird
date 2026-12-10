@@ -1,5 +1,5 @@
 // Integration test for scan change-detection against a real Sony ARW fixture.
-// Requires LibRaw, so it runs under Bun inside the container, NOT host jest:
+// Requires the native library, so it runs under Bun inside the container, NOT host jest:
 //   docker exec bowerbird-dev bun test test/integration
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
@@ -68,6 +68,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  db.close();
   rmSync(root, { recursive: true, force: true });
   rmSync(outside, { recursive: true, force: true });
 });

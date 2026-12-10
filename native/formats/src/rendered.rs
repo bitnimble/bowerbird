@@ -152,7 +152,7 @@ pub fn probe(bytes: &[u8]) -> Option<Probe> {
         width,
         height,
         turn,
-        orientation: exif_tag(turn),
+        orientation: crate::orientation::exif_tag(turn),
         exif,
         deferred,
     })
@@ -622,21 +622,6 @@ fn exif_turn(exif: Option<&[u8]>) -> Orientation {
         7 => Orientation::Transverse,
         8 => Orientation::Rotate270,
         _ => Orientation::Normal,
-    }
-}
-
-/// Back the other way, since a HEIF's turn comes out of its boxes and the catalogue's column is
-/// the EXIF tag whatever the container was.
-fn exif_tag(turn: Orientation) -> u16 {
-    match turn {
-        Orientation::Normal | Orientation::Unknown => 1,
-        Orientation::HorizontalFlip => 2,
-        Orientation::Rotate180 => 3,
-        Orientation::VerticalFlip => 4,
-        Orientation::Transpose => 5,
-        Orientation::Rotate90 => 6,
-        Orientation::Transverse => 7,
-        Orientation::Rotate270 => 8,
     }
 }
 

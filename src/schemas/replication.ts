@@ -28,7 +28,7 @@ export const BuildVersionSchema = z.object({
 export type BuildVersion = z.infer<typeof BuildVersionSchema>;
 
 /** Which of two devices has to be updated before they can sync, or null when neither does. */
-export const OutdatedSchema = z.enum(['this_device', 'peer']).nullable();
+const OutdatedSchema = z.enum(['this_device', 'peer']).nullable();
 export type Outdated = z.infer<typeof OutdatedSchema>;
 
 /**
@@ -50,10 +50,10 @@ export function outdatedSide(ours: BuildVersion, theirs: BuildVersion): Outdated
 // The widths are the clock's (12 hex digits of milliseconds, 4 of counter, a
 // 16-char peer id); a stamp of any other shape is from no build this protocol
 // admits, and letting one in would poison every byte comparison after it.
-export const StampSchema = z.string().regex(/^[0-9a-f]{16}[0-9a-z]{16}$/);
+const StampSchema = z.string().regex(/^[0-9a-f]{16}[0-9a-z]{16}$/);
 export const PeerIdSchema = z.string().regex(/^[0-9a-z]{16}$/);
 
-export const VectorSchema = z.record(PeerIdSchema, StampSchema);
+const VectorSchema = z.record(PeerIdSchema, StampSchema);
 
 export const ReplicatedPathSchema = z
   .string()
@@ -98,16 +98,13 @@ const CellSchema = z.union([z.null(), z.boolean(), z.number(), z.string().max(MA
 export type Cell = z.infer<typeof CellSchema>;
 const RowSchema = z.record(z.string().max(128), CellSchema);
 
-// The columns that end up on disk or in a row id, per entity kind; everything else
-// in a row is checked for shape and passed through, which is what lets an older
-// build relay a newer one's columns (§8.5).
 /**
  * A photograph's recipe as it arrives: JSON, and holding the path that will be joined onto the
  * library root and opened.
  *
- * **This is where `file_path`'s check went when the path moved into the recipe.** The value is a
- * string on the wire and is stored byte-verbatim, so this reads it to check it and hands back
- * what it was given: a refinement, never a transform, for the reason at the top of this file.
+ * The value is a string on the wire and is stored byte-verbatim, so this reads it to check it
+ * and hands back what it was given: a refinement, never a transform, for the reason at the top of
+ * this file.
  * A kind this build does not know passes - a later peer may compose in ways this one cannot, and
  * relaying its rows is the point - but anything calling itself a file is held to the path rules.
  */
@@ -138,6 +135,9 @@ const RecipeCellSchema = z
     },
   );
 
+// The columns that end up on disk or in a row id, per entity kind; everything else
+// in a row is checked for shape and passed through, which is what lets an older
+// build relay a newer one's columns (§8.5).
 const ROW_GUARDS: Partial<Record<string, z.ZodType>> = {
   photo: z.object({
     recipe: RecipeCellSchema,
@@ -219,7 +219,7 @@ export const PageSchema = z.object({
 export type Page = z.infer<typeof PageSchema>;
 
 /** A library a peer is offering, as the dialog that picks one needs it (§9.1). */
-export const RemoteLibrarySchema = z.object({
+const RemoteLibrarySchema = z.object({
   id: IdSchema,
   name: z.string(),
   photo_count: z.number().int(),
@@ -245,7 +245,7 @@ export const BrowsedRemoteSchema = RemoteLibrariesSchema.extend({
 export type BrowsedRemote = z.infer<typeof BrowsedRemoteSchema>;
 
 /** Why browsing or adding a peer's library failed, carried as an error's first detail. */
-export const LinkFailureSchema = z.enum([
+const LinkFailureSchema = z.enum([
   'invalid_address',
   'unreachable',
   'not_answering',
@@ -355,14 +355,13 @@ export type DeviceName = z.infer<typeof DeviceNameSchema>;
 export const SyncOriginalsRequestSchema = z.object({ sync_originals: z.boolean() });
 
 export const SyncOriginalsResponseSchema = z.object({ cancelled: z.number().int() });
-export type SyncOriginalsResponse = z.infer<typeof SyncOriginalsResponseSchema>;
 
 // What the other side of a pairing is (docs/replication.md §14.1): a device running Bowerbird, or
 // a folder on a drive or a share that holds originals and answers nothing.
-export const PeerKindSchema = z.enum(['active', 'passive']);
+const PeerKindSchema = z.enum(['active', 'passive']);
 export type PeerKind = z.infer<typeof PeerKindSchema>;
 
-export const PairedPeerSchema = z.object({
+const PairedPeerSchema = z.object({
   peer_id: PeerIdSchema,
   name: z.string(),
   paired_at: z.string(),
@@ -407,13 +406,11 @@ export const ReplicateResultSchema = z.object({
 export type ReplicateResult = z.infer<typeof ReplicateResultSchema>;
 
 export const SoleHoldingsResponseSchema = z.object({ photos: z.array(z.string()) });
-export type SoleHoldingsResponse = z.infer<typeof SoleHoldingsResponseSchema>;
 
 /** Asking a peer what it has, which changes nothing on either side (§9.1). */
 export const BrowseRemoteRequestSchema = z.object({
   address: z.string().trim().min(1).max(2048),
 });
-export type BrowseRemoteRequest = z.infer<typeof BrowseRemoteRequestSchema>;
 
 export const AddReplicaRequestSchema = z.object({
   address: z.string().trim().min(1).max(2048),

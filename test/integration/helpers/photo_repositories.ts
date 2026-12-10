@@ -1,5 +1,4 @@
 import type { Database } from '../../../src/db/driver';
-import { PhotoCompositesRepository } from '../../../src/services/photos/composites/photo_composites_repository';
 import { PhotoListingRepository } from '../../../src/services/photos/listing/photo_listing_repository';
 import { PhotoNavigationRepository } from '../../../src/services/photos/listing/photo_navigation_repository';
 import { PhotoMetadataRepository } from '../../../src/services/photos/metadata/photo_metadata_repository';
@@ -32,8 +31,3 @@ export const photoMetadata = (
   db: Database,
   processing = photoProcessing(db),
 ): PhotoMetadataRepository => new PhotoMetadataRepository(db, processing);
-
-export function photoComposites(db: Database): PhotoCompositesRepository {
-  const stacks = new StackMembership(db);
-  return new PhotoCompositesRepository(db, stacks, new PhotoPathsRepository(db, stacks));
-}

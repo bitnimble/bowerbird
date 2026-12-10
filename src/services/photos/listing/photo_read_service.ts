@@ -341,22 +341,14 @@ export class PhotoReadService {
     const { scope, filters, ranges } = selection;
     if (ranges.length === 0) return [];
     const listFilters = fromSelectionFilters(filters);
+    const ordering = this.orderingOf(scope);
     switch (scope.kind) {
-      case 'library': {
-        const library = this.libraries.getConfiguration(scope.id);
-        if (!library) throw new AppError('NOT_FOUND', `library not found: ${scope.id}`);
-        return this.photoListing.idsInLibrary(scope.id, library.ordering, ranges, listFilters);
-      }
-      case 'shoot': {
-        const shoot = this.shoots.getById(scope.id);
-        if (!shoot) throw new AppError('NOT_FOUND', `shoot not found: ${scope.id}`);
-        return this.photoListing.idsInShoot(scope.id, shoot.ordering, ranges, listFilters);
-      }
-      case 'album': {
-        const album = this.albums.getById(scope.id);
-        if (!album) throw new AppError('NOT_FOUND', `album not found: ${scope.id}`);
-        return this.photoListing.idsInAlbum(scope.id, album.ordering, ranges, listFilters);
-      }
+      case 'library':
+        return this.photoListing.idsInLibrary(scope.id, ordering, ranges, listFilters);
+      case 'shoot':
+        return this.photoListing.idsInShoot(scope.id, ordering, ranges, listFilters);
+      case 'album':
+        return this.photoListing.idsInAlbum(scope.id, ordering, ranges, listFilters);
     }
   }
   /**
@@ -372,28 +364,15 @@ export class PhotoReadService {
   positionsOf(request: PhotoPositionsRequest): Record<string, number[]> {
     const { scope, filters, keys } = request;
     const listFilters = fromSelectionFilters(filters);
+    const ordering = this.orderingOf(scope);
     const found = ((): Map<string, number[]> => {
       switch (scope.kind) {
-        case 'library': {
-          const library = this.libraries.getConfiguration(scope.id);
-          if (!library) throw new AppError('NOT_FOUND', `library not found: ${scope.id}`);
-          return this.photoNavigation.positionsInLibrary(
-            scope.id,
-            library.ordering,
-            keys,
-            listFilters,
-          );
-        }
-        case 'shoot': {
-          const shoot = this.shoots.getById(scope.id);
-          if (!shoot) throw new AppError('NOT_FOUND', `shoot not found: ${scope.id}`);
-          return this.photoNavigation.positionsInShoot(scope.id, shoot.ordering, keys, listFilters);
-        }
-        case 'album': {
-          const album = this.albums.getById(scope.id);
-          if (!album) throw new AppError('NOT_FOUND', `album not found: ${scope.id}`);
-          return this.photoNavigation.positionsInAlbum(scope.id, album.ordering, keys, listFilters);
-        }
+        case 'library':
+          return this.photoNavigation.positionsInLibrary(scope.id, ordering, keys, listFilters);
+        case 'shoot':
+          return this.photoNavigation.positionsInShoot(scope.id, ordering, keys, listFilters);
+        case 'album':
+          return this.photoNavigation.positionsInAlbum(scope.id, ordering, keys, listFilters);
       }
     })();
     return Object.fromEntries(found);
@@ -441,46 +420,20 @@ export class PhotoReadService {
   neighboursOf(request: PhotoNeighboursRequest): PhotoSummary[] {
     const { scope, filters, photo_id: photoId, limit } = request;
     const listFilters = fromSelectionFilters(filters);
+    const ordering = this.orderingOf(scope);
     switch (scope.kind) {
-      case 'library': {
-        const library = this.libraries.getConfiguration(scope.id);
-        if (!library) throw new AppError('NOT_FOUND', `library not found: ${scope.id}`);
+      case 'library':
         return this.withShownRendition(
-          this.photoNavigation.neighboursInLibrary(
-            scope.id,
-            library.ordering,
-            photoId,
-            limit,
-            listFilters,
-          ),
+          this.photoNavigation.neighboursInLibrary(scope.id, ordering, photoId, limit, listFilters),
         );
-      }
-      case 'shoot': {
-        const shoot = this.shoots.getById(scope.id);
-        if (!shoot) throw new AppError('NOT_FOUND', `shoot not found: ${scope.id}`);
+      case 'shoot':
         return this.withShownRendition(
-          this.photoNavigation.neighboursInShoot(
-            scope.id,
-            shoot.ordering,
-            photoId,
-            limit,
-            listFilters,
-          ),
+          this.photoNavigation.neighboursInShoot(scope.id, ordering, photoId, limit, listFilters),
         );
-      }
-      case 'album': {
-        const album = this.albums.getById(scope.id);
-        if (!album) throw new AppError('NOT_FOUND', `album not found: ${scope.id}`);
+      case 'album':
         return this.withShownRendition(
-          this.photoNavigation.neighboursInAlbum(
-            scope.id,
-            album.ordering,
-            photoId,
-            limit,
-            listFilters,
-          ),
+          this.photoNavigation.neighboursInAlbum(scope.id, ordering, photoId, limit, listFilters),
         );
-      }
     }
   }
   /** Everything between two photographs, uncollapsed (§19.5.3). */
@@ -488,27 +441,38 @@ export class PhotoReadService {
     const { scope, filters, from, to } = request;
     const listFilters = fromSelectionFilters(filters);
     const bounds = { from, to };
+    const ordering = this.orderingOf(scope);
+    switch (scope.kind) {
+      case 'library':
+        return this.withShownRendition(
+          this.photoNavigation.rangeInLibrary(scope.id, ordering, bounds, listFilters),
+        );
+      case 'shoot':
+        return this.withShownRendition(
+          this.photoNavigation.rangeInShoot(scope.id, ordering, bounds, listFilters),
+        );
+      case 'album':
+        return this.withShownRendition(
+          this.photoNavigation.rangeInAlbum(scope.id, ordering, bounds, listFilters),
+        );
+    }
+  }
+  private orderingOf(scope: PhotoSelection['scope']): Ordering {
     switch (scope.kind) {
       case 'library': {
         const library = this.libraries.getConfiguration(scope.id);
         if (!library) throw new AppError('NOT_FOUND', `library not found: ${scope.id}`);
-        return this.withShownRendition(
-          this.photoNavigation.rangeInLibrary(scope.id, library.ordering, bounds, listFilters),
-        );
+        return library.ordering;
       }
       case 'shoot': {
         const shoot = this.shoots.getById(scope.id);
         if (!shoot) throw new AppError('NOT_FOUND', `shoot not found: ${scope.id}`);
-        return this.withShownRendition(
-          this.photoNavigation.rangeInShoot(scope.id, shoot.ordering, bounds, listFilters),
-        );
+        return shoot.ordering;
       }
       case 'album': {
         const album = this.albums.getById(scope.id);
         if (!album) throw new AppError('NOT_FOUND', `album not found: ${scope.id}`);
-        return this.withShownRendition(
-          this.photoNavigation.rangeInAlbum(scope.id, album.ordering, bounds, listFilters),
-        );
+        return album.ordering;
       }
     }
   }

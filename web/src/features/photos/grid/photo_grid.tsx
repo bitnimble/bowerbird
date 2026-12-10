@@ -252,8 +252,7 @@ const GridScroller = observer(function GridScroller(): JSX.Element {
     // collection that shrank under the reader leaves `railTop` describing a
     // position the rail no longer has, and nothing else clamps it the way
     // `anchorTop` clamps the anchor.
-    const reach = Math.max(0, store.rail.length - store.viewportHeight);
-    if (store.rail.top === sampled.current && store.rail.top <= reach) return;
+    if (store.rail.top === sampled.current && store.rail.top <= store.rail.reach) return;
     element.scrollTop = store.rail.top;
     sampled.current = element.scrollTop;
     // What the scroller would not take is not a position this collection has.

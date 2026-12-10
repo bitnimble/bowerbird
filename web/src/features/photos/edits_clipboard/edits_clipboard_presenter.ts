@@ -11,7 +11,7 @@ import { EditsClipboardStrings } from './edits_clipboard.strings';
 import type { EditsClipboardStore } from './edits_clipboard_store';
 
 /** The editor open on a photo, which holds its document and pastes into it itself. */
-export interface OpenEditor {
+interface OpenEditor {
   photoId: string;
   doc: () => EditDoc | null;
   paste: (edits: Partial<EditDoc>) => void;

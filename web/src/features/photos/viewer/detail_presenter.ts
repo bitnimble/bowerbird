@@ -25,17 +25,6 @@ export class DetailPresenter {
     private readonly enqueue: (run: () => Promise<void>) => Promise<void>,
   ) {}
 
-  /**
-   * Drops every remembered detail and develop document but the open photograph's.
-   *
-   * The open one is what the panels are rendering from, so it is re-read by whoever calls
-   * this rather than dropped under them; the rest cost one fetch each on the next open,
-   * which is what they cost before they were remembered at all.
-   */
-  forgetRemembered(): void {
-    this.viewer.forgetRemembered();
-  }
-
   // --- detail ---
 
   async openDetail(photoId: string, from: PhotoSource | null = null): Promise<void> {

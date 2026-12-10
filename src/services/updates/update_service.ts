@@ -257,7 +257,7 @@ export class UpdateService {
   }
 }
 
-export interface Payload {
+interface Payload {
   url: string;
   /** As the release published it; only its basename reaches the filesystem. */
   filename: string;

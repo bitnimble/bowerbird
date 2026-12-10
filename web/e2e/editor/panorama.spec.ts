@@ -1,4 +1,4 @@
-import { type Locator, type Page, expect } from '@playwright/test';
+import { type Page, expect } from '@playwright/test';
 import { test } from '../fixtures';
 import { PathSegment, route } from '../../../src/schemas/route';
 import { PANORAMA_PHOTOS_DIR, PANORAMA_PHOTO_NAMES } from '../fixture_library';
@@ -6,7 +6,8 @@ import {
   editDiagnosticSize,
   editDiagnostics,
   editPreview,
-  editTools,
+  editTool,
+  libraryOf,
   photoStage,
   savedRev,
   useLibrary,
@@ -39,11 +40,7 @@ test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage();
   // Through the API rather than the interface: what this file is about is the editor, and the
   // merge is a long call with a progress stream of its own.
-  const libraries = await page.request.get(route(PathSegment.api(), PathSegment.libraries()));
-  const found = ((await libraries.json()) as { id: string; root_path: string }[]).find(
-    (library) => library.root_path === PANORAMA_PHOTOS_DIR,
-  );
-  if (found == null) throw new Error('the panorama library was not added');
+  const found = await libraryOf(page, PANORAMA_PHOTOS_DIR);
 
   const listed = await page.request.get(
     `${route(PathSegment.api(), PathSegment.libraries(), found.id, PathSegment.photos())}?limit=100`,
@@ -71,10 +68,6 @@ test.beforeAll(async ({ browser }) => {
 async function openComposite(page: Page): Promise<void> {
   await page.goto(route(PathSegment.photos(), panoramaId, PathSegment.edit()));
   await waitForEditorLive(page, 240_000);
-}
-
-function tool(page: Page, name: 'Cursor' | 'Loupe' | 'Crop' | 'Remove'): Locator {
-  return editTools(page).getByRole('radio', { name });
 }
 
 test('a panorama opens in the editor and draws on a real device', async ({ page }) => {
@@ -196,7 +189,7 @@ test('a loop drawn on a zoomed panorama is offered fills, and one is kept', asyn
   const wasAt = await savedRev(page, panoramaId);
   const details = page.getByRole('region', { name: 'Photo details' });
 
-  await tool(page, 'Remove').click();
+  await editTool(page, 'Remove').click();
   await page.keyboard.press('+');
   await expect(editPreview(page)).toHaveCSS('cursor', 'grab');
   // The tool's surface covers the stage.
@@ -229,7 +222,7 @@ test('a loop drawn on a zoomed panorama is offered fills, and one is kept', asyn
 
   await details.getByRole('button', { name: 'Delete removal 1' }).click();
   await expect(kept).toBeHidden();
-  await tool(page, 'Cursor').click();
+  await editTool(page, 'Cursor').click();
 });
 
 /**
@@ -268,8 +261,8 @@ test('the glass is not offered for a picture prepared elsewhere', async ({ page 
   // A loupe claims to be the export's own pixels, and what a backend open holds is the picture at
   // a level - so the tool goes rather than showing something the export is not. The rest of the
   // toolbar stays, which is what makes this a choice rather than a broken panel.
-  await expect(tool(page, 'Loupe')).toHaveCount(0);
-  await expect(tool(page, 'Crop')).toBeVisible();
-  await expect(tool(page, 'Remove')).toBeVisible();
-  await expect(tool(page, 'Cursor')).toBeVisible();
+  await expect(editTool(page, 'Loupe')).toHaveCount(0);
+  await expect(editTool(page, 'Crop')).toBeVisible();
+  await expect(editTool(page, 'Remove')).toBeVisible();
+  await expect(editTool(page, 'Cursor')).toBeVisible();
 });

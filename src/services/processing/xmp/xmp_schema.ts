@@ -33,13 +33,13 @@ const CurveSchema = z.array(PointSchema);
 // frequently carry no zone, and a zoneless date is local time in a zone the
 // file does not name. Constructing a Date coerces it to UTC and loses that,
 // which is why capture time is held the same way (§11.1).
-export const XmpDateSchema = z.object({ value: z.string(), offset: z.string().nullable() });
+const XmpDateSchema = z.object({ value: z.string(), offset: z.string().nullable() });
 export type XmpDate = z.infer<typeof XmpDateSchema>;
 
 // A closed reason set because the consumer has to branch on it. `unconvertible`
 // is for a value that is well-formed and simply cannot be used here: a crop in
 // inches, an enum spelling we don't know.
-export const IssueSchema = z.object({
+const IssueSchema = z.object({
   tag: z.string(),
   reason: z.enum(['clamped', 'unparseable', 'duplicate', 'malformed', 'unconvertible']),
   value: z.string(),
@@ -49,7 +49,7 @@ export type Issue = z.infer<typeof IssueSchema>;
 // `crs:ProcessVersion` resolved, so no consumer re-parses it. A generation is
 // only ever set for the current parameter set (process version 6.6 and later,
 // where the `*2012` tags begin); null means the file predates it.
-export const ProcessVersionSchema = z.union([
+const ProcessVersionSchema = z.union([
   z.object({ generation: z.number(), raw: z.string() }),
   z.object({ generation: z.null(), raw: z.string().nullable() }),
 ]);

@@ -504,14 +504,6 @@ pub async fn from_frame(
         if levels.white <= units::light::Light::ZERO {
             return Err("this frame is too dark to read an exposure from".to_string());
         }
-        // Coded before anything reads it, exactly as `job::Base::build` codes it: what crosses
-        // to the client is normalised PQ, and the shader's `nits_of_code` is the only thing
-        // that undoes it. One coding on both hosts is the same argument as one grade.
-        //
-        // `anchored` is a formality here - the refusal above already turned away every white a
-        // rendition would have had to floor - but it is what `encode_base` takes, and the
-        // client is sent `prepared.levels` unfloored, so the two agree by that check rather
-        // than by the floor.
         // **The rest is the chain every window goes through**, over a view that happens to be the
         // whole picture: the coding, the defringe, the photograph's own lens gather and the
         // sharpen. A loupe tile, a band of a re-prepare, a cropped rendition and this are one call
@@ -570,9 +562,6 @@ pub async fn from_frame(
                 // one was on file, and otherwise the chain's to read for itself.
                 defocus: defringe,
                 photo_analysis: Some(handed),
-                // Handed down with it: `handed` carries the field as whatever this build could
-                // write, and where that is a picture this build cannot read back, the cells the
-                // host decoded are the only copy of it there is.
                 // The editor is handed the photograph at the size it asked the decode for, and the
                 // decode has already halved it if it was going to.
                 scale: decode::view::Scale::Full,
@@ -729,7 +718,7 @@ async fn payload(
     };
 
     let (camera_curve, camera_exposure, camera_saturation, camera_balance) =
-        camera_defaults(matched.as_ref().and_then(|m| m.colour.as_ref()));
+        camera_defaults(matched.and_then(|m| m.colour.as_ref()));
     PreparedHeader {
         width: prepared.width,
         height: prepared.height,

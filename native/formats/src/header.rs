@@ -1,14 +1,6 @@
 // What the catalogue needs from a RAW without decoding a pixel: dimensions,
 // orientation, capture time, GPS, exposure, and the camera and lens names.
 //
-// In Rust because it was six tables of hardcoded byte offsets in TypeScript,
-// reaching into five C structs, one of which was reached by assuming where another
-// sat inside a sixth. That is the same guess that motivated moving the decode here
-// (DESIGN 10.4): the offsets were right, and were checked against real files from
-// several bodies, but nothing made them stay right. rawler hands back named fields,
-// so a layout change is now a compile error rather than a photo dated 1970 at the
-// wrong coordinates.
-//
 // The struct handed back is `#[repr(C)]` and ours, which is the distinction that
 // matters: TypeScript still reads it at fixed offsets, but this one cannot change
 // under us the way an upstream C struct can, and its size is checked at the first
@@ -312,7 +304,7 @@ pub fn camera_names(make: &str, model: &str) -> (String, String) {
 
 /// The EXIF orientation tag out of a TIFF block, for the two containers that keep their turn
 /// there rather than in a box of their own.
-pub fn exif_orientation(tiff: &[u8]) -> Option<u16> {
+pub(crate) fn exif_orientation(tiff: &[u8]) -> Option<u16> {
     use rawler::formats::tiff::reader::TiffReader;
     let reader =
         rawler::formats::tiff::reader::GenericTiffReader::new_with_buffer(tiff, 0, 0, None).ok()?;

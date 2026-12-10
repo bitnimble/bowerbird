@@ -164,9 +164,7 @@ impl Banding {
         // Dropped before the next source is decoded, as `Blending::add` does: the submission holds
         // what it reads, so the handle going here is the allocation coming back.
         drop(recording);
-        let Layer { rgb, weight } = layer;
-        drop(weight);
-        rgb.reclaim();
+        layer.reclaim();
     }
 
     /// The two accumulators as the picture they add up to.

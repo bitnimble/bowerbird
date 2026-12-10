@@ -21,13 +21,13 @@ import { lacks, peerVectors, type Vector } from './vectors';
  * a grave it needed and it keeps the row for good, with nothing left to tell it -
  * and the peer that would notice is the one that never finished talking.
  */
-function peersToWaitFor(db: Database, libraryId: string): Vector[] {
+function peersToWaitFor(db: Database, libraryId: string): Map<string, Vector> {
   const known = peerVectors(db, libraryId);
   const paired = db
     .query('SELECT peer_id FROM replication_peers WHERE library_id = ?')
     .all(libraryId) as { peer_id: string }[];
   for (const peer of paired) if (!known.has(peer.peer_id)) known.set(peer.peer_id, new Map());
-  return [...known.values()];
+  return known;
 }
 
 /**
@@ -38,7 +38,7 @@ function peersToWaitFor(db: Database, libraryId: string): Vector[] {
  * nothing a missing tombstone could resurrect.
  */
 export function collectTombstones(db: Database, libraryId: string): number {
-  const peers = peersToWaitFor(db, libraryId);
+  const peers = [...peersToWaitFor(db, libraryId).values()];
   const passed = graves(db, libraryId).filter(
     (grave) => !peers.some((vector) => lacks(vector, grave.stamp)),
   );
@@ -57,11 +57,7 @@ export function collectTombstones(db: Database, libraryId: string): number {
 /** The peers whose recorded vectors keep at least one tombstone from collection. */
 export function peersHoldingUpCollection(db: Database, libraryId: string): string[] {
   const held = graves(db, libraryId);
-  const known = peerVectors(db, libraryId);
-  const paired = db
-    .query('SELECT peer_id FROM replication_peers WHERE library_id = ?')
-    .all(libraryId) as { peer_id: string }[];
-  for (const peer of paired) if (!known.has(peer.peer_id)) known.set(peer.peer_id, new Map());
+  const known = peersToWaitFor(db, libraryId);
   const holding: string[] = [];
   for (const [peer, vector] of known) {
     if (held.some((grave) => lacks(vector, grave.stamp))) holding.push(peer);

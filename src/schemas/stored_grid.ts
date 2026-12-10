@@ -18,7 +18,7 @@ export const MOST_REFLECTION_STROKES = 64;
 export const MOST_STROKE_POINTS = 256;
 
 /** A position on the grid: whole steps. */
-export type StoredPoint = [number, number];
+type StoredPoint = [number, number];
 
 /** A brush stroke over reflection for the network to take out, or over scene it must keep. */
 export interface ReflectionStroke {

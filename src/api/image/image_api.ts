@@ -33,7 +33,7 @@ import type { TenBitCopies } from '../../services/processing/renditions/ten_bit_
 import type { Missing, Shown } from '../../services/processing/workers/prepare_pool';
 import { takeAsLongAsItTakes } from '../long_requests';
 import { LibraryActivity } from '../../services/activity/library_activity';
-import { fileResponse } from '../file_response';
+import { attachment, fileResponse } from '../file_response';
 
 // Where a variant's bytes live, given the photo it belongs to. Passing this in
 // keeps `serve` about HTTP: adding a variant is a route, not another branch in
@@ -135,8 +135,8 @@ function missingIn(c: Context): Missing | undefined {
 /**
  * The individual squares inside `at`, as `x,y,w,h;x,y,w,h`.
  *
- * Empty for anything malformed or absent, which the library reads as "the whole of `at`" - the
- * behaviour before the squares were sent, and a picture either way. What they buy is the decode:
+ * Empty for anything malformed or absent, which the library reads as "the whole of `at`" - a
+ * picture either way. What they buy is the decode:
  * each source is opened for the box bounding *its own* squares, so an L costs what the L covers
  * rather than what its corner does.
  */
@@ -162,12 +162,6 @@ function tilesIn(parts: string | undefined): [number, number, number, number][] 
 // does anyway). Resource Timing hides body sizes cross-origin without this, and
 // the app and the API are different origins in development.
 const TIMING_ALLOW_ORIGIN = { 'Timing-Allow-Origin': '*' };
-
-// Quotes and backslashes would end the header's quoted-string early, and a file
-// on disk is free to contain either.
-function attachment(filename: string): string {
-  return `attachment; filename="${filename.replace(/["\\]/g, '')}"`;
-}
 
 // Every image is served from a stable URL over a file that can be rewritten
 // under it, so the response has to carry a validator or a client keeps showing
