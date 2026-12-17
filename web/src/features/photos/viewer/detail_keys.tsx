@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePresenters, useViewerStore } from '../../../app/stores_context';
 import { POPUP } from '../../../ui/menu_styles';
+import { isTypingTarget } from '../../../ui/typing_target';
 import { TRIAGE_KEYS } from '../stack_triage/triage_control';
 import { useJudge, useStep } from './detail_navigation';
 import type { DetailMode } from './detail_mode';
@@ -45,7 +46,7 @@ export const DetailKeys = observer(function DetailKeys({
       // A focused control already acted on it: a tone curve point's arrow nudges the point.
       if (e.defaultPrevented) return;
       const target = e.target as HTMLElement | null;
-      if (target != null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (isTypingTarget(target)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       // Rating (and any other) flyout owns its own keys while open; arrow-stepping
       // out from under an open popup is worse than ignoring the cull shortcuts.

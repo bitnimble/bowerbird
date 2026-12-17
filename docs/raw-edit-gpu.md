@@ -139,7 +139,7 @@ always a win:**
   physical px on the long edge, so 3840 is ~2.2x more pixels than are shown
 - **A 5K or 6K panel with a landscape frame filling the stage width: 3840 is
   too small.** ~4000+ physical px are needed, so the emitted frame is upscaled
-  by the browser and `presenter.settleExposure`'s "the frame that gets judged,
+  by the browser and `presenter.settle`'s "the frame that gets judged,
   at full resolution" is not true there. `finish` is a sharpen and a denoise,
   which is exactly what cannot be judged through an upscale
 

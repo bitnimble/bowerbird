@@ -77,8 +77,6 @@ const VIEWS: (Option<ViewKey> & { filters: PhotoFilters })[] = [
   },
 ];
 
-// Everything else, behind one button. These union rather than intersect, so
-// "picks, unrated and missing" answers "anything I still have to deal with".
 function activeView(filters: PhotoFilters): ViewKey | null {
   const triage = filters.triage ?? [];
   const narrowed = filters.rated != null || filters.isMissing != null || filters.isHidden === true;

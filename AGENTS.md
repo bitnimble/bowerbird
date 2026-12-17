@@ -268,7 +268,7 @@ Playwright `has:` resolves relative to its outer locator. Inside it, use
 and assert the value sent to the module:
 
 ```ts
-presenter.settleExposure(1.25);
+presenter.settle({ exposure: 1.25 });
 expect(decoder.exposure).toBeCloseTo(1.25);
 ```
 

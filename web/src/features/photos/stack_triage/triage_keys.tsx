@@ -2,6 +2,7 @@ import { observer } from 'mobx-react-lite';
 import { useEffect } from 'react';
 import { usePresenters, useStackTriageStore } from '../../../app/stores_context';
 import { POPUP } from '../../../ui/menu_styles';
+import { isTypingTarget } from '../../../ui/typing_target';
 
 export const TriageKeys = observer(function TriageKeys({
   peeking,
@@ -21,7 +22,7 @@ export const TriageKeys = observer(function TriageKeys({
   useEffect(() => {
     function onKey(e: KeyboardEvent): void {
       const target = e.target as HTMLElement | null;
-      if (target != null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (isTypingTarget(target)) return;
       // A held key, not a decision. `Both` costs no write, so nothing rate-limits
       // it: auto-repeat runs the rest of the tournament off frames nobody looked
       // at, in about a second.
@@ -53,24 +54,19 @@ export const TriageKeys = observer(function TriageKeys({
       if (peeking) return;
 
       if (e.key === 'Escape') onLeave();
-      // `v`, not Tab. Swallowing Tab took focus navigation away from the whole
-      // page: nothing could be reached by keyboard, and once focus landed here
-      // there was no way out of it.
+      // `v`, not Tab: swallowing Tab leaves nothing on the page reachable by keyboard.
       else if (e.key === 'v') stackTriage.setMode(store.mode === 'flip' ? 'split' : 'flip');
       else if (e.key === 'Backspace') {
         if (!store.busy) void stackTriage.undo();
       }
-      // The same gate the buttons carry, `busy` and all. Without it the keyboard
-      // was live while they were dead, so one deliberate press could reject a
-      // photograph nobody had seen - and a warmed round decodes inside the beat
-      // its predecessor's writes are still in flight, which is a window where the
-      // bar is grey and every key still answers. Leaving and switching
+      // The same gate the buttons carry, `busy` and all, or one press could reject a
+      // photograph nobody has seen: a warmed round decodes while its predecessor's
+      // writes are still in flight, with the bar grey. Leaving and switching
       // presentation stay available while the stage builds.
       else if (store.round == null || !ready || store.busy) return;
       // Both arrows of an axis are bound at once, so the pair laid out top and
       // bottom answers to the keys that point at it - and no key changes meaning
-      // when a resize flips the arrangement. Both is Space alone; it lost ↓ to
-      // the photograph below.
+      // when a resize flips the arrangement. Both is Space alone.
       else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') void stackTriage.judge('a');
       else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') void stackTriage.judge('b');
       else if (e.key === ' ') void stackTriage.judge('both');

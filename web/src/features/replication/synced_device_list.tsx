@@ -11,7 +11,7 @@ import { Text } from '../../ui/text';
 import type { ConfirmPresenter } from '../confirm/confirm_presenter';
 import { BulkBarStrings } from '../photos/grid/bulk_bar.strings';
 import type { ReplicationPresenter } from './replication_presenter';
-import type { ReplicationStore } from './replication_store';
+import { isInFlight, type ReplicationStore } from './replication_store';
 import { SyncedDeviceListStrings } from './synced_device_list.strings';
 
 const styles = stylex.create({
@@ -53,7 +53,7 @@ export const SyncedDeviceList = observer(function SyncedDeviceList({
     <List>
       {peers.map((peer) => {
         const transfers = transfersHere.filter((t) => t.peer_id === peer.peer_id);
-        const moving = transfers.filter((t) => t.state === 'active' || t.state === 'queued');
+        const moving = transfers.filter(isInFlight);
         const sending = moving.filter((t) => t.direction === 'push').length;
         const fetching = moving.filter((t) => t.direction === 'pull').length;
         const failed = transfers.filter((t) => t.state === 'failed').length;

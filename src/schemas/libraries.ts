@@ -98,7 +98,6 @@ export const LibrariesSchema = z.array(LibrarySchema);
 export const LibraryFoldersSchema = z.array(z.string());
 
 export const DetectStacksResponseSchema = z.object({ stacks: z.number().int() });
-export type DetectStacksResponse = z.infer<typeof DetectStacksResponseSchema>;
 
 // The knobs the settings page can reset. Derived from the schema's `.default()`s.
 export const LibrarySettingsSchema = LibrarySchema.pick({

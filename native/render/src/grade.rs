@@ -1454,8 +1454,6 @@ const DETAIL_MEAN_BINDINGS: [(u32, Binding); 4] = [
     (16, Binding::Wrote32),
 ];
 
-/// The same colour bindings the encode takes, and the histogram, the peak and the candidates all
-/// writable where the encode reads the peak and writes only the frame.
 /// What the model pass binds of an upload, before the `Uploaded` that owns them exists.
 struct ChromaModelInputs<'a> {
     matrix: &'a wgpu::Buffer,
@@ -1486,6 +1484,8 @@ const CHROMA_MODEL_BINDINGS: [(u32, Binding); 14] = [
     (22, Binding::Written),
 ];
 
+/// The same colour bindings the encode takes, and the histogram, the peak and the candidates all
+/// writable where the encode reads the peak and writes only the frame.
 const PEAK_BINDINGS: [(u32, Binding); 18] = [
     (0, Binding::Uniform),
     (1, Binding::Storage { read_only: true }),
@@ -2080,14 +2080,6 @@ impl Output {
     }
 }
 
-/// One frame, uploaded once, ready for as many dispatches as a job has outputs.
-///
-/// **Everything here is per photo-and-size; only the uniform is per rendition.** The frame
-/// itself is the expensive part - 59MB at 3840 and 366MB at native resolution - and a job
-/// naming an SDR and an HDR target of one size was uploading it, the lattice, the curves and
-/// the matrix once each, then allocating a fresh output and readback pair, for every one of
-/// them. What actually differs between two outputs of the same frame is `peak_nits` and
-/// `output`, which are two words of a uniform.
 /// The pair a balance is solved from, as the key to anything derived from one.
 ///
 /// The reader's half of it: what the frame was shot at is the upload's own and cannot move.
@@ -2128,6 +2120,14 @@ impl NodeVolumes {
     }
 }
 
+/// One frame, uploaded once, ready for as many dispatches as a job has outputs.
+///
+/// **Everything here is per photo-and-size; only the uniform is per rendition.** The frame
+/// itself is the expensive part - 59MB at 3840 and 366MB at native resolution - and a job
+/// naming an SDR and an HDR target of one size was uploading it, the lattice, the curves and
+/// the matrix once each, then allocating a fresh output and readback pair, for every one of
+/// them. What actually differs between two outputs of the same frame is `peak_nits` and
+/// `output`, which are two words of a uniform.
 pub struct Uploaded<'a> {
     grader: &'a Grader,
     print_albedo: std::cell::RefCell<Option<(f32, Buffer)>>,
@@ -2895,10 +2895,7 @@ impl Grader {
     ///
     /// Once per uploaded frame, like the scene peak beside it and for the same reason: it
     /// describes the photograph rather than the rendition, so every output off this frame has
-    /// to read the same one. Unconditional, rather than skipped when the three sliders are
-    /// zero - it is one read of the frame and a handful of box means over a 512px texture
-    /// against a job that spends seconds in the decode and the encoder, and a resource that
-    /// sometimes exists is a bind group that sometimes does.
+    /// to read the same one.
     ///
     /// A pass each rather than one with several dispatches: every one of them reads the texture
     /// the one before it wrote, and a pass is where wgpu puts the barrier for that.
@@ -3083,10 +3080,6 @@ impl Grader {
 
     pub fn sampler(&self) -> &wgpu::Sampler {
         &self.sampler
-    }
-
-    pub fn layout(&self) -> &wgpu::BindGroupLayout {
-        &self.layout
     }
 }
 
@@ -3275,6 +3268,90 @@ impl Uploaded<'_> {
         (&self.words, &self.balance)
     }
 
+    fn colour_entries<'b>(
+        &'b self,
+        edits: &'b Buffer,
+        balance: &'b Buffer,
+        smoothed: &'b wgpu::TextureView,
+    ) -> Vec<wgpu::BindGroupEntry<'b>> {
+        vec![
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: edits.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: self.samples.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(&self.curves),
+            },
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(&self.chroma),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: self.matrix.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 7,
+                resource: wgpu::BindingResource::Sampler(&self.grader.sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 10,
+                resource: wgpu::BindingResource::TextureView(&self.chroma_luma),
+            },
+            wgpu::BindGroupEntry {
+                binding: 12,
+                resource: self.grader.nits_of_code.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 14,
+                resource: balance.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 17,
+                resource: wgpu::BindingResource::TextureView(&self.neighbourhood),
+            },
+            wgpu::BindGroupEntry {
+                binding: 19,
+                resource: wgpu::BindingResource::TextureView(&self.mean),
+            },
+            wgpu::BindGroupEntry {
+                binding: 21,
+                resource: wgpu::BindingResource::TextureView(smoothed),
+            },
+        ]
+    }
+
+    fn graded_entries<'b>(
+        &'b self,
+        edits: &'b Buffer,
+        balance: &'b Buffer,
+        smoothed: &'b wgpu::TextureView,
+        nodes: &'b NodeVolumes,
+        detail: &'b wgpu::TextureView,
+    ) -> Vec<wgpu::BindGroupEntry<'b>> {
+        let mut entries = self.colour_entries(edits, balance, smoothed);
+        entries.extend([
+            wgpu::BindGroupEntry {
+                binding: 11,
+                resource: wgpu::BindingResource::TextureView(&nodes.pair.1),
+            },
+            wgpu::BindGroupEntry {
+                binding: 13,
+                resource: wgpu::BindingResource::TextureView(detail),
+            },
+            wgpu::BindGroupEntry {
+                binding: 15,
+                resource: wgpu::BindingResource::TextureView(&nodes.luma.1),
+            },
+        ]);
+        entries
+    }
+
     fn peak_passes(&self, grade: &Grade<'_>, route: PeakRoute) {
         if route.reaches_the_quantile() {
             self.peak_revision
@@ -3288,83 +3365,26 @@ impl Uploaded<'_> {
         self.grader.build_balance(&mut recording, edits, balance);
         let smoothed = self.chroma_smoothed_for(grade);
         let nodes = self.nodes_for(grade);
+        let mut entries =
+            self.graded_entries(edits, balance, &smoothed, &nodes, self.detail_for(grade));
+        entries.extend([
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: self.histogram.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 6,
+                resource: self.peak_out.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 8,
+                resource: self.candidates.as_entire_binding(),
+            },
+        ]);
         let group = self.grader.gpu.bind_group(&wgpu::BindGroupDescriptor {
             label: Some("peak"),
             layout: &self.grader.peak_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: edits.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: self.samples.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&self.curves),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&self.chroma),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: self.matrix.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: self.histogram.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 6,
-                    resource: self.peak_out.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 7,
-                    resource: wgpu::BindingResource::Sampler(&self.grader.sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 8,
-                    resource: self.candidates.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 10,
-                    resource: wgpu::BindingResource::TextureView(&self.chroma_luma),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 11,
-                    resource: wgpu::BindingResource::TextureView(&nodes.pair.1),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 15,
-                    resource: wgpu::BindingResource::TextureView(&nodes.luma.1),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 12,
-                    resource: self.grader.nits_of_code.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 13,
-                    resource: wgpu::BindingResource::TextureView(self.detail_for(grade)),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 14,
-                    resource: balance.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 17,
-                    resource: wgpu::BindingResource::TextureView(&self.neighbourhood),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 19,
-                    resource: wgpu::BindingResource::TextureView(&self.mean),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 21,
-                    resource: wgpu::BindingResource::TextureView(&smoothed),
-                },
-            ],
+            entries: &entries,
         });
 
         let (_, rows) = sampled_rows(self.width, self.height);
@@ -3509,83 +3529,26 @@ impl Uploaded<'_> {
         self.grader.build_balance(&mut recording, edits, balance);
         let smoothed = self.chroma_smoothed_for(grade);
         let nodes = self.nodes_for(grade);
+        let mut entries =
+            self.graded_entries(edits, balance, &smoothed, &nodes, self.detail_for(grade));
+        entries.extend([
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: self.peak_out.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 6,
+                resource: counts.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 9,
+                resource: wgpu::BindingResource::TextureView(&self.pyramid),
+            },
+        ]);
         let group = self.grader.gpu.bind_group(&wgpu::BindGroupDescriptor {
             label: Some("encode"),
             layout: &self.grader.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: edits.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: self.samples.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&self.curves),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&self.chroma),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: self.matrix.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: self.peak_out.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 6,
-                    resource: counts.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 7,
-                    resource: wgpu::BindingResource::Sampler(&self.grader.sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 9,
-                    resource: wgpu::BindingResource::TextureView(&self.pyramid),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 10,
-                    resource: wgpu::BindingResource::TextureView(&self.chroma_luma),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 11,
-                    resource: wgpu::BindingResource::TextureView(&nodes.pair.1),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 15,
-                    resource: wgpu::BindingResource::TextureView(&nodes.luma.1),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 12,
-                    resource: self.grader.nits_of_code.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 13,
-                    resource: wgpu::BindingResource::TextureView(self.detail_for(grade)),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 14,
-                    resource: balance.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 17,
-                    resource: wgpu::BindingResource::TextureView(&self.neighbourhood),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 19,
-                    resource: wgpu::BindingResource::TextureView(&self.mean),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 21,
-                    resource: wgpu::BindingResource::TextureView(&smoothed),
-                },
-            ],
+            entries: &entries,
         });
 
         // The output's pixels, not the frame's: the dispatch writes one per pixel of what the crop
@@ -3812,79 +3775,22 @@ impl Uploaded<'_> {
         let smoothed = self.chroma_smoothed_for(grade);
         let nodes = self.nodes_for(grade);
         let level = pyramid.view();
+        let mut entries =
+            self.graded_entries(edits, balance, &smoothed, &nodes, self.detail_for(grade));
+        entries.extend([
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: self.peak_out.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 9,
+                resource: wgpu::BindingResource::TextureView(&level),
+            },
+        ]);
         let group = self.grader.gpu.bind_group(&wgpu::BindGroupDescriptor {
             label: Some("draw"),
             layout: &self.grader.draw_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: edits.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: self.samples.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&self.curves),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&self.chroma),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: self.matrix.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: self.peak_out.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 7,
-                    resource: wgpu::BindingResource::Sampler(&self.grader.sampler),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 9,
-                    resource: wgpu::BindingResource::TextureView(&level),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 10,
-                    resource: wgpu::BindingResource::TextureView(&self.chroma_luma),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 11,
-                    resource: wgpu::BindingResource::TextureView(&nodes.pair.1),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 15,
-                    resource: wgpu::BindingResource::TextureView(&nodes.luma.1),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 12,
-                    resource: self.grader.nits_of_code.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 13,
-                    resource: wgpu::BindingResource::TextureView(self.detail_for(grade)),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 14,
-                    resource: balance.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 17,
-                    resource: wgpu::BindingResource::TextureView(&self.neighbourhood),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 19,
-                    resource: wgpu::BindingResource::TextureView(&self.mean),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 21,
-                    resource: wgpu::BindingResource::TextureView(&smoothed),
-                },
-            ],
+            entries: &entries,
         });
 
         let (canvas_w, canvas_h) = shown.size.raw();
@@ -3894,45 +3800,13 @@ impl Uploaded<'_> {
         let ratio = (shown.region.2 / canvas_w as f64).max(shown.region.3 / canvas_h as f64);
         let from_frame = shown.max_lod == 0 || ratio < 2.0;
         let print_group = print.map(|scene| {
-            let albedo = self.print_albedo_for(scene.refractive_index as f32);
-            recording.holding(&albedo);
-            let environment = self.print_environment_for(scene.environment);
-            recording.holding_texture(&environment);
-            let calibration = self.print_light_for(scene, &environment);
-            recording.holding(&calibration);
-            let (buffer, proof) = self.print_scene_binding(recording, scene, display_peak);
-            self.grader.gpu.bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("print"),
-                layout: &self.grader.print_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: buffer.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: albedo.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: calibration.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: proof.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: wgpu::BindingResource::TextureView(&environment.view()),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 5,
-                        resource: wgpu::BindingResource::Sampler(
-                            &self.grader.print_environment_pipelines().sampler,
-                        ),
-                    },
-                ],
-            })
+            self.print_scene_group(
+                recording,
+                scene,
+                display_peak,
+                &self.grader.print_layout,
+                "print",
+            )
         });
 
         let flat = print
@@ -3976,6 +3850,55 @@ impl Uploaded<'_> {
         );
     }
 
+    fn print_scene_group(
+        &self,
+        recording: &mut Recording<'_>,
+        scene: &crate::print::Scene,
+        display_peak: units::light::Light<units::light::DisplayNits>,
+        layout: &wgpu::BindGroupLayout,
+        label: &str,
+    ) -> wgpu::BindGroup {
+        let albedo = self.print_albedo_for(scene.refractive_index as f32);
+        let environment = self.print_environment_for(scene.environment);
+        let calibration = self.print_light_for(scene, &environment);
+        recording.holding(&albedo);
+        recording.holding_texture(&environment);
+        recording.holding(&calibration);
+        let (parameters, target) = self.print_scene_binding(recording, scene, display_peak);
+        self.grader.gpu.bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(label),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: parameters.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: albedo.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: calibration.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: target.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(&environment.view()),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::Sampler(
+                        &self.grader.print_environment_pipelines().sampler,
+                    ),
+                },
+            ],
+        })
+    }
+
     fn print_albedo_for(&self, eta: f32) -> Buffer {
         if let Some((cached_eta, buffer)) = self.print_albedo.borrow().as_ref() {
             if *cached_eta == eta {
@@ -3988,7 +3911,7 @@ impl Uploaded<'_> {
     }
 
     /// The print's uniform and the target it is laid down within.
-    pub(super) fn print_scene_binding(
+    fn print_scene_binding(
         &self,
         recording: &mut Recording<'_>,
         scene: &crate::print::Scene,
@@ -4425,17 +4348,6 @@ fn uniform_words_with(grade: &Grade<'_>, colour: &HdrColour, smoothed: bool) -> 
     w
 }
 
-/// The mean pass's grid for this frame: the supervision block, the frame's offset inside
-/// its photograph-anchored first block, and the cell counts those give the texture.
-///
-/// The block is exactly one fit-plane pixel of the photograph, in this frame's pixels -
-/// `photograph_long` is already in those. Equal to the fit's own footprint on purpose,
-/// neither finer nor coarser: the fit models the transform at its plane's pixels, and a
-/// mean read at any other width diverges from that model over texture by the tone curve's
-/// curvature - measured as a blue deficit on lit skin when this sat at twice the fit's
-/// width. Anchored at the photograph's origin so a tile and the whole render average the
-/// same pixels into every cell they share; the reader's affine UV (`mean_scale_*`,
-/// `mean_offset_*`) is derived from the same numbers, which is what keeps the two honest.
 /// The camera match's supervision footprint, in the pixels of a frame whose photograph is
 /// `photograph_long` on its long edge.
 ///
@@ -4449,6 +4361,16 @@ pub fn mean_block(photograph_long: usize) -> u32 {
     ((2 * photograph_long).div_ceil(colour::matched::sample_long_edge()) as u32).max(1)
 }
 
+/// The mean pass's grid for this frame: the supervision block, the frame's offset inside
+/// its photograph-anchored first block, and the cell counts those give the texture.
+///
+/// The block is exactly one fit-plane pixel of the photograph, in this frame's pixels -
+/// `photograph_long` is already in those. Equal to the fit's own footprint on purpose,
+/// neither finer nor coarser: the fit models the transform at its plane's pixels, and a
+/// mean read at any other width diverges from that model over texture by the tone curve's
+/// curvature - measured as a blue deficit on lit skin when this sat at twice the fit's
+/// width. Anchored at the photograph's origin so a tile and the whole render average the
+/// same pixels into every cell they share.
 fn mean_grid(grade: &Grade<'_>) -> (u32, (u32, u32), (u32, u32)) {
     let block = mean_block(grade.photograph_long.raw());
     let (phase, cells) = grid_for(grade, block);

@@ -20,7 +20,7 @@ import type {
 import type { ToastsPresenter } from '../../toasts/toasts_presenter';
 import { displayRowOf, rowAt, type Expansion } from './bands';
 import type { ScrollRailPresenter } from './scroll_rail_presenter';
-import type { PhotoSource } from '../photos_store';
+import { scopeOf } from '../photos_store';
 import { PhotosPresenterStrings } from '../photos_presenter.strings';
 import type { SelectionPresenter } from './selection_presenter';
 import type { ListingStore } from './listing_store';
@@ -28,17 +28,6 @@ import type { MarksStore } from './marks_store';
 import type { StacksStore } from './stacks_store';
 
 type MergePhase = Parameters<typeof PhotosPresenterStrings.merging>[0];
-
-function scopeOf(source: PhotoSource): PhotoSelection['scope'] {
-  switch (source.kind) {
-    case 'shoot':
-      return { kind: 'shoot', id: source.shootId };
-    case 'album':
-      return { kind: 'album', id: source.albumId };
-    default:
-      return { kind: 'library', id: source.libraryId };
-  }
-}
 
 export class StackActionsPresenter {
   // Stacks whose members are on the wire, so a second click on the same badge
@@ -609,8 +598,7 @@ export class StackActionsPresenter {
    *
    * The bands close themselves: the re-read below is what notices a stack has
    * gone from the collection, and it does it holding the row the reader was on
-   * (`replaceBands`). Emptying them here instead took the bands of stacks that
-   * were never touched with it, and jumped the scroll by their height.
+   * (`replaceBands`).
    */
   async unstackSelection(): Promise<void> {
     const target = this.selectionTarget();

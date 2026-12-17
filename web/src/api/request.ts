@@ -27,19 +27,8 @@ export async function request<S extends z.ZodType>(
   body?: unknown,
   options?: RequestOptions,
 ): Promise<z.output<S>> {
-  let reply: Reply;
-  try {
-    reply = await send(method, path, body, options);
-  } catch (err) {
-    // `send` only rejects when it never got an answer, so this is "API unreachable",
-    // which is a different thing for the UI to say than any HTTP status.
-    throw new ApiError('NETWORK_ERROR', `cannot reach the API at ${path}: ${describe(err)}`, 0);
-  }
-
-  // Status first: a 502 from a reverse proxy carries no body, and reading the empty-body
-  // shortcut before the status turns one into a silent success.
+  const reply = await answered(method, path, body, options);
   const text = new TextDecoder().decode(reply.bytes);
-  if (reply.status < 200 || reply.status >= 300) throw errorFrom(reply.status, text);
   return schema.parse(reply.status === 204 || text.length === 0 ? undefined : JSON.parse(text));
 }
 
@@ -55,15 +44,7 @@ export async function requestFile(
   path: string,
   body?: unknown,
 ): Promise<{ bytes: Uint8Array; mediaType: string; filename: string | null }> {
-  let reply: Reply;
-  try {
-    reply = await send(method, path, body);
-  } catch (err) {
-    throw new ApiError('NETWORK_ERROR', `cannot reach the API at ${path}: ${describe(err)}`, 0);
-  }
-  if (reply.status < 200 || reply.status >= 300) {
-    throw errorFrom(reply.status, new TextDecoder().decode(reply.bytes));
-  }
+  const reply = await answered(method, path, body);
   const disposition = reply.headers['content-disposition'] ?? '';
   const quoted = /filename="([^"]+)"/.exec(disposition);
   return {
@@ -71,6 +52,28 @@ export async function requestFile(
     mediaType: reply.headers['content-type'] ?? 'application/octet-stream',
     filename: quoted?.[1] ?? null,
   };
+}
+
+async function answered(
+  method: string,
+  path: string,
+  body?: unknown,
+  options?: RequestOptions,
+): Promise<Reply> {
+  let reply: Reply;
+  try {
+    reply = await send(method, path, body, options);
+  } catch (err) {
+    // `send` only rejects when it never got an answer, so this is "API unreachable",
+    // which is a different thing for the UI to say than any HTTP status.
+    throw new ApiError('NETWORK_ERROR', `cannot reach the API at ${path}: ${describe(err)}`, 0);
+  }
+  // Status first: a 502 from a reverse proxy carries no body, and reading the empty-body
+  // shortcut before the status turns one into a silent success.
+  if (reply.status < 200 || reply.status >= 300) {
+    throw errorFrom(reply.status, new TextDecoder().decode(reply.bytes));
+  }
+  return reply;
 }
 
 export function errorFrom(status: number, text: string): ApiError {

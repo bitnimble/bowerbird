@@ -7,7 +7,8 @@
 // scroll is built from, which is the thing being tested.
 import { runInAction } from 'mobx';
 import { describe, expect, test } from 'bun:test';
-import { MAX_BLOCKS, PhotosPresenter } from '../../photos_presenter';
+import { PhotosPresenter } from '../../photos_presenter';
+import { MAX_BLOCKS } from '../listing_presenter';
 import { BLOCK, GRID_GAP, TILE_ASPECT, TILE_PAD, masonryBlockEnd } from '../grid_layout';
 import { ListingStore } from '../listing_store';
 import { MarksStore } from '../marks_store';

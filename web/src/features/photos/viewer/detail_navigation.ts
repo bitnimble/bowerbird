@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { type Triage } from '../../../../../src/schemas/photos';
 import { useIsTouch } from '../../../app/device';
 import { useListingStore, usePresenters, useViewerStore } from '../../../app/stores_context';
-import { photoPath } from '../photos_store';
+import { fileNameOf, photoPath } from '../photos_store';
 import { detailMode, editPath } from './detail_mode';
 import type { ViewerStore } from './viewer_store';
 
@@ -57,5 +57,5 @@ export function useJudge(photoId: string): (verdict: Triage) => void {
 // the stage mounts several photographs at once, and one name for all of them announced
 // each of them as the one being looked at.
 export function nameOf(store: ViewerStore, photoId: string): string {
-  return store.photoFor(photoId)?.file_path?.split('/').pop() ?? photoId;
+  return fileNameOf(store.photoFor(photoId)?.file_path, photoId);
 }

@@ -507,8 +507,7 @@ pub async fn render_rendition(bytes: &[u8], job: &str) -> Result<Vec<u8>, JsValu
 
 #[wasm_bindgen(js_name = finishDraw)]
 pub async fn finish_draw() -> Result<(), JsValue> {
-    let gpu = gpu::device()
-        .ok_or_else(|| JsValue::from_str("rawshim: this browser offered no WebGPU adapter"))?;
+    let gpu = gpu::device().ok_or_else(no_adapter)?;
     gpu::finished(gpu)
         .await
         .ok_or_else(|| JsValue::from_str("rawshim: the GPU did not finish the draw"))?;
@@ -521,6 +520,10 @@ fn refused() -> Result<(), JsValue> {
         Some(said) => Err(JsValue::from_str(&said)),
         None => Ok(()),
     }
+}
+
+fn no_adapter() -> JsValue {
+    JsValue::from_str("rawshim: this browser offered no WebGPU adapter")
 }
 
 /// The document's repairs, as the page sends them.
@@ -652,13 +655,24 @@ fn unframe(framed: &[u8]) -> Result<(crate::edit::PreparedHeader, String, Vec<u1
             "this prepared picture's samples are a half sample short",
         ));
     }
-    Ok((
-        header,
-        described.to_owned(),
-        body.chunks_exact(2)
-            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
-            .collect(),
-    ))
+    let samples: Vec<u16> = body
+        .chunks_exact(2)
+        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .collect();
+    let (width, height) = (header.width, header.height);
+    // Checked, because these came off a socket and a `usize` is 32 bits here: a product that
+    // wrapped would agree with a short buffer and draw whatever was behind it.
+    let wanted = width
+        .checked_mul(height)
+        .and_then(|pixels| pixels.checked_mul(3))
+        .ok_or_else(|| malformed(&format!("a {width}x{height} picture is not a picture")))?;
+    if samples.len() != wanted {
+        return Err(malformed(&format!(
+            "a {width}x{height} picture is {wanted} samples and {} arrived",
+            samples.len(),
+        )));
+    }
+    Ok((header, described.to_owned(), samples))
 }
 
 #[wasm_bindgen]
@@ -933,35 +947,8 @@ impl HeldRaw {
             .map(|(x, y, w, h)| ((*x, *y), (*w, *h)))
             .collect();
         let (header, described, samples) = unframe(framed)?;
-        let (width, height) = (header.width, header.height);
-        let wanted = width
-            .checked_mul(height)
-            .and_then(|pixels| pixels.checked_mul(3))
-            .ok_or_else(|| {
-                JsValue::from_str(&format!(
-                    "rawshim: a {width}x{height} picture is not a picture"
-                ))
-            })?;
-        if samples.len() != wanted {
-            return Err(JsValue::from_str(&format!(
-                "rawshim: a {width}x{height} picture is {wanted} samples and {} arrived",
-                samples.len(),
-            )));
-        }
         self.keep_tiles(&header, &samples, &asked)?;
         Ok(described)
-    }
-
-    /// Another prepared picture of the same photograph, on the stage this open already has.
-    ///
-    /// **What a ladder costs the page: one call.** A reader zooming into a canvas is served a
-    /// finer window of it, and the canvas it is drawn on cannot be transferred a second time - so
-    /// the picture is replaced here rather than by opening again. Answers the same header
-    /// [`Self::prepare`] does, which now says where in the picture these samples sit.
-    #[wasm_bindgen(js_name = takePicture)]
-    pub fn take_another(&mut self, framed: &[u8]) -> Result<String, JsValue> {
-        self.take_picture(framed)?;
-        Ok(self.header.borrow().clone())
     }
 
     /// The frame this photograph makes at these mosaic settings, kept on the device and answered
@@ -1065,9 +1052,8 @@ impl HeldRaw {
     /// grade whose `Adjust` reads the neighbourhood asks for it, and a 1x1 placeholder stands in
     /// until then, so a reader who never touches those sliders never pays for it.
     fn hold_drawing(&self, opened: crate::edit::Opened) -> Result<(), JsValue> {
-        let refused = || JsValue::from_str("rawshim: this browser offered no WebGPU adapter");
-        let gpu = gpu::device().ok_or_else(refused)?;
-        let base = render::base::device(gpu).ok_or_else(refused)?;
+        let gpu = gpu::device().ok_or_else(no_adapter)?;
+        let base = render::base::device(gpu).ok_or_else(no_adapter)?;
         let (width, height) = (opened.header.width, opened.header.height);
         // The buffer's own, and the shader agrees: `geometry_at` takes the window's origin off
         // before dividing by the level's shrink, so a pyramid built over a window is indexed by
@@ -1236,8 +1222,7 @@ impl HeldRaw {
                 .await
                 .map_err(|e| JsValue::from_str(&format!("rawshim: {e}")))?;
         let frame = frame.into_frame();
-        let refused = || JsValue::from_str("rawshim: this browser offered no WebGPU adapter");
-        let gpu = gpu::device().ok_or_else(refused)?;
+        let gpu = gpu::device().ok_or_else(no_adapter)?;
         let scene = window.scene(None, render::grade::Adjust::none());
         let grade = window.grade(
             &scene,
@@ -1444,9 +1429,8 @@ impl HeldRaw {
         let Some(drawing) = held.as_mut() else {
             return Ok(());
         };
-        let refused = || JsValue::from_str("rawshim: this browser offered no WebGPU adapter");
-        let gpu = gpu::device().ok_or_else(refused)?;
-        let base = render::base::device(gpu).ok_or_else(refused)?;
+        let gpu = gpu::device().ok_or_else(no_adapter)?;
+        let base = render::base::device(gpu).ok_or_else(no_adapter)?;
         let (picture_w, picture_h) = drawing.picture();
         let grade = render::grade::Grade {
             // The picture's, as every other grade over this frame reads it. A band sweep only
@@ -1565,22 +1549,6 @@ impl HeldRaw {
     fn take_picture(&mut self, framed: &[u8]) -> Result<(), JsValue> {
         let (header, described, samples) = unframe(framed)?;
         let (width, height) = (header.width, header.height);
-        // Checked, because these came off a socket and a `usize` is 32 bits here: a product that
-        // wrapped would agree with a short buffer and draw whatever was behind it.
-        let wanted = width
-            .checked_mul(height)
-            .and_then(|pixels| pixels.checked_mul(3))
-            .ok_or_else(|| {
-                JsValue::from_str(&format!(
-                    "rawshim: a {width}x{height} picture is not a picture"
-                ))
-            })?;
-        if samples.len() != wanted {
-            return Err(JsValue::from_str(&format!(
-                "rawshim: a {width}x{height} picture is {wanted} samples and {} arrived",
-                samples.len(),
-            )));
-        }
 
         let levels = colour::tone::Levels {
             white: header.white,
@@ -1657,8 +1625,7 @@ impl HeldRaw {
         at: (usize, usize),
         size: (usize, usize),
     ) -> Result<(), JsValue> {
-        let refused = || JsValue::from_str("rawshim: this browser offered no WebGPU adapter");
-        let gpu = gpu::device().ok_or_else(refused)?;
+        let gpu = gpu::device().ok_or_else(no_adapter)?;
         let ((left, top), (right, bottom)) = tiles_over(at, size, level);
         let (first, _) = tile_rect(left, top, level);
         let (last_at, last_size) = tile_rect(right, bottom, level);
@@ -1766,8 +1733,7 @@ impl HeldRaw {
         samples: &[u16],
         asked: &[((usize, usize), (usize, usize))],
     ) -> Result<(), JsValue> {
-        let refused = || JsValue::from_str("rawshim: this browser offered no WebGPU adapter");
-        let gpu = gpu::device().ok_or_else(refused)?;
+        let gpu = gpu::device().ok_or_else(no_adapter)?;
         let placed = header.window;
         let level = placed.map_or((header.width, header.height), |it| it.canvas);
         let origin = placed.map_or((0, 0), |it| it.origin);
@@ -1864,8 +1830,7 @@ impl HeldRaw {
         height: u32,
         video: Option<String>,
     ) -> Result<(), JsValue> {
-        let gpu = gpu::device()
-            .ok_or_else(|| JsValue::from_str("rawshim: this browser offered no WebGPU adapter"))?;
+        let gpu = gpu::device().ok_or_else(no_adapter)?;
         let video = video
             .map(|name| {
                 colour::sdr_match::SdrMatch::named(&name).ok_or_else(|| {
@@ -1899,8 +1864,7 @@ impl HeldRaw {
         else {
             return Ok(None);
         };
-        let gpu = gpu::device()
-            .ok_or_else(|| JsValue::from_str("rawshim: this browser offered no WebGPU adapter"))?;
+        let gpu = gpu::device().ok_or_else(no_adapter)?;
         let read = match video {
             Some(matching) => render::grade::device(gpu).pq420(&drawn, matching).await,
             None => render::grade::device(gpu).rgb9e5(&drawn).await,
@@ -1950,8 +1914,7 @@ impl HeldRaw {
         width: u32,
         height: u32,
     ) -> Result<(), JsValue> {
-        let gpu = gpu::device()
-            .ok_or_else(|| JsValue::from_str("rawshim: this browser offered no WebGPU adapter"))?;
+        let gpu = gpu::device().ok_or_else(no_adapter)?;
         self.overview
             .borrow_mut()
             .get_or_insert_with(|| render::grade::Stage::held(gpu, width, height, None))
@@ -2025,8 +1988,7 @@ impl HeldRaw {
             .borrow()
             .as_ref()
             .and_then(render::grade::Stage::drawn);
-        let gpu = gpu::device()
-            .ok_or_else(|| JsValue::from_str("rawshim: this browser offered no WebGPU adapter"))?;
+        let gpu = gpu::device().ok_or_else(no_adapter)?;
         match drawn {
             Some((texture, _)) => render::grade::device(gpu).srgb8(&texture).await,
             None => None,
@@ -2073,9 +2035,7 @@ impl HeldRaw {
                 photograph: units::px::Size::exact(pw, ph),
                 origin: at,
             };
-            let gpu = gpu::device().ok_or_else(|| {
-                JsValue::from_str("rawshim: this browser offered no WebGPU adapter")
-            })?;
+            let gpu = gpu::device().ok_or_else(no_adapter)?;
             // Against the peak the stage already claimed, as a loupe tile is, so the part is graded
             // as the frame it was copied from.
             let grade = drawing.at_rest(width, height, Some(window));
@@ -2118,8 +2078,7 @@ impl HeldRaw {
     /// `selected` is a `colour::lattice::ColourNode` as JSON.
     #[wasm_bindgen(js_name = drawWheel)]
     pub fn draw_wheel(&self, lightness: f64, selected: Option<String>) -> Result<(), JsValue> {
-        let gpu = gpu::device()
-            .ok_or_else(|| JsValue::from_str("rawshim: this browser offered no WebGPU adapter"))?;
+        let gpu = gpu::device().ok_or_else(no_adapter)?;
         let selected = colour_node_of(selected)?;
         let wheel = self.wheel.borrow();
         let Some(stage) = wheel.as_ref() else {
@@ -2512,8 +2471,7 @@ impl HeldRaw {
                 strength: settings.strength,
             }));
         }
-        let refused = || JsValue::from_str("rawshim: this browser offered no WebGPU adapter");
-        let gpu = gpu::device().ok_or_else(refused)?;
+        let gpu = gpu::device().ok_or_else(no_adapter)?;
         if !dereflect::ready(gpu) {
             return Ok(None);
         }
@@ -2535,7 +2493,7 @@ impl HeldRaw {
         let resident = frame
             .resident()
             .ok_or_else(|| JsValue::from_str("rawshim: the decode is not on the device"))?;
-        let looked = dereflect::looked(gpu, resident).ok_or_else(refused)?;
+        let looked = dereflect::looked(gpu, resident).ok_or_else(no_adapter)?;
         let full = units::px::Size::exact(frame.width, frame.height);
         let removal = dereflect::removal(
             gpu,

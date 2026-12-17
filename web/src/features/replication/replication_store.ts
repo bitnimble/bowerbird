@@ -3,6 +3,10 @@ import { type Transfer } from '../../../../src/schemas/blobs';
 import { type EditConflict } from '../../../../src/schemas/photo_edits';
 import { type PairedPeer } from '../../../../src/schemas/replication';
 
+export function isInFlight(transfer: Pick<Transfer, 'state'>): boolean {
+  return transfer.state === 'queued' || transfer.state === 'active';
+}
+
 // Data only: observables + computeds. Every mutation lives on ReplicationPresenter.
 export class ReplicationStore {
   @observable.shallow accessor peersByLibrary = new Map<string, PairedPeer[]>();
@@ -64,7 +68,7 @@ export class ReplicationStore {
     return new Set([
       ...this.requestingPulls,
       ...this.transfers
-        .filter((t) => t.direction === 'pull' && (t.state === 'queued' || t.state === 'active'))
+        .filter((t) => t.direction === 'pull' && isInFlight(t))
         .map((t) => t.photo_id),
     ]);
   }
@@ -86,7 +90,7 @@ export class ReplicationStore {
   }
 
   @computed get anyInFlight(): boolean {
-    return this.transfers.some((t) => t.state === 'queued' || t.state === 'active');
+    return this.transfers.some(isInFlight);
   }
 
   /** Whether a peer's last session with this library failed, or cannot happen until one of them is updated (§8.6). */

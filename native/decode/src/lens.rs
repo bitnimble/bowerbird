@@ -370,15 +370,15 @@ pub fn read_distortion(bytes: &[u8]) -> Distortion {
     out
 }
 
-/// The spline alone, whatever the correction flag says. For the tests, which check
-/// the parser rather than the decision made from it.
-pub fn read_distortion_spline(bytes: &[u8]) -> Option<Vec<f64>> {
-    read_distortion(bytes).spline
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The spline alone, whatever the correction flag says: the parser rather than the decision
+    /// made from it.
+    fn read_distortion_spline(bytes: &[u8]) -> Option<Vec<f64>> {
+        read_distortion(bytes).spline
+    }
 
     /// A little-endian TIFF with one SubIFD holding a distortion tag.
     fn synthetic(knots: &[i16]) -> Vec<u8> {

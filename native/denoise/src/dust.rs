@@ -705,43 +705,18 @@ pub fn device(gpu: &'static gpu::Gpu) -> &'static Dust {
 }
 
 impl Dust {
-    fn new(gpu: &gpu::Gpu) -> Dust {
-        let device = gpu.describing();
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("dust"),
-            source: wgpu::ShaderSource::Wgsl(shaders::DUST.source.into()),
-        });
-        let entry = |binding: u32, ty: wgpu::BufferBindingType| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("dust"),
-            entries: &[
-                entry(0, wgpu::BufferBindingType::Uniform),
-                entry(1, wgpu::BufferBindingType::Storage { read_only: true }),
-                entry(2, wgpu::BufferBindingType::Storage { read_only: false }),
+    fn new(gpu: &'static gpu::Gpu) -> Dust {
+        let gpu::compute::Kernel { layout, pipeline } = gpu::compute::kernel(
+            gpu,
+            "dust",
+            shaders::DUST.source,
+            &[
+                (0, gpu::compute::UNIFORM),
+                (1, gpu::compute::READ),
+                (2, gpu::compute::WRITE),
             ],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("dust"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("dust"),
-            layout: Some(&pipeline_layout),
-            module: &module,
-            entry_point: Some("dust"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+            &[],
+        );
         Dust { layout, pipeline }
     }
 }

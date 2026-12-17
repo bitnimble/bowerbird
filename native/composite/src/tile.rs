@@ -53,6 +53,7 @@ fn gather_kernel(gpu: &'static gpu::Gpu) -> &'static gpu::compute::Kernel {
     BUILT.get(gpu, || built(gpu, "composite_gather"))
 }
 
+#[cfg(test)]
 fn probe_kernel(gpu: &'static gpu::Gpu) -> &'static gpu::compute::Kernel {
     static BUILT: gpu::Cache<gpu::compute::Kernel> = gpu::Cache::new();
     BUILT.get(gpu, || built(gpu, "composite_probe"))
@@ -81,6 +82,7 @@ fn built(gpu: &'static gpu::Gpu, entry: &str) -> gpu::compute::Kernel {
 }
 
 /// `composite_gather.slang`'s `numthreads`.
+#[cfg(test)]
 const GROUP: usize = 64;
 
 /// What the shader's `projection` field means, and the one place the two orderings are tied.
@@ -193,20 +195,7 @@ fn params(
     for value in [source_w / 2.0, source_h / 2.0] {
         bytes.extend_from_slice(&(value as f32).to_le_bytes());
     }
-    // §3.7a's warp, carried into the frame the shader's `canvas` is already in - relative to the
-    // projection's centre. `warp` is stated in absolute canvas pixels, and `q = p - centre`, so
-    // `M*p + b - centre` is `M*q + (M*centre + b - centre)` and the shader needs no centre of its
-    // own. The identity gives a translation of exactly zero, which is what every panorama writes.
-    let [a, b, c, d, tx, ty] = source_at.warp;
-    let (cx, cy) = (p.centre[0], p.centre[1]);
-    for value in [
-        a,
-        b,
-        c,
-        d,
-        a * cx + b * cy + tx - cx,
-        c * cx + d * cy + ty - cy,
-    ] {
+    for value in composition::about_centre(source_at.warp, p.centre) {
         bytes.extend_from_slice(&(value as f32).to_le_bytes());
     }
     // Zero unless the lens is read here: `axis + (pinhole - axis)` is not `pinhole` in `f32`.
@@ -1521,11 +1510,7 @@ fn footprint_of(
             (left + x) as f64 * request.scale + 0.5 * request.scale,
             (top + y) as f64 * request.scale + 0.5 * request.scale,
         ];
-        let [a, b, c, d, tx, ty] = warp;
-        let asked = [
-            a * canvas[0] + b * canvas[1] + tx,
-            c * canvas[0] + d * canvas[1] + ty,
-        ];
+        let asked = composition::warped_canvas(warp, canvas);
         let ray = composition::canvas_to_ray(spec, asked[0], asked[1]);
         let Some(there) = composition::ray_to_source(source, ray) else {
             return;
@@ -1580,6 +1565,7 @@ fn footprint_of(
 ///
 /// The pin's half of the mapping, and it reads no picture, so it answers for a window of a source
 /// that was never decoded.
+#[cfg(test)]
 pub async fn probe_layer(
     gpu: &'static gpu::Gpu,
     from: &Gathered<'_>,
@@ -1858,7 +1844,7 @@ mod tests {
         canvas: [f64; 2],
     ) -> Option<[f64; 2]> {
         // §3.7a, before the ray, as `composite_gather.slang` does it.
-        let asked = composition::warped_canvas(source, canvas);
+        let asked = composition::warped_canvas(source.warp, canvas);
         let at = ray_to_source(source, canvas_to_ray(p, asked[0], asked[1]))?;
         let (cx, cy) = (source.size[0] as f64 / 2.0, source.size[1] as f64 / 2.0);
         let (ox, oy) = (at[0] - cx, at[1] - cy);

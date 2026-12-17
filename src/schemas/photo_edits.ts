@@ -379,6 +379,15 @@ export function neutralEdits(): EditDoc {
   return EditDocSchema.parse({});
 }
 
+export function storedEditDoc(raw: string): EditDoc | null {
+  try {
+    const parsed = EditDocSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Where in one frame its content sits, which means nothing on another photo. */
 const FRAME_BOUND_FIELDS: ReadonlySet<string> = new Set([
   'version',
@@ -490,7 +499,6 @@ export const SaveEditsRequestSchema = z.object({
   // (A sidecar import writes with no session, and does not come through here.)
   session: EditSessionIdSchema,
 });
-export type SaveEditsRequest = z.infer<typeof SaveEditsRequestSchema>;
 
 /** One side of a divergence, as a card describing it needs it (docs/replication.md §5.3). */
 export const EditConflictSchema = z.object({
@@ -511,7 +519,6 @@ export const EditConflictsSchema = z.array(EditConflictSchema);
 export const EditConflictsQuerySchema = z.object({ library_id: z.string().optional() });
 
 export const StepEditsRequestSchema = z.object({ rev: z.number().int().min(0) });
-export type StepEditsRequest = z.infer<typeof StepEditsRequestSchema>;
 
 export const RestoreEditsRequestSchema = z
   .object({
@@ -525,25 +532,16 @@ export const RestoreEditsRequestSchema = z
     (request) => request.cursor <= request.history.length,
     'the cursor must be inside the history',
   );
-export type RestoreEditsRequest = z.infer<typeof RestoreEditsRequestSchema>;
 
 export const FinishEditsRequestSchema = z.object({
   // What the editor opened on. A document that has come back to it is the picture already on disk,
   // so its copies are vouched for rather than rebuilt.
   opened: z.object({ doc: EditDocSchema, stamp: z.string().nullable() }).optional(),
 });
-export type FinishEditsRequest = z.infer<typeof FinishEditsRequestSchema>;
 
 /**
- * Whether one field of a document still holds what it held.
- *
- * `===` is what this was, and it is wrong for the keystone: an array is compared by identity, so
- * a document that had been re-parsed - which every read does - held a *different* empty array
- * from the one it was compared against, and every retried save appended a delta for a change
- * nobody made. Exported because two callers ask this question, and one of them asking it the
- * old way is a sidecar of nothing that reads as a sidecar of something.
- *
- * Structural, and only as deep as the document goes: numbers, and records of numbers.
+ * Whether one field of a document still holds what it held, compared structurally: numbers, and
+ * arrays and records of them.
  */
 export function sameEditValue(was: unknown, now: unknown): boolean {
   if (was === now) return true;

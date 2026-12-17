@@ -66,19 +66,13 @@ pub const NO_TILE: u32 = 0xffff_ffff;
 /// Canvas pixels either side, so nothing here divides by the render's scale: the shader applies this
 /// to a canvas coordinate it has already scaled up.
 fn warps_of(recipe: &Drawing) -> Vec<TileWarp> {
-    let (cx, cy) = (recipe.spec.centre[0], recipe.spec.centre[1]);
     (0..recipe.tiles.len())
         .map(|tile| {
-            // The warp is stated in canvas pixels about the canvas origin and the shader's
-            // coordinate is relative to the projection's centre, so `M*p + b - centre` becomes
-            // `M*q + (M*centre + b - centre)` - `composite::tile::params` does the same for a source.
-            let [a, b, c, d, tx, ty] = recipe.warp_of(tile);
+            let [a, b, c, d, tx, ty] =
+                composition::about_centre(recipe.warp_of(tile), recipe.spec.centre);
             TileWarp {
                 m: [a as f32, b as f32, c as f32, d as f32],
-                t: [
-                    (a * cx + b * cy + tx - cx) as f32,
-                    (c * cx + d * cy + ty - cy) as f32,
-                ],
+                t: [tx as f32, ty as f32],
                 gain: colour::tone::gain_in_y(recipe.gain[tile]) as f32,
                 pad: 0.0,
             }

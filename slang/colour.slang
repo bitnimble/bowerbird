@@ -116,11 +116,6 @@ public float3 nits_at(uint x, uint y)
     return nits_of(level_at(x, y));
 }
 
-public float3 nits_of_index(uint pixel)
-{
-    return nits_of(level_of(pixel));
-}
-
 /// Linear interpolation over `curve_bins` samples spanning 0..`trust_ceiling`.
 ///
 /// A row per channel, and the interpolation written out rather than sampled, for the

@@ -88,7 +88,7 @@ describe('a crop picked by its ratio', () => {
   // is one of the things it can be.
   test('leaves the rectangle alone when custom is chosen', () => {
     presenter.setCropping(true);
-    presenter.settleCrop({ left: 0, top: 0, right: 0.9, bottom: 0.31 });
+    presenter.crop.settleCrop({ left: 0, top: 0, right: 0.9, bottom: 0.31 });
     presenter.setCropAspect('custom');
 
     expect(edit.doc?.cropRight).toBe(0.9);
@@ -217,7 +217,7 @@ describe('cropping to what the geometry left', () => {
   // hand choosing it.
   test('leaves the rectangle alone while the crop tool is open', () => {
     presenter.setCropping(true);
-    presenter.settleCrop({ left: 0.2, top: 0.2, right: 0.8, bottom: 0.8 });
+    presenter.crop.settleCrop({ left: 0.2, top: 0.2, right: 0.8, bottom: 0.8 });
     presenter.settleStraighten(6);
 
     expect(edit.doc?.cropAngle).toBe(6);
@@ -232,7 +232,7 @@ describe('cropping to what the geometry left', () => {
    * frame back: the fit takes the blank out of their crop rather than replacing it.
    */
   test('trims out of the rectangle the reader chose, not out of the frame', () => {
-    presenter.settleCrop({ left: 0, top: 0, right: 0.5, bottom: 0.5 });
+    presenter.crop.settleCrop({ left: 0, top: 0, right: 0.5, bottom: 0.5 });
     presenter.settleStraighten(6);
 
     const doc = edit.doc!;
@@ -253,7 +253,7 @@ describe('cropping to what the geometry left', () => {
    * end of it, and the frame would never come back.
    */
   test('gives the whole of the reader rectangle back on the way to zero', () => {
-    presenter.settleCrop({ left: 0.1, top: 0.1, right: 0.9, bottom: 0.9 });
+    presenter.crop.settleCrop({ left: 0.1, top: 0.1, right: 0.9, bottom: 0.9 });
     presenter.settleStraighten(40);
     expect(edit.doc!.cropRight - edit.doc!.cropLeft).toBeLessThan(0.8);
 
@@ -272,7 +272,7 @@ describe('cropping to what the geometry left', () => {
    * every session that touched the slider took another bite.
    */
   test('gives it back after a reload, not the rectangle the straighten left', () => {
-    presenter.settleCrop({ left: 0, top: 0, right: 0.5, bottom: 0.5 });
+    presenter.crop.settleCrop({ left: 0, top: 0, right: 0.5, bottom: 0.5 });
     presenter.settleStraighten(40);
     const stored = edit.doc!;
     expect(stored.cropRight).toBeLessThan(0.5);

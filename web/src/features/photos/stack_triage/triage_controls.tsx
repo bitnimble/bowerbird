@@ -9,6 +9,7 @@ import { ShowSidebarButton } from '../../../ui/page';
 import { DRAGS_WINDOW } from '../../../ui/title_bar';
 import { Row } from '../../../ui/row';
 import { SegmentedControl } from '../../../ui/segmented_control';
+import { fileNameOf } from '../photos_store';
 import { PhotoDetailStrings } from '../viewer/photo_detail_page.strings';
 import { sideKeys, type Placed, type Verdict } from './stack_triage';
 import { StackTriageStrings } from './stack_triage_page.strings';
@@ -55,11 +56,9 @@ export function drawnAxis(store: { mode: TriageMode; placement: Placed | null })
 }
 
 export function nameOf(photo: PhotoSummary): string {
-  return photo.file_path?.split('/').pop() ?? photo.id;
+  return fileNameOf(photo.file_path, photo.id);
 }
 
-// The grid rendition, which is what a band already draws: a contact-sheet row
-// wants the thumbnail, where the session's own rendition is for judging.
 const Verdicts = observer(function Verdicts({ ready }: { ready: boolean }): JSX.Element {
   const store = useStackTriageStore();
   const { stackTriage, toasts } = usePresenters();

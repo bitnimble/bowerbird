@@ -405,19 +405,6 @@ pub(crate) const DEFOCUS_MIN_PER_BIN: usize = 200;
 /// points fit a line exactly and prove nothing about whether the profile is one.
 pub(crate) const DEFOCUS_MIN_BINS: usize = 3;
 
-/// **Longitudinal chromatic aberration, which no warp can fix.**
-///
-/// Lateral aberration is a magnification difference and comes out in the resample. This is
-/// the other one: the lens focuses red, green and blue at different distances, so at a
-/// hard edge one channel is sharp and another is not, and the difference reads as a purple
-/// or green rim. There is no geometry to undo - the channels are registered, one is simply
-/// blurrier.
-///
-/// So the correction is to subtract the part of the colour that *is* that blur difference,
-/// which `measure_defocus` has already measured for the whole frame. Linear, with no mask,
-/// no threshold and no notion of "enough": where the frame carries no focus difference the
-/// coefficient is zero and every pixel is left exactly as it was.
-
 /// How hard each stage works, 0 for a stage that does not run.
 ///
 /// The denoise is not here: it runs on the mosaic (`denoise::galosh`), before anything has

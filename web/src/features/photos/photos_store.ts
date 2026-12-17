@@ -1,9 +1,9 @@
-import { type PhotoSummary } from '../../../../src/schemas/photos';
+import { type PhotoSelection, type PhotoSummary } from '../../../../src/schemas/photos';
 import { type ViewerRendition } from '../../../../src/schemas/settings';
 import { type Rendition } from '../../../../src/services/processing/renditions/renditions';
 import { PathSegment, route } from '../../../../src/schemas/route';
 
-/** How many colours open stacks are told apart by before they repeat (`bandColour` in `photo_grid.tsx`). */
+/** How many colours open stacks are told apart by before they repeat (`BAND_COLOUR_STYLES` in `grid/photo_grid_styles.ts`). */
 export const BAND_COLOURS = 3;
 
 // Which collection the grid is showing. One store serves the library, shoot,
@@ -34,7 +34,20 @@ export function sourceKey(source: PhotoSource): string {
   }
 }
 
-/** Where a collection's own grid lives. */
+// The collection a selection's positions are into. The bin and the missing view
+// are the library plus a filter, so the server needs no scope of its own for
+// them (§18.3.3).
+export function scopeOf(source: PhotoSource): PhotoSelection['scope'] {
+  switch (source.kind) {
+    case 'shoot':
+      return { kind: 'shoot', id: source.shootId };
+    case 'album':
+      return { kind: 'album', id: source.albumId };
+    default:
+      return { kind: 'library', id: source.libraryId };
+  }
+}
+
 /**
  * Which library a collection belongs to, read off the collection rather than off a row: rows are a
  * sparse, evictable window. An album names none, spanning as many as its photos do.
@@ -48,6 +61,7 @@ export function libraryOfSource(
   return source.kind === 'shoot' ? shootLibrary(source.shootId) : undefined;
 }
 
+/** Where a collection's own grid lives. */
 export function collectionPath(source: PhotoSource): string {
   switch (source.kind) {
     case 'shoot':
@@ -87,6 +101,10 @@ export function isComposite(photo: PhotoStamps | null | undefined): boolean {
 /** Whether this row stands for several photographs and shows one of them. */
 export function isStack(photo: PhotoSummary): photo is PhotoSummary & { stack_id: string } {
   return photo.stack_id != null && photo.stack_size > 1;
+}
+
+export function fileNameOf(filePath: string | null | undefined, id: string): string {
+  return filePath?.split('/').pop() ?? id;
 }
 
 /** One cell of the grid or the filmstrip: a row by its position, or a member of an open band. */
@@ -162,8 +180,7 @@ export type PhotoStamps = Pick<PhotoSummary, 'tile_built_at' | 'renditions_built
 
 // Which generation of a file to ask the server for, by the stamp of whatever
 // produces its bytes: the import's tile pass for the grid, its rendition pass for
-// the viewer's two. Each moves only when its own file did, so rebuilding a
-// photo's renditions no longer re-fetches its grid tile.
+// the viewer's two. Each moves only when its own file did.
 //
 // The row carries both, so this is known for the frame on screen and for a
 // neighbour being warmed alike, it survives a reload, and every client agrees -

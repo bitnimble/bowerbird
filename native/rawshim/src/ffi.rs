@@ -1,11 +1,9 @@
 // The C surface TypeScript calls.
 //
-// Coarse on purpose, in two directions. One call per job rather than one per
-// operation, because the fit evaluates tens of candidates internally and exposing
-// its pieces would put the boundary back inside the loop this module exists to
-// close. And handles rather than pixels: every call here takes a `BbImage` the
-// library still owns and, where it produces an image, hands back another one. JS
-// passes a path in and gets a path or a handle out; the samples stay on this side.
+// Coarse on purpose: one call per job rather than one per operation, because the fit
+// evaluates tens of candidates internally and exposing its pieces would put the boundary
+// back inside the loop this module exists to close. JS passes a path or a JSON command in
+// and gets JSON or bytes back.
 
 use crate::job;
 use std::ffi::{CStr, c_char};
@@ -53,16 +51,13 @@ unsafe fn as_str<'a>(ptr: *const c_char) -> Option<&'a str> {
     unsafe { CStr::from_ptr(ptr) }.to_str().ok()
 }
 
-/// Runs one rendition job. The whole boundary, and the shape every other entry
-/// point is being moved to.
+/// Runs one rendition job.
 ///
 /// Command in, values out, and nothing else: `command` is UTF-8 JSON describing the
 /// job (`job::Job`), and the result is UTF-8 JSON written into a buffer the *caller*
 /// owns. No address this library allocated is ever handed over, so there is nothing
 /// for the other side to hold between calls, nothing to free, and no lifetime that
-/// depends on a convention. That is the difference from the handle API beside it:
-/// there, a decode's lifetime was a comment, and a `use-after-free` was expressible
-/// in a language that is supposed to make it impossible.
+/// depends on a convention.
 ///
 /// Returns the number of bytes the result needs. When that is larger than `out_cap`
 /// nothing has been written and the caller should call again with a buffer that
@@ -365,11 +360,7 @@ struct PrepareFailure {
 /// A header and a body in one buffer: the length, the header, padding to a word, then the samples.
 #[cfg(feature = "renditions")]
 fn frame(header: &[u8], samples: &[u16]) -> Vec<u8> {
-    let at = crate::edit::samples_at(header.len());
-    let mut out = Vec::with_capacity(at + samples.len() * 2);
-    out.extend_from_slice(&(header.len() as u32).to_le_bytes());
-    out.extend_from_slice(header);
-    out.resize(at, 0);
+    let mut out = crate::edit::framed_header(header, samples.len() * 2);
     out.extend_from_slice(bytemuck::cast_slice(samples));
     out
 }
@@ -742,8 +733,7 @@ struct DebugReply {
 ///
 /// The one call here that hands pixels over on purpose: its caller serves them to
 /// an HTTP response unchanged, so they are bytes bound for a socket rather than
-/// input to another image operation. Anything that goes on to decode the preview
-/// wants `bb_decode_embedded`, which keeps it on this side.
+/// input to another image operation.
 ///
 /// Returns the size written, the size needed where `out_cap` is too small, -1 on
 /// failure, or 0 where there is no preview to serve - which is not an error. That

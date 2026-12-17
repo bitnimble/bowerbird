@@ -169,14 +169,8 @@ export function avifToMp4(avif: Uint8Array): Uint8Array {
 }
 
 export function orientationOfAvif(avif: Uint8Array): 0 | 90 | 180 | 270 {
-  const view = new DataView(avif.buffer, avif.byteOffset, avif.byteLength);
-  const meta = findBox(view, 0, avif.byteLength, 'meta');
-  if (meta == null) throw new Error('not an AVIF: no meta box');
-  const children = meta.body + 4;
-  return orientationOfProperties(
-    view,
-    itemProperties(view, children, meta.end, primaryItem(view, children, meta.end)),
-  );
+  const { view, properties } = primaryProperties(avif);
+  return orientationOfProperties(view, properties);
 }
 
 /**
@@ -184,16 +178,7 @@ export function orientationOfAvif(avif: Uint8Array): 0 | 90 | 180 | 270 {
  * where the file states none, or states zero, which is the box's own word for unknown.
  */
 export function contentLightOfAvif(avif: Uint8Array): { maxCll: number; maxFall: number } | null {
-  const view = new DataView(avif.buffer, avif.byteOffset, avif.byteLength);
-  const meta = findBox(view, 0, avif.byteLength, 'meta');
-  if (meta == null) throw new Error('not an AVIF: no meta box');
-  const children = meta.body + 4;
-  const properties = itemProperties(
-    view,
-    children,
-    meta.end,
-    primaryItem(view, children, meta.end),
-  );
+  const { view, properties } = primaryProperties(avif);
   const clli = properties.find((property) => property.type === 'clli');
   if (clli == null || clli.end - clli.body < 4) return null;
   const maxCll = view.getUint16(clli.body);
@@ -278,6 +263,17 @@ async function replace(
 function restore(image: HTMLImageElement, video: HTMLVideoElement): void {
   if (video.isConnected) video.replaceWith(image);
   URL.revokeObjectURL(video.src);
+}
+
+function primaryProperties(avif: Uint8Array): { view: DataView; properties: Box[] } {
+  const view = new DataView(avif.buffer, avif.byteOffset, avif.byteLength);
+  const meta = findBox(view, 0, avif.byteLength, 'meta');
+  if (meta == null) throw new Error('not an AVIF: no meta box');
+  const children = meta.body + 4;
+  return {
+    view,
+    properties: itemProperties(view, children, meta.end, primaryItem(view, children, meta.end)),
+  };
 }
 
 function describe(avif: Uint8Array): Still {

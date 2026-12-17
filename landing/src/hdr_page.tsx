@@ -433,7 +433,7 @@ function RangeChart(): JSX.Element {
  * nothing to do with what the page is arguing. In the same place, one after the other,
  * there is nothing to hold it against.
  */
-function Swap({ scene, label, alt }: { scene: SceneName; label: string; alt: string }): JSX.Element {
+function Swap({ scene, title }: { scene: SceneName; title: string }): JSX.Element {
   // Eight bits first, because that is the picture the reader already has and the page is
   // about what it costs them. Opening on the HDR one asks them to notice an absence.
   const [hdr, setHdr] = useState(false);
@@ -442,17 +442,17 @@ function Swap({ scene, label, alt }: { scene: SceneName; label: string; alt: str
       type="button"
       {...stylex.props(styles.frame, focusRing.ring)}
       aria-pressed={hdr}
-      aria-label={HdrPageStrings.swapLabel(label, hdr)}
+      aria-label={HdrPageStrings.swapLabel(title, hdr)}
       onClick={() => setHdr((was) => !was)}
     >
       <img
         src={PHOTOS[scene].sdr}
-        alt={HdrPageStrings.sdrAlt(alt)}
+        alt={HdrPageStrings.sdrAlt(title)}
         {...stylex.props(styles.layer, styles.layerBase, !hdr && styles.layerUp)}
       />
       <HdrPicture
         source={hdrSource(scene)}
-        alt={HdrPageStrings.hdrAlt(alt)}
+        alt={HdrPageStrings.hdrAlt(title)}
         style={[styles.layer, styles.layerOver, hdr && styles.layerUp]}
       />
       <span {...stylex.props(styles.pill)} aria-hidden>
@@ -473,7 +473,7 @@ type Children = { children?: ReactNode };
 function Comparison({ scene, title }: { scene: SceneName; title: string }): JSX.Element {
   return (
     <figure {...stylex.props(styles.compare)}>
-      <Swap scene={scene} label={title} alt={title} />
+      <Swap scene={scene} title={title} />
       <figcaption {...stylex.props(styles.caption)}>
         <Text variant="mono">{HdrPageStrings.clickToSwitch()}</Text>
       </figcaption>

@@ -268,12 +268,8 @@ fn windowed(
         removal: crate::job::whole_removal(job),
     };
     let prepared = crate::tile::prepared(crate::tile::Source::Held(&held), &request)?;
-    let [left, top, kept_width, kept_height] = prepared.keep;
-    let mut samples = Vec::with_capacity(kept_width * kept_height * 3);
-    for row in top..top + kept_height {
-        let from = (row * prepared.width + left) * 3;
-        samples.extend_from_slice(&prepared.samples[from..from + kept_width * 3]);
-    }
+    let (samples, kept_width, kept_height) =
+        crate::job::keep_only(&prepared.samples, prepared.width, prepared.keep);
     let noise_fit = known.from_raw.noise;
     let defocus = known
         .from_render

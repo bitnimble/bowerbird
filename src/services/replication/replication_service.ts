@@ -62,13 +62,7 @@ export class ReplicationService {
     private readonly db: Database,
     private readonly locations: BlobLocations,
     private readonly now: () => number = Date.now,
-    /**
-     * What a photograph whose develop settings arrived is rebuilt through.
-     *
-     * Required, though most callers pass a no-op: defaulted, the omission reads as
-     * nothing at all, and what it means is an arriving edit that never repaints -
-     * a peer serving the frame as it was until something else happens to ask.
-     */
+    /** What a photograph whose develop settings arrived is rebuilt through. */
     private readonly edited: (photoIds: readonly string[]) => void = () => {},
     /**
      * That this library's peers are not what a page last read.

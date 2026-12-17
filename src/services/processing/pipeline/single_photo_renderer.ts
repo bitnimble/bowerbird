@@ -2,6 +2,7 @@ import { replaceFile } from '../../../utils/files';
 import { stagingPathFor } from '../../../utils/staging';
 import path from 'node:path';
 import { Logger } from '../../../logger';
+import type { RenditionSource } from '../../../schemas/common';
 import type { Job } from '../../../schemas/jobs';
 import type { LibraryConfiguration as Library } from '../../../schemas/libraries';
 import { EditDocSchema, type CameraTone, type Denoiser } from '../../../schemas/photo_edits';
@@ -21,7 +22,6 @@ import type {
   ProcessingMessage,
   Ran,
   RenditionJob,
-  RenditionSource,
   RenditionTarget,
   RenditionWritten,
 } from '../workers/processing_types';

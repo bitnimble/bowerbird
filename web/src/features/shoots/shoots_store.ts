@@ -30,17 +30,17 @@ function subtitleOf(shoot: Shoot, prefix: string): string {
   return hiddenShoot(shoot) ? CollectionListStrings.hiddenSubtitle(subtitle) : subtitle;
 }
 
-function basename(folderPath: string): string {
+export function basename(folderPath: string): string {
   return folderPath.slice(folderPath.lastIndexOf('/') + 1);
 }
 
-function parentOf(folderPath: string): string {
+export function parentOf(folderPath: string): string {
   const slash = folderPath.lastIndexOf('/');
   return slash < 0 ? '' : folderPath.slice(0, slash);
 }
 
 /** Every folder above this one, shallowest first. */
-function ancestorsOf(folderPath: string): string[] {
+export function ancestorsOf(folderPath: string): string[] {
   const found: string[] = [];
   let prefix = '';
   for (const segment of folderPath.split('/').slice(0, -1)) {
@@ -107,8 +107,8 @@ export class ShootsStore extends CollectionListStore<FolderRow> {
   @computed get knownFolders(): Set<string> {
     const folders = new Set<string>(this.shownFolders);
     for (const shoot of this.shownShoots) {
-      const segments = shoot.folder_path.split('/');
-      for (let i = 1; i <= segments.length; i++) folders.add(segments.slice(0, i).join('/'));
+      for (const ancestor of ancestorsOf(shoot.folder_path)) folders.add(ancestor);
+      folders.add(shoot.folder_path);
     }
     folders.delete('');
     return folders;

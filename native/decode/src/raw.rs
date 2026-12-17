@@ -134,21 +134,24 @@ pub fn upright_preview_rgb_with(
     want: Preview,
     decode: fn(&[u8], usize) -> Result<units::rgb::Rgb, String>,
 ) -> Option<units::rgb::Rgb> {
+    decode(&upright_jpeg(source, decoder, want)?, long_edge).ok()
+}
+
+fn upright_preview_of(source: &rawler::rawsource::RawSource, want: Preview) -> Option<Vec<u8>> {
+    let decoder = rawler::get_decoder(source).ok()?;
+    upright_jpeg(source, decoder.as_ref(), want).map(std::borrow::Cow::into_owned)
+}
+
+fn upright_jpeg<'a>(
+    source: &'a rawler::rawsource::RawSource,
+    decoder: &dyn rawler::decoders::Decoder,
+    want: Preview,
+) -> Option<std::borrow::Cow<'a, [u8]>> {
     let params = rawler::decoders::RawDecodeParams::default();
     let previews = decoder.preview_jpegs(source, &params).ok()?;
     let jpeg = chosen(&previews, want)?;
     let upright = upright_of(decoder, source, &params);
-    decode(&tagged(jpeg, upright)?, long_edge).ok()
-}
-
-fn upright_preview_of(source: &rawler::rawsource::RawSource, want: Preview) -> Option<Vec<u8>> {
-    let source = &source;
-    let decoder = rawler::get_decoder(source).ok()?;
-    let params = rawler::decoders::RawDecodeParams::default();
-    let previews = decoder.preview_jpegs(source, &params).ok()?;
-    let jpeg = chosen(&previews, want)?;
-    let upright = upright_of(decoder.as_ref(), &source, &params);
-    tagged(jpeg, upright).map(std::borrow::Cow::into_owned)
+    tagged(jpeg, upright)
 }
 
 /// `jpeg` carrying the RAW's turn in place of its own tag; as it is where the RAW names none.
@@ -161,21 +164,14 @@ fn tagged(
     upright: rawler::decoders::Orientation,
 ) -> Option<std::borrow::Cow<'_, [u8]>> {
     use rawler::decoders::Orientation as O;
+    if matches!(upright, O::Normal | O::Unknown) {
+        return Some(std::borrow::Cow::Borrowed(jpeg));
+    }
     // **Said in EXIF rather than performed on the pixels.** `jpeg::with_orientation` says why: the
     // turn costs a 60MP decode and re-encode on a full-resolution preview, and thirty-six bytes
     // carry it instead. Everything downstream reads it - a browser, a downloaded file, and
     // `jpeg::decode`, which applies the tag before it reduces.
-    let tag = match upright {
-        O::HorizontalFlip => 2,
-        O::Rotate180 => 3,
-        O::VerticalFlip => 4,
-        O::Transpose => 5,
-        O::Rotate90 => 6,
-        O::Transverse => 7,
-        O::Rotate270 => 8,
-        O::Normal | O::Unknown => return Some(std::borrow::Cow::Borrowed(jpeg)),
-    };
-    formats::jpeg::with_orientation(jpeg, tag).map(std::borrow::Cow::Owned)
+    formats::jpeg::with_orientation(jpeg, upright.to_u16()).map(std::borrow::Cow::Owned)
 }
 
 /// One tile of a photograph, decoding only the part of the file the tile needs.
@@ -641,21 +637,107 @@ impl RegionMosaic {
     }
 
     fn frame(&self, built: colour::resident::Resident) -> Frame {
-        Frame {
-            width: built.width,
-            height: built.height,
-            pixels: Pixels::Resident(built),
-            reduced: self.reduced(),
-            as_shot: self.as_shot,
-            noise: self.noise,
-            noise_left: self.noise_left,
-            // A tile's whole-frame statistics are the photograph's to provide, not this crop's.
-            dust: None,
-            matrix: Some(self.colour.matrix),
-            neutral_ceiling: neutral_ceiling_of(self.colour.ceiling),
-            wb_gains: self.colour.ceiling,
-            stated_white: None,
-        }
+        region_frame(
+            built,
+            self.reduced(),
+            self.as_shot,
+            self.noise,
+            self.noise_left,
+            self.colour,
+        )
+    }
+}
+
+/// A tile's region of the sensor.
+struct RegionCut {
+    left: usize,
+    top: usize,
+    width: usize,
+    height: usize,
+    /// The tile inside the region, which is where the margin grown around it ends.
+    crop: (usize, usize, usize, usize),
+}
+
+/// `tile`, a sensor rectangle inside the picture at `origin`, grown by `reach` and aligned so the
+/// pattern inside the region is the pattern the frame has. None where nothing of it is left.
+fn region_around(
+    tile: formats::orientation::Tile,
+    origin: (usize, usize),
+    reach: usize,
+    cfa: &mosaic::cfa::Cfa,
+    frame: (usize, usize),
+) -> Option<RegionCut> {
+    // **Down to the denoise's lattice, not merely to a CFA site**: the shrinkage lays its blocks
+    // from the region's own origin, so a window starting off that lattice shrinks every pixel
+    // against other blocks and stops being a piece of the frame. A whole CFA site is enough only to
+    // keep the colours right.
+    //
+    // Costs the few rows it can add to two sides, which are halo either way.
+    let (lattice_x, lattice_y) = denoise::galosh::lattice(cfa);
+    let (left, top) = (
+        (origin.0 + tile.left).saturating_sub(reach) / lattice_x * lattice_x,
+        (origin.1 + tile.top).saturating_sub(reach) / lattice_y * lattice_y,
+    );
+    // Both extents whole periods as well as both origins, because the denoise pairs samples into 2x2
+    // sites and refuses a region that does not. Trimmed rather than grown: the last column is halo,
+    // which is there to be eaten. A caller asking for an odd-sized tile is ordinary - the loupe
+    // rounds a span to whole pixels - so this is the common path rather than a guard against a
+    // strange request.
+    let (right, bottom) = cfa.aligned_end(
+        (left, top),
+        (
+            origin.0 + tile.left + tile.width + reach,
+            origin.1 + tile.top + tile.height + reach,
+        ),
+        frame,
+    );
+    if right <= left || bottom <= top {
+        return None;
+    }
+    let (width, height) = (right - left, bottom - top);
+    let inset = (origin.0 + tile.left - left, origin.1 + tile.top - top);
+    Some(RegionCut {
+        left,
+        top,
+        width,
+        height,
+        crop: (
+            inset.0,
+            inset.1,
+            tile.width.min(width - inset.0),
+            tile.height.min(height - inset.1),
+        ),
+    })
+}
+
+/// Whether a region demosaics at half size: where the caller asked, on a Bayer pattern, with the
+/// tile's inset on a whole site.
+fn halves_at(halve: bool, crop: (usize, usize, usize, usize), cfa: &mosaic::cfa::Cfa) -> bool {
+    halve && crop.0 % 2 == 0 && crop.1 % 2 == 0 && cfa.is_bayer()
+}
+
+fn region_frame(
+    built: colour::resident::Resident,
+    reduced: usize,
+    as_shot: Option<colour::white_balance::Illuminant>,
+    noise: Option<denoise::galosh::NoiseFit>,
+    noise_left: f32,
+    colour: mosaic::demosaic::Colour,
+) -> Frame {
+    Frame {
+        width: built.width,
+        height: built.height,
+        pixels: Pixels::Resident(built),
+        reduced,
+        as_shot,
+        noise,
+        noise_left,
+        // A tile's whole-frame statistics are the photograph's to provide, not this crop's.
+        dust: None,
+        matrix: Some(colour.matrix),
+        neutral_ceiling: neutral_ceiling_of(colour.ceiling),
+        wb_gains: colour.ceiling,
+        stated_white: None,
     }
 }
 
@@ -707,45 +789,23 @@ async fn region_mosaic(
     // Grown by what reads past the tile, and by the denoise's own window, then aligned so the
     // pattern inside the region is the pattern the frame has.
     //
-    // **Down to the denoise's lattice, not merely to a CFA site**: the shrinkage lays its blocks
-    // from the region's own origin, so a window starting off that lattice shrinks every pixel
-    // against other blocks and stops being a piece of the frame. A whole CFA site is enough only to
-    // keep the colours right.
-    //
-    // Costs the few rows it can add to two sides, which are halo either way.
-    //
     // The pattern off the dummy decode, which is the whole reason that decode happens before this:
     // the region's origin has to land on a whole period as well as on the shrinkage's grid, and
     // which period that is is the file's to say.
     let cfa = cfa_of(&shape)?;
     let halo = crate::tile_halo(halo);
     let reach = RCD_MARGIN + detailed_halo(gpu::device(), detail, &cfa, halo) + extra.raw();
-    let (lattice_x, lattice_y) = denoise::galosh::lattice(&cfa);
-    let (left, top) = (
-        (origin.0 + tile.left).saturating_sub(reach) / lattice_x * lattice_x,
-        (origin.1 + tile.top).saturating_sub(reach) / lattice_y * lattice_y,
-    );
-    // Both extents whole periods as well as both origins, because the denoise pairs samples into 2x2
-    // sites and refuses a region that does not. Trimmed rather than grown: the last column is halo,
-    // which is there to be eaten. A caller asking for an odd-sized tile is ordinary - the loupe
-    // rounds a span to whole pixels - so this is the common path rather than a guard against a
-    // strange request.
-    let (right, bottom) = cfa.aligned_end(
-        (left, top),
-        (
-            origin.0 + tile.left + tile.width + reach,
-            origin.1 + tile.top + tile.height + reach,
-        ),
-        (frame_w, frame_h),
-    );
-    if right <= left || bottom <= top {
-        return None;
-    }
-    let (span_w, span_h) = (right - left, bottom - top);
+    let RegionCut {
+        left,
+        top,
+        width: region_w,
+        height: region_h,
+        crop,
+    } = region_around(tile, origin, reach, &cfa, (frame_w, frame_h))?;
     // Wider again for the highlight field alone, which only the frame's own grid and reach make the
     // frame's (`highlight::reach`); the stages after it run over the region above.
     let (field_left, field_top, field_w, field_h) = match demosaiced {
-        Demosaiced::ByTheReference => (left, top, span_w, span_h),
+        Demosaiced::ByTheReference => (left, top, region_w, region_h),
         Demosaiced::Here => {
             let field_reach = mosaic::highlight::reach(&cfa);
             let grid = mosaic::highlight::grid(&cfa);
@@ -755,7 +815,7 @@ async fn region_mosaic(
             );
             let (field_right, field_bottom) = cfa.aligned_end(
                 (field_left, field_top),
-                (right + field_reach, bottom + field_reach),
+                (left + region_w + field_reach, top + region_h + field_reach),
                 (frame_w, frame_h),
             );
             (
@@ -794,7 +854,6 @@ async fn region_mosaic(
         }
         window
     };
-    let (region_w, region_h) = (right - left, bottom - top);
 
     let cfa = cfa_of(image)?;
     let gpu = gpu::device();
@@ -832,14 +891,6 @@ async fn region_mosaic(
     }
 
     let colour = colour_of(image)?;
-    // The tile's place inside the region, which is where the margin that was grown on ends.
-    let inset = (origin.0 + tile.left - left, origin.1 + tile.top - top);
-    let crop = (
-        inset.0,
-        inset.1,
-        tile.width.min(region_w - inset.0),
-        tile.height.min(region_h - inset.1),
-    );
     // **Halved where the caller asked for it, which is the same fork `decode_source` takes over a
     // whole frame** - one RGB pixel read straight off each 2x2 site rather than RCD interpolating
     // between them. It is the *demosaic* that goes, not the read and not the denoise: both of those
@@ -860,7 +911,7 @@ async fn region_mosaic(
     // computed a half is the wrong size rather than a smaller one. That route reports its factor
     // and is read; this one is predicted, so a 6x6 pattern takes the demosaic until `Scale` carries
     // a third variant - which needs the CFA's period to reach whoever builds the view.
-    let halving = halve && crop.0 % 2 == 0 && crop.1 % 2 == 0 && cfa.is_bayer();
+    let halving = halves_at(halve, crop, &cfa);
     let detail = detail.on_bayer(cfa.is_bayer());
     let (noise, noise_left) = denoise_over(
         gpu,
@@ -996,27 +1047,7 @@ fn uncached(_: &std::path::Path) -> std::io::Result<(Vec<u8>, usize)> {
     Err(std::io::Error::other("O_DIRECT is Linux's"))
 }
 
-/// The same decode, from bytes already in hand.
-///
-/// What preparing an edit needs: the server has read the file to hash it and hands the buffer
-/// straight on, so opening the path again would read it twice.
-pub fn decode_bytes(
-    bytes: &[u8],
-    detail: denoise::galosh::Detail,
-    at_least_long_edge: u32,
-    fit: denoise::galosh::Fit,
-    dust: denoise::dust::Wanted<'_>,
-) -> Option<Frame> {
-    blocking(decode_bytes_async(
-        bytes,
-        detail,
-        at_least_long_edge,
-        fit,
-        dust,
-    ))
-}
-
-/// The same, awaited, which is the only spelling a browser can take.
+/// [`decode_fitted`] from bytes in hand, awaited, which is the only spelling a browser can take.
 ///
 /// The chain's one readback is the demosaic's, and wgpu's WebGPU backend cannot be blocked for a
 /// map ([`gpu::read_back`]). Native drives this to completion without ever suspending, which
@@ -1953,29 +1984,13 @@ impl Held {
 
         let halo = crate::tile_halo(halo);
         let reach = RCD_MARGIN + detailed_halo(gpu, detail, &cfa, halo);
-        // **Down to the denoise's lattice, not merely to a CFA site.** The shrinkage lays its
-        // blocks from the region's own origin, so a window that starts off that lattice shrinks
-        // every pixel against other blocks and the band stops being the frame. Costs the few rows
-        // it can add to two sides, which are halo either way. See `region_mosaic`'s copy of this.
-        let (lattice_x, lattice_y) = denoise::galosh::lattice(&cfa);
-        let (left, top) = (
-            (origin.0 + tile.left).saturating_sub(reach) / lattice_x * lattice_x,
-            (origin.1 + tile.top).saturating_sub(reach) / lattice_y * lattice_y,
-        );
-        // Both extents whole periods as well as both origins: the denoise pairs samples into 2x2
-        // sites and refuses a region that does not.
-        let (right, bottom) = cfa.aligned_end(
-            (left, top),
-            (
-                origin.0 + tile.left + tile.width + reach,
-                origin.1 + tile.top + tile.height + reach,
-            ),
-            (frame_w, frame_h),
-        );
-        if right <= left || bottom <= top {
-            return None;
-        }
-        let (region_w, region_h) = (right - left, bottom - top);
+        let RegionCut {
+            left,
+            top,
+            width: region_w,
+            height: region_h,
+            crop: region_crop,
+        } = region_around(tile, origin, reach, &cfa, (frame_w, frame_h))?;
 
         // A window of the conditioned mosaic, which is a copy: the denoise writes where it reads,
         // and the photograph has to survive this band and the next.
@@ -1985,18 +2000,7 @@ impl Held {
         // bands either side of it.
         denoise::dust::apply(gpu?, &mosaic, &dust, (left, top));
 
-        let inset = (origin.0 + tile.left - left, origin.1 + tile.top - top);
-        let region_crop = (
-            inset.0,
-            inset.1,
-            tile.width.min(region_w - inset.0),
-            tile.height.min(region_h - inset.1),
-        );
-        let reduced = match scale.halves()
-            && region_crop.0 % 2 == 0
-            && region_crop.1 % 2 == 0
-            && cfa.is_bayer()
-        {
+        let reduced = match halves_at(scale.halves(), region_crop, &cfa) {
             true => 2,
             false => 1,
         };
@@ -2028,22 +2032,9 @@ impl Held {
         .await;
         drop(mosaic);
         let built = built?;
-        Some(Frame {
-            width: built.width,
-            height: built.height,
-            pixels: Pixels::Resident(built),
-            reduced,
-            as_shot,
-            noise,
-            noise_left,
-            // A window is handed the photograph's list rather than finding one, and its sigma for
-            // the same reason.
-            dust: None,
-            matrix: Some(colour.matrix),
-            neutral_ceiling: neutral_ceiling_of(colour.ceiling),
-            wb_gains: colour.ceiling,
-            stated_white: None,
-        })
+        Some(region_frame(
+            built, reduced, as_shot, noise, noise_left, colour,
+        ))
     }
 
     /// The frame this mosaic makes at this Detail, filtering a *copy* so this stays pristine.
@@ -3333,7 +3324,7 @@ fn colour_of(image: &rawler::RawImage) -> Option<mosaic::demosaic::Colour> {
 
 /// The lowest of those, which is [`crate::frame::Frame::neutral_ceiling`]: the level a neutral
 /// clips at, since it clips as soon as any one of its channels does.
-fn neutral_ceiling_of(ceiling: [f32; 3]) -> f32 {
+pub(crate) fn neutral_ceiling_of(ceiling: [f32; 3]) -> f32 {
     ceiling.iter().copied().fold(f32::INFINITY, f32::min)
 }
 

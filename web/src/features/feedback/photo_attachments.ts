@@ -19,6 +19,10 @@ export interface PhotoChoice {
 /** Sentry refuses a request over 40MB outright, with a 413 and no event (DESIGN §18.8). */
 export const REQUEST_CEILING = 40 * 1024 * 1024;
 
+export function attachedBytes(parts: readonly Attached[]): number {
+  return parts.reduce((total, part) => total + part.data.byteLength, 0);
+}
+
 /**
  * Whether the original could ride along at all, which is what greys the control out.
  *
@@ -83,7 +87,7 @@ export async function attachmentsFor({ photo, raw, strip }: PhotoChoice): Promis
     // Weighed against what the pictures actually came to, and before the fetch rather than
     // after it: the alternative is pulling tens of megabytes across to refuse the report that
     // was holding them. `rawFits` cannot ask this - it runs before there is anything to weigh.
-    const carried = attached.reduce((total, part) => total + part.data.byteLength, 0);
+    const carried = attachedBytes(attached);
     if (carried + (photo.file_size ?? 0) > REQUEST_CEILING) throw new ReportTooLarge();
     const original = await photosApi.attachment(photo.id, 'original', strip);
     attached.push({

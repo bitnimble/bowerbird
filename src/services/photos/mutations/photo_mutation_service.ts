@@ -12,17 +12,10 @@ import type { LibrariesRepository } from '../../libraries/libraries_repository';
 import type { WriteGrants } from '../../libraries/write_grants';
 import { libraryMutex } from '../../sync/coordination/library_mutex';
 import type { PhotoStateRepository } from './photo_state_repository';
-import type {
-  BasicPhoto,
-  DeletedPhoto,
-  PhotoPathsRepository,
-} from '../paths/photo_paths_repository';
+import type { PhotoPathsRepository } from '../paths/photo_paths_repository';
 import type { PhotoReadService } from '../listing/photo_read_service';
 import { inChunks } from '../photo_batches';
 import { photoLog as log } from '../photo_service_log';
-
-// Ids per `WHERE id IN (...)`, well under SQLite's variable limit.
-export const ID_CHUNK = 500;
 
 // Photos whose Bin moves are committed together. Small enough that a crash
 // between the moves and the commit leaves a bounded mess to roll back, large
@@ -74,7 +67,11 @@ export class PhotoMutationService {
   async delete(photoIds: string[], batch?: string): Promise<void> {
     const failures: string[] = [];
     let deleted = 0;
-    for (const [libraryId, photos] of this.byLibrary(this.photoPaths.withLinkedPhotos(photoIds))) {
+    const photosByLibrary = Map.groupBy(
+      this.photoPaths.getBasicByIds(this.photoPaths.withLinkedPhotos(photoIds)),
+      (photo) => photo.library_id,
+    );
+    for (const [libraryId, photos] of photosByLibrary) {
       // Re-read inside the mutex, not before it: `bin_name` can be renamed now
       // (§4.1), and a queued bin move resuming with a stale name would recreate
       // the old folder and land its RAWs where the bin channel never walks.
@@ -193,21 +190,6 @@ export class PhotoMutationService {
       );
     }
   }
-  // The photos to act on, grouped by the library whose lock and Bin they share.
-  // One query per chunk of ids rather than a detail payload each: `delete` needs
-  // four columns, and `getById` is a join plus a second query for album
-  // membership it never looks at.
-  private byLibrary(photoIds: string[]): Map<string, BasicPhoto[]> {
-    const grouped = new Map<string, BasicPhoto[]>();
-    for (const chunk of inChunks(photoIds, ID_CHUNK)) {
-      for (const photo of this.photoPaths.getBasicByIds(chunk)) {
-        const known = grouped.get(photo.library_id);
-        if (known == null) grouped.set(photo.library_id, [photo]);
-        else known.push(photo);
-      }
-    }
-    return grouped;
-  }
   // Undo of delete: clear is_deleted, and where the file is inside the bin, move
   // it back to exactly where it was (§12.3). Shoot and album membership are
   // untouched by delete, so they need no restoring.
@@ -222,7 +204,10 @@ export class PhotoMutationService {
   async restore(photoIds: string[]): Promise<void> {
     const failures: string[] = [];
     let restored = 0;
-    const byLibrary = this.deletedByLibrary(this.photoPaths.withLinkedPhotos(photoIds));
+    const byLibrary = Map.groupBy(
+      this.photoPaths.getDeletedByIds(this.photoPaths.withLinkedPhotos(photoIds)),
+      (photo) => photo.library_id,
+    );
 
     // Every row's position is tested before any of them is restored, and across
     // every library the batch spans rather than one at a time: an undo is stamped
@@ -342,16 +327,5 @@ export class PhotoMutationService {
     return (
       filePath != null && library.bin_name != null && shootContains(library.bin_name, filePath)
     );
-  }
-  private deletedByLibrary(photoIds: string[]): Map<string, DeletedPhoto[]> {
-    const grouped = new Map<string, DeletedPhoto[]>();
-    for (const chunk of inChunks(photoIds, ID_CHUNK)) {
-      for (const photo of this.photoPaths.getDeletedByIds(chunk)) {
-        const known = grouped.get(photo.library_id);
-        if (known == null) grouped.set(photo.library_id, [photo]);
-        else known.push(photo);
-      }
-    }
-    return grouped;
   }
 }

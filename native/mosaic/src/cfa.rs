@@ -1,10 +1,10 @@
 //! Which colour each photosite carries, as a period rather than as a 2x2.
 //!
-//! **Every stage below this once took `[u32; 4]` and asked `(row & 1, col & 1)` for a colour.** That
-//! is true of every Bayer sensor and of nothing else: Fuji's X-Trans repeats over 6x6, with 20 greens
-//! to 8 reds and 8 blues, and no 2x2 of it contains one of each colour. So the pattern travels as its
-//! own period and its own colours, and the arithmetic a reader used to spell for itself - the
-//! modulo, the count of a colour, whether a 2x2 exists at all - is here once.
+//! **`(row & 1, col & 1)` names a photosite's colour on a Bayer sensor and on nothing else.**
+//! Fuji's X-Trans repeats over 6x6, with 20 greens to 8 reds and 8 blues, and no 2x2 of it
+//! contains one of each colour. So the pattern travels as its own period and its own colours, and
+//! the arithmetic a reader needs - the modulo, the count of a colour, whether a 2x2 exists at
+//! all - is here once.
 //!
 //! A shader reads [`Cfa::shape`], which is `mosaic.slang`'s group 0 and the one description of a
 //! pattern both demosaics share.

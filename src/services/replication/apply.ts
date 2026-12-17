@@ -10,7 +10,7 @@ import { foldLabel, labelNamedAlike } from './repair';
 import { observeStamp, stamp as stampFor } from './stamps';
 import type { Cell, Change, LiveChange, Tombstone } from '../../schemas/replication';
 import { keyPartsOf, parseable, whereKey, whereSidecar } from './stream';
-import { forgetCascade, shootsBelow, tombstone, unbury } from './tombstones';
+import { forgetCascade, graveOf, shootsBelow, tombstone, unbury } from './tombstones';
 import { shareAcrossLinks } from '../photos/links/linked_photos';
 
 // Merging what arrived into what is here (docs/replication.md §5).
@@ -24,10 +24,7 @@ import { shareAcrossLinks } from '../photos/links/linked_photos';
 // names it. Pages arrive in stamp order, which respects causality on the peer
 // that wrote them but says nothing about a receiver that holds only some of it.
 // Every kind, and the compiler says so: a `Record` keyed by the union means a kind
-// added to `REPLICATED_ENTITIES` and forgotten here will not build. Left off a
-// list, it sorted at `indexOf` -1 - ahead of `library`, ahead of everything - and
-// the first such kind with a parent would have deferred every session, for ever,
-// with nothing to see. `folder_rule` and `blob_location` were both off it.
+// added to `REPLICATED_ENTITIES` and forgotten here will not build.
 const ORDER: Record<ReplicatedKind, number> = {
   library: 0,
   shoot: 1,
@@ -164,8 +161,7 @@ function unclaimed(change: Change): string[] {
  * stack routinely arrives pages before the additions that keep it whole. Asked
  * mid-session, a peer dissolves a stack whose other members are still coming, then
  * refuses them when they land, while the peer that had them all along dissolves
- * nothing: the two never agree again. That is what two earlier attempts at this
- * rule got wrong.
+ * nothing: the two never agree again.
  *
  * Only stacks a membership has actually *left*, which the graves say: a stack that
  * is small because nobody has sent its members yet has none. What this writes is an
@@ -452,7 +448,7 @@ function applyRow(
     // deleted. Only the second has a tombstone, and only a unit written after it
     // may bring the row back.
     if (entity.updateOnly || buried(db, libraryId, entity, change)) return;
-    insert(db, libraryId, entity, change, row, stamps);
+    insert(db, libraryId, entity, change);
     return;
   }
 
@@ -618,9 +614,8 @@ function insert(
   libraryId: string,
   entity: ReplicatedEntity,
   change: LiveChange,
-  row: Record<string, Cell>,
-  stamps: Record<string, string>,
 ): void {
+  const { row, stamps } = change;
   const columns: string[] = [];
   const values: Cell[] = [];
   // Checked rather than assumed, because SQLite will not check it for us: a TEXT
@@ -801,16 +796,6 @@ function newestUnit(change: LiveChange): string {
   let newest = '';
   for (const stamp of Object.values(change.stamps)) if (stamp > newest) newest = stamp;
   return newest;
-}
-
-/** The stamp this peer buried a row at, or null if it never buried one. */
-function graveOf(db: Database, libraryId: string, kind: string, rowId: string): string | null {
-  const grave = db
-    .query(
-      'SELECT stamp FROM replication_log WHERE library_id = ? AND entity = ? AND row_id = ? AND deleted = 1',
-    )
-    .get(libraryId, kind, rowId) as { stamp: string } | null;
-  return grave?.stamp ?? null;
 }
 
 /** Takes every stamp in a page into account, so nothing minted here sorts below it. */

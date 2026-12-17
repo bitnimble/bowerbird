@@ -190,9 +190,7 @@ fn columns(planes: &Planes<'_>) -> usize {
 fn gains_of(gpu: &'static gpu::Gpu, falloff: Option<(f64, f64)>) -> gpu::Buffer {
     let contents: Vec<u8> = match falloff {
         None => vec![0u8; 4],
-        Some((a, b)) => (0..=u8::MAX)
-            .flat_map(|r| (geometry::lens::falloff(a, b, r) as f32).to_ne_bytes())
-            .collect(),
+        Some((a, b)) => crate::hdr::falloff_words(a, b),
     };
     gpu.own_buffer_init(&wgpu::util::BufferInitDescriptor {
         label: Some("fit wide gains"),
@@ -357,12 +355,7 @@ pub async fn gather(
     let mut recording = gpu.record();
     recording.holding(found);
     recording.holding(&admitted.on_device);
-    let idle = recording.buffer(&wgpu::BufferDescriptor {
-        label: Some("unused"),
-        size: 4,
-        usage: storage,
-        mapped_at_creation: false,
-    });
+    let idle = crate::hdr::unused_buffer(&mut recording);
     let push = recording.init(&wgpu::util::BufferInitDescriptor {
         label: Some("fit_wide push"),
         contents: bytemuck::bytes_of(&block(planes, 1, count)),

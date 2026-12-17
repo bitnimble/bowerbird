@@ -202,12 +202,15 @@ async function treeBytes(target: string): Promise<number> {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// Fixed and short: `setInterval` clamps a delay past 2^31-1 ms (about 25 days) to 1ms.
+const DUE_CHECK_MS = 60 * 60 * 1000;
 
-// Runs the sweep on a fixed interval. Not at startup: a restart is not evidence
-// that anything was orphaned, and in development that would mean sweeping on
-// every reload. Disabled when `everyDays` is 0.
+// Runs the sweep every `everyDays` days, counted from `start`. Not at startup: a
+// restart is not evidence that anything was orphaned, and in development that
+// would mean sweeping on every reload. Disabled when `everyDays` is 0.
 export class ScheduledPrune {
   private timer: ReturnType<typeof setInterval> | null = null;
+  private dueAt = 0;
   private running = false;
 
   constructor(
@@ -217,7 +220,8 @@ export class ScheduledPrune {
 
   start(): void {
     if (!(this.everyDays > 0) || this.timer != null) return;
-    this.timer = setInterval(() => void this.fire(), this.everyDays * DAY_MS);
+    this.dueAt = Date.now() + this.everyDays * DAY_MS;
+    this.timer = setInterval(() => void this.fire(), DUE_CHECK_MS);
     log.info('orphaned-file sweep scheduled', { everyDays: this.everyDays });
   }
 
@@ -237,7 +241,9 @@ export class ScheduledPrune {
   }
 
   private async fire(): Promise<void> {
-    if (this.running) return; // a sweep of a huge library could outlast the interval
+    if (this.running) return; // a sweep of a huge library could outlast the check
+    if (Date.now() < this.dueAt) return;
+    this.dueAt = Date.now() + this.everyDays * DAY_MS;
     this.running = true;
     const startedAt = Date.now();
     try {

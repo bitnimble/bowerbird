@@ -1945,7 +1945,7 @@ impl Moments {
     }
 }
 
-/// The ridges tried, log-spaced around the fixed one this replaced, most damped first
+/// The ridges tried, log-spaced, most damped first
 /// so that a frame which cannot choose between them keeps the safe end.
 const RIDGE_CANDIDATES: [f64; 6] = [0.15, 0.05, 0.02, 0.008, 0.002, 0.0005];
 
@@ -1954,37 +1954,6 @@ const RIDGE_CANDIDATES: [f64; 6] = [0.15, 0.05, 0.02, 0.008, 0.002, 0.0005];
 /// picture and cheap enough to ask of seven candidates a round.
 pub(crate) const FRAME_STRIDE: usize = 4;
 
-/// The matrix, at the least damping this frame can support.
-///
-/// A fixed ridge cannot serve both ends of what arrives here. Damping exists because a
-/// frame whose colours all sit near the grey axis cannot constrain nine free parameters;
-/// but held at the value such a frame needs, a frame that *can* constrain one does not
-/// get it - IMG_8789 has saturated grass and saturated browns, its camera scales green
-/// by 0.884 on the one and 0.690 on the other, only the off-diagonals can say that, and
-/// damped to near-identity they cannot. The dogs come out olive however the pairs are
-/// weighted.
-///
-/// So the frame chooses, on the sum of two scores. The pairs are asked with the same hue
-/// balance the fit uses, because that is the question the balance exists to ask - an even
-/// score lets 120k pairs of lawn outvote 16k of dog and picks the ridge that suits grass.
-/// The picture is asked evenly, because a picture is seen by area, and on some frames the
-/// pairs are not a sample of it at all: `FRAME` in `fit_pairs.slang` carries that argument
-/// and the set it selects. IMG_9808 is why the picture has a voice - sky and snow, no colour
-/// spread to pin nine parameters down, and the least damped candidate came back with a blue
-/// row of `[-0.285, -0.334, 1.619]` that reads as an improvement hue-balanced while the
-/// hillside renders acid yellow-green and the frame's own deltaE doubles.
-///
-/// **A sum, not a veto.** Refusing any candidate more than a margin worse on the picture and
-/// falling to the next rung is a cliff: a frame a hair past the margin loses the whole
-/// matrix, and the rung it lands on may be the identity, which is a different photograph.
-/// Summed, the picture's loss is weighed against the pairs' gain in the same units, and what
-/// the choice does as a frame drifts is drift with it. Each score's [`harm`] against the
-/// identity's joins the sum, so no one class of colour pays for the rest.
-///
-/// The residual the solve itself minimises was tried for this and is close to useless:
-/// it is the quantity every candidate is optimising, in a space where a wild matrix
-/// looks fine, and on a near-neutral frame all of them score it identically to the last
-/// bit so the choice fell to list order.
 /// The candidates the moments of the pairs `toned` holds offer, or only the identity where they
 /// are empty.
 ///
@@ -2029,6 +1998,37 @@ async fn ridge_candidates(
     Some(std::iter::once(IDENTITY).chain(ridged).collect())
 }
 
+/// The matrix, at the least damping this frame can support.
+///
+/// A fixed ridge cannot serve both ends of what arrives here. Damping exists because a
+/// frame whose colours all sit near the grey axis cannot constrain nine free parameters;
+/// but held at the value such a frame needs, a frame that *can* constrain one does not
+/// get it - IMG_8789 has saturated grass and saturated browns, its camera scales green
+/// by 0.884 on the one and 0.690 on the other, only the off-diagonals can say that, and
+/// damped to near-identity they cannot. The dogs come out olive however the pairs are
+/// weighted.
+///
+/// So the frame chooses, on the sum of two scores. The pairs are asked with the same hue
+/// balance the fit uses, because that is the question the balance exists to ask - an even
+/// score lets 120k pairs of lawn outvote 16k of dog and picks the ridge that suits grass.
+/// The picture is asked evenly, because a picture is seen by area, and on some frames the
+/// pairs are not a sample of it at all: `FRAME` in `fit_pairs.slang` carries that argument
+/// and the set it selects. IMG_9808 is why the picture has a voice - sky and snow, no colour
+/// spread to pin nine parameters down, and the least damped candidate came back with a blue
+/// row of `[-0.285, -0.334, 1.619]` that reads as an improvement hue-balanced while the
+/// hillside renders acid yellow-green and the frame's own deltaE doubles.
+///
+/// **A sum, not a veto.** Refusing any candidate more than a margin worse on the picture and
+/// falling to the next rung is a cliff: a frame a hair past the margin loses the whole
+/// matrix, and the rung it lands on may be the identity, which is a different photograph.
+/// Summed, the picture's loss is weighed against the pairs' gain in the same units, and what
+/// the choice does as a frame drifts is drift with it. Each score's [`harm`] against the
+/// identity's joins the sum, so no one class of colour pays for the rest.
+///
+/// The residual the solve itself minimises was tried for this and is close to useless:
+/// it is the quantity every candidate is optimising, in a space where a wild matrix
+/// looks fine, and on a near-neutral frame all of them score it identically to the last
+/// bit so the choice fell to list order.
 fn fitted_matrix(
     matrices: &[[[f64; 3]; 3]],
     scores: &[Score],
@@ -3048,13 +3048,19 @@ pub(crate) fn stats_device(gpu: &'static gpu::Gpu) -> &'static Kernel {
 /// Built per call rather than held in a `static`: `wgpu::Buffer` is neither `Send` nor `Sync` on
 /// wasm, where it carries the `Rc` its map state lives behind, so a `static` of one refuses to
 /// compile for the browser at all.
-fn unused_buffer(recording: &mut gpu::Recording<'_>) -> gpu::Buffer {
+pub(crate) fn unused_buffer(recording: &mut gpu::Recording<'_>) -> gpu::Buffer {
     recording.buffer(&wgpu::BufferDescriptor {
         label: Some("unused"),
         size: 4,
         usage: wgpu::BufferUsages::STORAGE,
         mapped_at_creation: false,
     })
+}
+
+pub(crate) fn falloff_words(a: f64, b: f64) -> Vec<u8> {
+    (0..=u8::MAX)
+        .flat_map(|r| (geometry::lens::falloff(a, b, r) as f32).to_ne_bytes())
+        .collect()
 }
 
 /// Interleaved samples as the f32 RGB `fit_warp.slang` reads.
@@ -3111,18 +3117,22 @@ async fn plane_read(
     width: usize,
     height: usize,
 ) -> Option<Plane> {
-    let data = gpu::read_back(gpu, staging, |mapped| {
-        mapped
-            .par_chunks_exact(4)
-            .map(|word| f64::from(f32::from_ne_bytes([word[0], word[1], word[2], word[3]])))
-            .collect::<Vec<f64>>()
-    })
-    .await?;
+    let data = read_floats(gpu, staging).await?;
     Some(Plane {
         width,
         height,
         data,
     })
+}
+
+pub(crate) async fn read_floats(gpu: &'static gpu::Gpu, staging: &gpu::Buffer) -> Option<Vec<f64>> {
+    gpu::read_back(gpu, staging, |mapped| {
+        mapped
+            .par_chunks_exact(4)
+            .map(|word| f64::from(f32::from_ne_bytes([word[0], word[1], word[2], word[3]])))
+            .collect::<Vec<f64>>()
+    })
+    .await
 }
 
 /// What one `fit_warp.slang` dispatch makes of its source.
@@ -3188,21 +3198,11 @@ impl Shaping {
         };
         let (kernel, table, (source_binding, table_binding), warping, luma) = match shape {
             Shape::Warp { lens, luma, .. } => {
-                let tables = geometry::lens::ratio_tables(
-                    lens.distortion.as_deref().unwrap_or_default(),
-                    lens.crop,
-                    &lens.channels(),
+                let ratios = render::base::float_storage(
+                    recording,
+                    "fit warp ratios",
+                    &render::base::ratio_tables(lens),
                 );
-                let contents: Vec<u8> = tables
-                    .iter()
-                    .flatten()
-                    .flat_map(|v| (*v as f32).to_ne_bytes())
-                    .collect();
-                let ratios = recording.init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("fit warp ratios"),
-                    contents: &contents,
-                    usage: wgpu::BufferUsages::STORAGE,
-                });
                 // `moves_pixels` so a lens carrying a scale and no spline still warps, and a
                 // source held larger than the grid is gathered down whatever the lens does.
                 let moves = lens.tca.is_some()
@@ -3222,9 +3222,7 @@ impl Shaping {
                 // geometry search's own table is, so the shader looks up rather than evaluates.
                 let table = match finish {
                     Finish::Falloff((a, b)) => {
-                        let gains: Vec<u8> = (0..=u8::MAX)
-                            .flat_map(|r| (geometry::lens::falloff(a, b, r) as f32).to_ne_bytes())
-                            .collect();
+                        let gains = falloff_words(a, b);
                         recording.init(&wgpu::util::BufferInitDescriptor {
                             label: Some("fit falloff gains"),
                             contents: &gains,
@@ -4042,9 +4040,7 @@ fn sampled_at_found(
     let gains = match falloff {
         None => unused_buffer(&mut recording),
         Some((a, b)) => {
-            let contents: Vec<u8> = (0..=u8::MAX)
-                .flat_map(|r| (geometry::lens::falloff(a, b, r) as f32).to_ne_bytes())
-                .collect();
+            let contents = falloff_words(a, b);
             recording.init(&wgpu::util::BufferInitDescriptor {
                 label: Some("fit register gains"),
                 contents: &contents,
@@ -4184,13 +4180,7 @@ async fn neighbourhood_plane(
     let plane = DevicePlane::luma_of(gpu, &mut recording, &blurred.buffer, width, height);
     let out = staged(&mut recording, &plane.buffer, width * height);
     recording.submit();
-    let of = gpu::read_back(gpu, &out, |mapped| {
-        mapped
-            .par_chunks_exact(4)
-            .map(|word| f64::from(f32::from_ne_bytes([word[0], word[1], word[2], word[3]])))
-            .collect::<Vec<f64>>()
-    })
-    .await?;
+    let of = read_floats(gpu, &out).await?;
     Some(Neighbourhood {
         buffer: plane.buffer,
         of,
@@ -6190,10 +6180,7 @@ impl Settling {
                 held.then_some([x as i32, y as i32])
             })
             .collect();
-        let coordinates: Vec<u8> = asked
-            .iter()
-            .flat_map(|p| [p[0].to_ne_bytes(), p[1].to_ne_bytes()].concat())
-            .collect();
+        let coordinates = point_words(&asked);
         let points = gpu.own_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("fit warp points"),
             contents: &coordinates,

@@ -6,6 +6,8 @@ import { canvasOf, type StoredRecipe } from '../../../schemas/recipes';
 /** A worker prepares are run on, one at a time, held open across a reader's session. */
 export interface PrepareWorker {
   run: (ask: PrepareAsk) => Promise<Uint8Array>;
+  /** Whether its thread is gone, after which every prepare it is given is refused. */
+  crashed: () => boolean;
   close: () => void;
 }
 
@@ -242,6 +244,7 @@ export function openPrepareWorker(): PrepareWorker {
       );
       return answer;
     },
+    crashed: () => crashed != null,
     close: () => worker.terminate(),
   };
 }

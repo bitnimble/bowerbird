@@ -27,4 +27,6 @@ export const RawEditStageStrings = {
     }
   },
   couldNotShow: () => "We couldn't show this photo. Open it again to retry.",
+  noWebGpu: () => 'this browser has no WebGPU, which the editor now needs',
+  stageNotMounted: () => 'the stage was not mounted before the RAW arrived',
 };

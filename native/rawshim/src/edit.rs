@@ -241,6 +241,16 @@ pub fn samples_at(header_len: usize) -> usize {
     4 + header_len.next_multiple_of(4)
 }
 
+/// A framed picture up to its samples, with room for `body_len` bytes of them.
+pub fn framed_header(header: &[u8], body_len: usize) -> Vec<u8> {
+    let at = samples_at(header.len());
+    let mut out = Vec::with_capacity(at + body_len);
+    out.extend_from_slice(&(header.len() as u32).to_le_bytes());
+    out.extend_from_slice(header);
+    out.resize(at, 0);
+    out
+}
+
 /// Decodes, prepares, fits and warps, leaving the frame a tick can grade from.
 ///
 /// Prepare once to measure the levels, fit the match from the embedded JPEG, then rebuild
@@ -570,9 +580,6 @@ pub async fn from_frame(
                 // one was on file, and otherwise the chain's to read for itself.
                 defocus: defringe,
                 photo_analysis: Some(handed),
-                // Handed down with it: `handed` carries the field as whatever this build could
-                // write, and where that is a picture this build cannot read back, the cells the
-                // host decoded are the only copy of it there is.
                 // The editor is handed the photograph at the size it asked the decode for, and the
                 // decode has already halved it if it was going to.
                 scale: decode::view::Scale::Full,
@@ -600,8 +607,7 @@ pub async fn from_frame(
             window.defocus,
             dust,
             mosaic,
-        )
-        .await;
+        );
         lap("noise measure, header");
         Ok(Opened {
             frame: resident,
@@ -677,7 +683,7 @@ struct Framed {
     levels: colour::tone::Levels,
 }
 
-async fn payload(
+fn payload(
     prepared: Framed,
     matched: Option<&fit::hdr::HdrMatch>,
     as_shot: Option<colour::white_balance::Illuminant>,

@@ -179,10 +179,7 @@ export function stripCellWidth(height: number): number {
  * and so never shares a line - it sits between one line and the next, and the tiles
  * either side pack exactly as they would without it.
  *
- * What it buys is where a band goes: at the end of the line its stack's tile sits
- * on rather than directly after that tile, which cut the line short and handed
- * its free space to the tiles left on it - a stack opened at the start of a line
- * was stretched across the whole grid, and its neighbours pushed below the band.
+ * What it buys is where a band goes: at the end of the line its stack's tile sits on.
  */
 export function masonryLineStarts(
   ratios: readonly number[],

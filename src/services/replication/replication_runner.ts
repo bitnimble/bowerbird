@@ -194,8 +194,7 @@ export class ReplicationRunner {
     // the server, whose paired rows carry no address (§6.4) - takes changes by
     // push, and a push queues file moves and leaves graves without collecting
     // either: `receive` applies, and the drain and the sweep below are the only
-    // things that finish the job. Returning here left the server's replication log
-    // growing forever and its photographs at the paths they were moved off.
+    // things that finish the job.
     const peers = reachablePeers(this.db, libraryId);
     const owner = newId();
     if (!this.locks.acquire(libraryId, owner)) {

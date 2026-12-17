@@ -304,8 +304,8 @@ function gradeOf(settings: Settings): LocalOpen['grade'] {
 /**
  * Everything a re-prepare is a function of, as this document sets it.
  *
- * Exported for the test that holds the defaults below against `EditDocSchema`'s, which is the only
- * place the two copies meet.
+ * Its defaults are held against `EditDocSchema`'s in `raw_edit_presenter.test.ts`, the only place
+ * the two copies meet.
  */
 export function prepareOf(
   doc: EditDoc | undefined,

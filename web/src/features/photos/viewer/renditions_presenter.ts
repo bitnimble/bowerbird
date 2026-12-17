@@ -20,7 +20,7 @@ export class RenditionsPresenter {
     private readonly refreshDetail: (activity?: RequestActivity) => Promise<void>,
     private readonly fail: (error: unknown) => void,
     private readonly isCurrent: (photoId: string) => boolean,
-    private readonly localRenderFor: (photoId: string) => () => () => void = () => () => () => {},
+    private readonly localRenderFor: (photoId: string) => () => () => void,
   ) {}
 
   // This photo's render, made again from the RAW rather than served from the file

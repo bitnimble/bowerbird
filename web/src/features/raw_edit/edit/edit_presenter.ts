@@ -92,17 +92,11 @@ export class EditPresenter {
   }
 
   /**
-   * The exposure the slider is at, while it moves.
+   * Any parameter, while its control moves. The exposure is the one with a shader behind it today.
    *
    * Local only. A pointer emits far more positions than anything should be asked to
    * store, and the undo stack would be four hundred entries for one drag.
    */
-  @action.bound
-  previewExposure(ev: number): void {
-    this.preview({ exposure: ev });
-  }
-
-  /** Any parameter, while its control moves. The exposure is the one with a shader behind it today. */
   @action.bound
   preview(patch: Partial<EditDoc>): void {
     const next = this.write(patch);
@@ -172,13 +166,6 @@ export class EditPresenter {
    * This is the commit seam. A drag is one history entry because only this end of it
    * reaches the server.
    */
-  @action.bound
-  settleExposure(ev: number): void {
-    this.preview({ exposure: ev });
-    void this.commit();
-  }
-
-  /** As above, for a control that is not the exposure slider. */
   @action.bound
   settle(patch: Partial<EditDoc>): void {
     this.preview(patch);

@@ -1,4 +1,5 @@
 import type { AssemblyRecipe } from '../../../schemas/assembly';
+import type { RenditionSource } from '../../../schemas/common';
 import type { ExportOptions } from '../../../schemas/export';
 import type { AlignShape, Job } from '../../../schemas/jobs';
 import type { LibraryConfiguration as Library } from '../../../schemas/libraries';
@@ -14,11 +15,7 @@ import type { Rendition } from '../renditions/renditions';
 import type { CompositeWorker } from '../workers/composite_worker';
 import type { Missing, Shown } from '../workers/prepare_pool';
 import { RenderBudget } from '../workers/render_budget';
-import type {
-  CompositeJobSource,
-  RenditionSource,
-  RenditionWritten,
-} from '../workers/processing_types';
+import type { CompositeJobSource, RenditionWritten } from '../workers/processing_types';
 import type { RenderTiming, RenderedRendition } from '../../../schemas/render_stages';
 import type { RenderTimingsFile } from '../renditions/render_timings_file';
 import { RenderTargets } from './render_targets';

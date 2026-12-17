@@ -167,16 +167,6 @@ fn held(
     })
 }
 
-async fn read_floats(gpu: &'static gpu::Gpu, staging: &gpu::Buffer) -> Option<Vec<f64>> {
-    gpu::read_back(gpu, staging, |mapped| {
-        mapped
-            .chunks_exact(4)
-            .map(|word| f64::from(f32::from_ne_bytes([word[0], word[1], word[2], word[3]])))
-            .collect::<Vec<f64>>()
-    })
-    .await
-}
-
 impl Frame {
     fn scan_rows(&self) -> usize {
         self.height.saturating_sub(2 * MARGIN).div_ceil(2)
@@ -294,7 +284,7 @@ impl Frame {
         );
         recording.copy_buffer_to_buffer(&self.splits, 0, &out, 0, (words * 4) as u64);
         recording.submit();
-        read_floats(self.gpu, &out).await
+        crate::hdr::read_floats(self.gpu, &out).await
     }
 
     /// Every candidate of a sweep at every halo offset, in one dispatch.
@@ -436,7 +426,7 @@ impl Frame {
         );
         recording.copy_buffer_to_buffer(&self.rows, 0, &out, 0, (count * 4) as u64);
         recording.submit();
-        let read = read_floats(self.gpu, &out).await?;
+        let read = crate::hdr::read_floats(self.gpu, &out).await?;
 
         let (mut cross, mut square) = ([0.0f64; 2], [0.0f64; 2]);
         let mut counted = 0u64;

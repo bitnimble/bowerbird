@@ -498,7 +498,7 @@ export const DetailNav = observer(function DetailNav({
           return;
         }
         if (form === 'original') {
-          photos.download(photoId, form);
+          photos.download(photoId);
           return;
         }
         // The frame the estimate is scaled against, where the detail has landed. Null is a

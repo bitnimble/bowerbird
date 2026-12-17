@@ -36,23 +36,18 @@ import { PanoramaIcon } from './panorama_icon';
 import { PhotoDetailStrings } from '../viewer/photo_detail_page.strings';
 import { PhotoStageStrings } from '../viewer/photo_stage.strings';
 import { editPath } from '../viewer/detail_mode';
-import { isComposite, isStack, photoPath, renditionVersion } from '../photos_store';
+import { fileNameOf, isComposite, isStack, photoPath, renditionVersion } from '../photos_store';
 import { PhotoGridStrings } from './photo_grid.strings';
 import { PhotoTileMarks } from './photo_tile_marks';
 import { PhotoTilePick } from './photo_tile_pick';
 import { BADGE_ICON, bandColourOf, foot, layoutOf, tile, type Layout } from './photo_grid_styles';
 import { useTileMenu } from './tile_menu_context';
 
-// The id for a row with no file behind it, which has no filename to be named by.
-function filename(filePath: string | null, id: string): string {
-  return filePath?.split('/').pop() ?? id;
-}
-
 // A composite has no file to be named after, so it is named by what it is.
 function rowName(photo: PhotoSummary): string {
   return photo.composite_kind != null
     ? PhotoGridStrings.compositeName(photo.frame_count ?? 0, photo.composite_kind)
-    : filename(photo.file_path, photo.id);
+    : fileNameOf(photo.file_path, photo.id);
 }
 
 function StackIcon({
@@ -102,11 +97,6 @@ export function useOpenPhoto(): {
   return { pathOf, open: (photoId) => navigate(pathOf(photoId), { replace: opensEditor }) };
 }
 
-// The tick box that starts a selection, and the only way into one with a mouse
-// (a touch screen has the long press): the frame itself opens the photo (§18.3.1).
-// Drawn only while the tile is hovered or holds focus, or on a touch screen while
-// anything is selected, so a grid nobody is choosing from is photographs and
-// nothing else.
 // isFocused arrives as a prop rather than being read from the store here. Every
 // tile reading store.focusIndex meant one shared scalar changing re-rendered the
 // whole grid on every arrow key; as a prop, observer's memo lets through only the
@@ -570,7 +560,7 @@ const TileFoot = observer(function TileFoot({
           )}
           aria-expanded={stacks.expansions.has(band.stackId)}
           aria-label={PhotoGridStrings.showStack(
-            filename(photo.file_path, photo.id),
+            fileNameOf(photo.file_path, photo.id),
             photo.bracket_kind,
           )}
           onClick={() => void photos.toggleBand(band.stackId, band.position)}
@@ -615,7 +605,7 @@ export const BandMember = observer(function BandMember({
   // is the one place a photo appears in a collection it does not belong to.
   const source = listing.source;
   const outside = source?.kind === 'shoot' && photo.shoot_id !== source.shootId;
-  const name = filename(photo.file_path, photo.id);
+  const name = fileNameOf(photo.file_path, photo.id);
 
   const layout = layoutOf(listing.mode, inStrip);
   // Marked in the strip like any other cell of it: a photograph opened from a band is still the

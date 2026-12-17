@@ -330,11 +330,7 @@ function Run({ run }: { run: ExportRun }): JSX.Element {
             it is a list-item, and this row is a flex line with a time anchored to its end. */}
         <summary {...stylex.props(styles.summary, focusRing.ring)}>
           <ChevronRight size={ICON} {...stylex.props(styles.chevron)} />
-          <Stack
-            tiles={run.photos.map((photo) =>
-              photo.has_thumbnail ? exportsApi.thumbnailUrl(photo.id) : null,
-            )}
-          />
+          <Stack tiles={run.photos.map(exportedTile)} />
           <ListName>{ExportsPageStrings.exportedPhotos(run.photos.length)}</ListName>
           <When at={run.exported_at} />
           {/* Holds the width the menu is drawn over, so the time lands in the same column as
@@ -504,7 +500,7 @@ function Thumb({ photo }: { photo: RowPhoto }): JSX.Element | null {
 function written(photo: ExportedPhoto): RowPhoto {
   return {
     photoId: photo.photo_id,
-    tile: photo.has_thumbnail ? exportsApi.thumbnailUrl(photo.id) : null,
+    tile: exportedTile(photo),
     sourcePath: photo.source_path,
     libraryId: photo.library_id,
     libraryName: photo.library_name,
@@ -543,6 +539,10 @@ function tileOf(photo: QueuedPhoto): string | null {
   if (photo.tile_built_at == null) return null;
   const stamps = { tile_built_at: photo.tile_built_at, renditions_built_at: null };
   return renditionsApi.url(photo.photo_id, 'grid', renditionVersion(stamps, 'grid'));
+}
+
+function exportedTile(photo: ExportedPhoto): string | null {
+  return photo.has_thumbnail ? exportsApi.thumbnailUrl(photo.id) : null;
 }
 
 function PhotoRow({

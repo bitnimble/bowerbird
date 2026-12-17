@@ -62,6 +62,21 @@ export function unbury(db: Database, libraryId: string, kind: string, rowId: str
   ).run(libraryId, kind, rowId);
 }
 
+/** The stamp this peer buried a row at, or null if it never buried one. */
+export function graveOf(
+  db: Database,
+  libraryId: string,
+  kind: string,
+  rowId: string,
+): string | null {
+  const grave = db
+    .query(
+      'SELECT stamp FROM replication_log WHERE library_id = ? AND entity = ? AND row_id = ? AND deleted = 1',
+    )
+    .get(libraryId, kind, rowId) as { stamp: string } | null;
+  return grave?.stamp ?? null;
+}
+
 /** Whether this library is one whose changes are worth recording at all. */
 export function replicates(db: Database, libraryId: string): boolean {
   return (

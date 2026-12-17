@@ -1,10 +1,11 @@
 import { computed, observable } from 'mobx';
-import type {
-  ImportFile,
-  ImportHeader,
-  ImportJob,
-  ImportScan,
-  ImportVolume,
+import {
+  importJobDone,
+  type ImportFile,
+  type ImportHeader,
+  type ImportJob,
+  type ImportScan,
+  type ImportVolume,
 } from '../../../../src/schemas/imports';
 import type { Library } from '../../../../src/schemas/libraries';
 import type { PhotoFormat } from '../../../../src/schemas/photos';
@@ -72,6 +73,12 @@ export class ImportStore {
 
   @computed get copying(): boolean {
     return this.job?.status === 'copying';
+  }
+
+  @computed get copyProgress(): { done: number; total: number } | null {
+    const job = this.job;
+    if (job == null || job.status !== 'copying') return null;
+    return { done: importJobDone(job), total: job.total };
   }
 
   // A library that takes only RAWs never makes a row for a copied JPEG, so it would never appear.

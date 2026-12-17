@@ -14,6 +14,9 @@ export const color = stylex.defineVars({
   rose: '#e2685f',
   moss: '#5fb87a',
   field: '#0f1319',
+  inkOnSatin: '#08111f',
+  inkOnMoss: '#04180b',
+  inkOnRose: '#200807',
 });
 
 export const font = stylex.defineVars({
@@ -25,7 +28,7 @@ export const font = stylex.defineVars({
 const COARSE = '@media (pointer: coarse)';
 
 export const size = stylex.defineVars({
-  // Mirrored by `DEFAULT_WIDTH` in `sidebar_presenter.ts`.
+  // Mirrored by `SIDEBAR_DEFAULT_WIDTH` in `sidebar_presenter.ts`.
   sidebar: '208px',
   sidebarStep: '16px',
   // Mirrored by `SIDEBAR_MAX` and `SIDEBAR_SHARE` in `drawer_swipe.ts`.

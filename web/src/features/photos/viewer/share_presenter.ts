@@ -4,6 +4,7 @@ import { photosApi } from '../../../api/photos';
 import { openOriginalWith, revealFile, revealOriginal } from '../../../api/transport';
 import type { ToastsPresenter } from '../../toasts/toasts_presenter';
 import type { ViewerStore } from './viewer_store';
+import { fileNameOf } from '../photos_store';
 import { PhotosPresenterStrings } from '../photos_presenter.strings';
 
 export class SharePresenter {
@@ -15,8 +16,8 @@ export class SharePresenter {
     private readonly toasts: ToastsPresenter,
   ) {}
 
-  download(photoId: string, form: 'original'): void {
-    window.location.href = photosApi.downloadUrl(photoId, form);
+  download(photoId: string): void {
+    window.location.href = photosApi.downloadUrl(photoId);
   }
 
   async openWith(photoId: string): Promise<void> {
@@ -91,7 +92,7 @@ export class SharePresenter {
       headers: { [REQUEST_ACTIVITY_HEADER]: 'interactive' },
     });
     if (!response.ok) throw new Error(`${response.status}`);
-    const name = this.store.photoFor(photoId)?.file_path?.split('/').pop() ?? photoId;
+    const name = fileNameOf(this.store.photoFor(photoId)?.file_path, photoId);
     return new File([await response.blob()], `${name.replace(/\.[^.]+$/, '')}.jpg`, {
       type: 'image/jpeg',
     });

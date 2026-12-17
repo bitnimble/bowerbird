@@ -467,9 +467,7 @@ function shipForDesktop(): void {
   chmodSync(sidecar, 0o755);
 
   const library = nativeLibrary(triple);
-  copyFileSync(library, shippedLibrary());
-  // Writable, because the relocation below edits it in place.
-  chmodSync(shippedLibrary(), 0o755);
+  carry(library, NATIVE);
   shipTheClosure(triple);
 
   console.log(`sidecar: ${sidecar} (the Bun runtime, from ${runtime})`);

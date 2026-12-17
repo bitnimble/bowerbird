@@ -99,8 +99,8 @@ type AskedPicture =
       parts: [number, number, number, number][];
     };
 
-function downloadUrl(photoId: string, form: 'original'): string {
-  return route(PathSegment.image(), photoId, PathSegment.download(), form);
+function downloadUrl(photoId: string): string {
+  return route(PathSegment.image(), photoId, PathSegment.download(), PathSegment.original());
 }
 
 /** One of the photograph's own files, as a bug report attaches them (DESIGN §18.8). */
@@ -340,7 +340,7 @@ export const photosApi = {
     route(PathSegment.image(), photoId, PathSegment.share(), rendition),
 
   downloadRaw: async (photoId: string, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> => {
-    const reply = await fetch(downloadUrl(photoId, 'original'), {
+    const reply = await fetch(downloadUrl(photoId), {
       headers: { [REQUEST_ACTIVITY_HEADER]: 'interactive' },
       signal: signal ?? null,
     });

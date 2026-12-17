@@ -991,43 +991,18 @@ impl Halving {
         smaller
     }
 
-    pub fn new(gpu: &gpu::Gpu) -> Halving {
-        let device = gpu.describing();
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("supersample"),
-            source: wgpu::ShaderSource::Wgsl(shaders::SUPERSAMPLE.source.into()),
-        });
-        let buffer = |binding: u32, ty: wgpu::BufferBindingType| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("halving"),
-            entries: &[
-                buffer(0, wgpu::BufferBindingType::Uniform),
-                buffer(1, wgpu::BufferBindingType::Storage { read_only: true }),
-                buffer(2, wgpu::BufferBindingType::Storage { read_only: false }),
+    pub fn new(gpu: &'static gpu::Gpu) -> Halving {
+        let gpu::compute::Kernel { layout, pipeline } = gpu::compute::kernel(
+            gpu,
+            "halve_lanczos",
+            shaders::SUPERSAMPLE.source,
+            &[
+                (0, gpu::compute::UNIFORM),
+                (1, gpu::compute::READ),
+                (2, gpu::compute::WRITE),
             ],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("halving"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("halve_lanczos"),
-            layout: Some(&pipeline_layout),
-            module: &module,
-            entry_point: Some("halve_lanczos"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+            &[],
+        );
         Halving { layout, pipeline }
     }
 }

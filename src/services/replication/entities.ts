@@ -26,9 +26,7 @@ export interface EntityUnit {
  *
  * Written out rather than inferred, so that adding one is a compile error
  * everywhere a decision is made per kind - the apply's parents-before-children
- * order most of all, where a kind nobody listed sorted ahead of everything and
- * would have deferred every session, silently, for as long as it took somebody to
- * notice.
+ * order most of all.
  */
 export type ReplicatedKind =
   | 'photo'

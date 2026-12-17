@@ -2,19 +2,10 @@
 //
 // The pins have to assert on what this library produced - that two decode routes
 // agree byte for byte, that a grade is stable, that a matched render is closer to
-// the camera's JPEG than a plain one. That is a real need and it is why the handle
-// API outlived every production caller: reading samples back was the only way to
-// answer it.
-//
-// It is not the only way. A digest, a per-channel stat and a strided sample say
-// everything those assertions actually check, and computing them here means no
+// the camera's JPEG than a plain one. A digest, a per-channel stat and a strided
+// sample say everything those assertions check, and computing them here means no
 // buffer crosses and no lifetime has to be managed to make it possible. The
 // commands below are that: questions in, numbers out.
-//
-// There turned out to be no exception. The last candidate was a black-border check
-// that reads four specific pixels, one per edge - which no aggregate replaces, since
-// the frame is mostly picture and a bar barely moves a mean, but which is four
-// triples and so a summary like any other (`PixelsAt`). No samples leave this side.
 
 use decode::frame::{Frame, Pixels};
 use serde::{Deserialize, Serialize};
@@ -366,7 +357,7 @@ pub struct GradeSpec {
     pub max_edge: Option<f64>,
     #[serde(default)]
     pub still_full_chroma: bool,
-    /// Luma and chroma denoise strengths, and output sharpening. Absent means none of
+    /// Sharpen and defringe strengths. Absent means none of
     /// them, which is what a pin comparing two encode routes wants: whatever these do,
     /// they must do it to both. Used as given rather than scaled - a debug command names
     /// the numbers it wants applied.
@@ -429,11 +420,8 @@ pub struct AgainstPreview {
     pub preview: [usize; 2],
 }
 
-/// The decode both pins share, kept between calls.
-///
-/// Not a cache in the performance sense - it is what makes the migration possible at
-/// all. Both pin files hold one 16-bit decode across every case they run. Asking per
-/// command would have run it five times over and turned a pin into a timeout.
+/// The decode both pins share, kept between calls: asking per command would decode it
+/// five times over and turn a pin into a timeout.
 ///
 /// Test-only, like the rest of this module, so an entry lives until the process ends.
 struct Shared {
@@ -565,15 +553,7 @@ pub fn run(command: &Command) -> Result<Reply, String> {
             image_paths,
             raw_path,
         } => {
-            let images: Vec<units::rgb::Rgb> = image_paths
-                .iter()
-                .map(|path| {
-                    let encoded =
-                        std::fs::read(path).map_err(|e| format!("could not read {path}: {e}"))?;
-                    formats::resize::decode(&encoded, 0)
-                        .map_err(|e| format!("could not decode {path}: {e}"))
-                })
-                .collect::<Result<_, String>>()?;
+            let images = decoded(image_paths)?;
             let longest = images
                 .iter()
                 .map(|image| image.width.max(image.height))
@@ -633,18 +613,9 @@ pub fn run(command: &Command) -> Result<Reply, String> {
         Command::PreviewSummary { path, size } => {
             let preview =
                 crate::decode_embedded_rgb(path, *size as usize).ok_or("no embedded preview")?;
-            let pixels = Pixels::Eight(preview.data);
+            let frame = Frame::new(preview.width, preview.height, Pixels::Eight(preview.data));
             Ok(Reply {
-                summary: Some(DecodeSummary {
-                    width: preview.width,
-                    height: preview.height,
-                    depth: 8,
-                    samples: pixels.len(),
-                    bytes: pixels.len(),
-                    halved: false,
-                    sha1: sha1_hex(&to_bytes(&pixels)),
-                    channels: channels(&pixels),
-                }),
+                summary: Some(summarise(&frame)),
                 ..Reply::default()
             })
         }
@@ -657,6 +628,17 @@ pub fn run(command: &Command) -> Result<Reply, String> {
     }
 }
 
+fn decoded(paths: &[String]) -> Result<Vec<units::rgb::Rgb>, String> {
+    paths
+        .iter()
+        .map(|path| {
+            let encoded = std::fs::read(path).map_err(|e| format!("could not read {path}: {e}"))?;
+            formats::resize::decode(&encoded, 0)
+                .map_err(|e| format!("could not decode {path}: {e}"))
+        })
+        .collect()
+}
+
 /// The same square of several images, magnified and laid side by side.
 fn tile_crops(
     image_paths: &[String],
@@ -664,14 +646,7 @@ fn tile_crops(
     window: usize,
     scale: usize,
 ) -> Result<Reply, String> {
-    let images: Vec<units::rgb::Rgb> = image_paths
-        .iter()
-        .map(|path| {
-            let encoded = std::fs::read(path).map_err(|e| format!("could not read {path}: {e}"))?;
-            formats::resize::decode(&encoded, 0)
-                .map_err(|e| format!("could not decode {path}: {e}"))
-        })
-        .collect::<Result<_, String>>()?;
+    let images = decoded(image_paths)?;
     let first = images.first().ok_or("no images to tile")?;
     let last = images.last().ok_or("no images to tile")?;
     let (w, h) = (first.width, first.height);

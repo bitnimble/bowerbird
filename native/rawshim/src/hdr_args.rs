@@ -1,9 +1,4 @@
-// The command lines the HDR renditions are built with (DESIGN 10.7).
-//
-// Ported from TypeScript with the rest of the HDR encode, so the samples never
-// cross the FFI boundary. The reasoning behind each flag came with it, because
-// that reasoning is the reason the flags are what they are: every one of them was
-// arrived at by watching a browser refuse to treat a file as HDR.
+// How the HDR renditions are encoded (DESIGN 10.7).
 
 // There is one transfer, and no enum for it. PQ is absolute where HLG is relative to the
 // display's own range, which makes HLG the wrong curve for judging whether a panel reaches a
@@ -40,10 +35,7 @@ pub struct EncodeOptions {
     pub crf: i32,
     /// Encoder speed, 0 slowest, clamped to libavif's 10.
     pub preset: i32,
-    /// The defringe, the two denoises and the fraction of the deconvolution to blend in,
-    /// all applied to the graded frame after the transfer and before either encoder sees it
-    /// (§10.9). None is scaled here: how much noise the frame has is measured off its own
-    /// pixels where the filters run.
+    /// The sharpen and defringe strengths (§10.9).
     pub strengths: render::detail::Strengths,
     /// The sigma the deconvolution undoes, already composed for this target's scale
     /// ([`render::detail::deconvolve_split`]); None is the fixed default.

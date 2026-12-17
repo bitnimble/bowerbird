@@ -446,7 +446,6 @@ export const MergeSchema = z.object({ target: PhotoTargetSchema, mergeId: z.stri
 export type Merge = z.infer<typeof MergeSchema>;
 
 export const BurstMergeSchema = MergeSchema.extend({ scale: BurstScaleSchema });
-export type BurstMerge = z.infer<typeof BurstMergeSchema>;
 
 // Where given rows sit in a collection now (§19.6.1). Same scope and filters as
 // a selection, because it is the same listing being asked about; a key is a photo
@@ -559,7 +558,6 @@ export const PasteEditsRequestSchema = z.object({
   /** The photo open in the editor, left alone here for the editor to paste into itself. */
   editing: IdSchema.optional(),
 });
-export type PasteEditsRequest = z.infer<typeof PasteEditsRequestSchema>;
 
 export const PastedEditsSchema = z.object({
   pasted: z.number().int().min(0),
@@ -573,7 +571,6 @@ export const PreferPhotosRequestSchema = z.object({ photo_ids: z.array(IdSchema)
 
 // Unbounded, unlike a request's `PhotoIdListSchema`: this is a whole selection spelled out.
 export const PhotoIdsResponseSchema = z.object({ photo_ids: z.array(IdSchema) });
-export type PhotoIdsResponse = z.infer<typeof PhotoIdsResponseSchema>;
 
 export const RenditionJobResponseSchema = z.union([
   z.object({ job: z.null() }),

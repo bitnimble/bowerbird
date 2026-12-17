@@ -10,9 +10,6 @@ import type { Option } from './option';
 import { color, size } from './tokens.stylex';
 import { Tooltip } from './tooltip';
 
-const INK_ON_SATIN = '#08111f';
-const INK_ON_MOSS = '#04180b';
-const INK_ON_ROSE = '#200807';
 // `data-checked` is the radio group's, `data-pressed` the toggle group's.
 const CHECKED = '[data-checked]';
 const PRESSED = '[data-pressed]';
@@ -45,7 +42,7 @@ const styles = stylex.create({
     borderRadius: 0,
     transition: 'background-color 150ms ease, color 150ms ease',
     backgroundColor: { default: color.slateSoft, [CHECKED]: color.satin, [PRESSED]: color.satin },
-    color: { default: color.bone, [CHECKED]: INK_ON_SATIN, [PRESSED]: INK_ON_SATIN },
+    color: { default: color.bone, [CHECKED]: color.inkOnSatin, [PRESSED]: color.inkOnSatin },
     fontWeight: { default: null, [CHECKED]: 600, [PRESSED]: 600 },
   },
   chosen: {
@@ -53,11 +50,11 @@ const styles = stylex.create({
   },
   pick: {
     backgroundColor: { default: color.slateSoft, [CHECKED]: color.satin, [PRESSED]: color.moss },
-    color: { default: color.bone, [CHECKED]: INK_ON_SATIN, [PRESSED]: INK_ON_MOSS },
+    color: { default: color.bone, [CHECKED]: color.inkOnSatin, [PRESSED]: color.inkOnMoss },
   },
   reject: {
     backgroundColor: { default: color.slateSoft, [CHECKED]: color.satin, [PRESSED]: color.rose },
-    color: { default: color.bone, [CHECKED]: INK_ON_SATIN, [PRESSED]: INK_ON_ROSE },
+    color: { default: color.bone, [CHECKED]: color.inkOnSatin, [PRESSED]: color.inkOnRose },
   },
   // `auto` basis rather than 0: equal shares sized the widest label by the narrowest, so it
   // clipped while its neighbours sat in whitespace.
@@ -73,17 +70,17 @@ const styles = stylex.create({
   // Lit at once so the press is seen, and left to fade out on its own when the hold ends.
   held: {
     backgroundColor: color.satin,
-    color: INK_ON_SATIN,
+    color: color.inkOnSatin,
     fontWeight: 600,
     transition: 'none',
   },
   heldPick: {
     backgroundColor: color.moss,
-    color: INK_ON_MOSS,
+    color: color.inkOnMoss,
   },
   heldReject: {
     backgroundColor: color.rose,
-    color: INK_ON_ROSE,
+    color: color.inkOnRose,
   },
   // The control's real value stays unlit under a hold, or the photograph stepped to would light
   // its own verdict beside the one just given.

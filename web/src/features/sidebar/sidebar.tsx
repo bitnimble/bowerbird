@@ -9,7 +9,6 @@ import {
   PanelLeftClose,
   Settings,
 } from 'lucide-react';
-import { importJobDone } from '../../../../src/schemas/imports';
 import { PathSegment, route } from '../../../../src/schemas/route';
 import { inMobileApp } from '../../api/transport';
 import { drawer } from '../../app/drawer.stylex';
@@ -238,18 +237,17 @@ const EditConflictsLink = observer(function EditConflictsLink(): JSX.Element | n
 const ImportLink = observer(function ImportLink(): JSX.Element | null {
   const store = useImportStore();
   if (inMobileApp()) return null;
-  const job = store.job;
-  const done = job == null ? 0 : importJobDone(job);
-  const adding = ImportPageStrings.addingCount(done, job?.total ?? 0);
+  const progress = store.copyProgress;
+  const adding = ImportPageStrings.addingCount(progress?.done ?? 0, progress?.total ?? 0);
 
   return (
     <SidebarLink to={route(PathSegment.imports())} icon={FolderInput}>
-      {job == null || !store.copying ? (
+      {progress == null ? (
         ImportPageStrings.importPhotos()
       ) : (
         <span {...stylex.props(styles.running)}>
           <SidebarText>{adding}</SidebarText>
-          <ProgressBar label={adding} value={done} max={job.total} />
+          <ProgressBar label={adding} value={progress.done} max={progress.total} />
         </span>
       )}
     </SidebarLink>

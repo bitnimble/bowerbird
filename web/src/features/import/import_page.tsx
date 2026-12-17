@@ -2,7 +2,6 @@ import * as stylex from '@stylexjs/stylex';
 import { FileImage, X } from 'lucide-react';
 import { observer } from 'mobx-react-lite';
 import { useEffect, useRef, useState } from 'react';
-import { importJobDone } from '../../../../src/schemas/imports';
 import { ShootNameSchema } from '../../../../src/schemas/shoots';
 import { importsApi } from '../../api/imports';
 import { useImportStore, useLibrariesStore, usePresenters } from '../../app/stores_context';
@@ -299,9 +298,8 @@ const ScanResults = observer(function ScanResults(): JSX.Element {
 const ImportToolbar = observer(function ImportToolbar(): JSX.Element {
   const store = useImportStore();
   const { imports } = usePresenters();
-  const job = store.job;
-  const done = job == null ? 0 : importJobDone(job);
-  const adding = ImportPageStrings.addingCount(done, job?.total ?? 0);
+  const progress = store.copyProgress;
+  const adding = ImportPageStrings.addingCount(progress?.done ?? 0, progress?.total ?? 0);
   const namesNewShoot =
     store.shootChoice.kind !== 'new' ||
     ShootNameSchema.safeParse(store.newShootName.trim()).success;
@@ -337,11 +335,11 @@ const ImportToolbar = observer(function ImportToolbar(): JSX.Element {
       <Text variant="muted">
         {ImportPageStrings.selectedCount(store.selectedEntryCount, store.entries.length)}
       </Text>
-      {job != null && store.copying ? (
+      {progress != null ? (
         <>
           <span {...stylex.props(styles.progress)}>
             <Text variant="muted">{adding}</Text>
-            <ProgressBar label={adding} value={done} max={job.total} />
+            <ProgressBar label={adding} value={progress.done} max={progress.total} />
           </span>
           <Button
             iconOnly

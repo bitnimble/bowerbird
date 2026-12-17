@@ -5,7 +5,6 @@
 //! pass over 256 bins rather than over a picture.
 
 use gpu::dispatch::Whole;
-use rayon::prelude::*;
 
 /// Workgroups the binning is split across, which is also how many partials come back.
 ///
@@ -230,13 +229,7 @@ pub async fn binned(
     recording.copy_buffer_to_buffer(&partials, 0, &out, 0, (partial_words * 4) as u64);
     recording.submit();
 
-    let read = gpu::read_back(gpu, &out, |mapped| {
-        mapped
-            .par_chunks_exact(4)
-            .map(|word| f64::from(f32::from_ne_bytes([word[0], word[1], word[2], word[3]])))
-            .collect::<Vec<f64>>()
-    })
-    .await?;
+    let read = crate::hdr::read_floats(gpu, &out).await?;
 
     // Folded in block order, which is what makes two fits of one photograph draw one curve.
     let mut binned = Binned {

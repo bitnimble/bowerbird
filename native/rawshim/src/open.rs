@@ -2,11 +2,7 @@
 //! cannot work out for itself.
 //!
 //! **One implementation, because a rendition is an open.** A job is this, then one tick, then an
-//! encode; the editor is this, then a tick per slider move. They were written twice - two copies of
-//! the same six steps in `job::Base::build` and `edit::from_frame` - and the copies drifted in
-//! exactly the way two copies do: one of them learned to skip the readback when the photograph
-//! arrived already measured and the other did not, so an open that should have cost nothing paid
-//! 366MB for it.
+//! encode; the editor is this, then a tick per slider move.
 //!
 //! What genuinely differs between the two callers is here as [`Opening`], and it is three things: a
 //! rendition may decline to match the camera at all, the two hosts fit that match from different
@@ -71,9 +67,7 @@ pub struct Measured {
     /// callers do the same thing with the same stored analysis.
     ///
     /// **Three answers and one place to derive them.** The correction ran ahead of the fit, or it
-    /// did not and the photograph's pair is on file, or neither and the chain reads its own. Left to
-    /// the callers, one of them consulted the stored pair and the other measured a fresh one - which
-    /// is a rendition and the tab that predicts it defringing by different amounts.
+    /// did not and the photograph's pair is on file, or neither and the chain reads its own.
     pub defringe: render::base::Defringe,
     /// The blur this frame carries, as a Gaussian sigma in *this frame's* pixels - so a caller
     /// whose decode halved doubles it to reach the sensor's. None where the photograph already
@@ -86,8 +80,7 @@ pub struct Measured {
 /// **The frame stays on the device.** The correction is a shader over the buffer the demosaic
 /// wrote, and what comes back is the two host computations' input - the fit, which compares linear
 /// samples against the camera's JPEG, and the quantile, which is a sort. A photograph arriving with
-/// both already measured makes no transfer at all, which is the saving the two copies of this
-/// disagreed about.
+/// both already measured makes no transfer at all.
 ///
 /// Ahead of the coding, and ahead of the fit, for the reason `base::correct` records: the search
 /// compares our render against a JPEG the camera has already defringed, so a fringe left on is a

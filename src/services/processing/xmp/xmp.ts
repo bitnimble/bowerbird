@@ -38,7 +38,7 @@ const TONE_CURVE_NAMES = ['Linear', 'Medium Contrast', 'Strong Contrast', 'Custo
 const LENS_PROFILE_SETUPS = ['LensDefaults', 'Auto', 'Custom'];
 
 // Dotted numeric versions compare componentwise, never as strings: "15.4" is
-// above "6.6" and a string compare gets that backwards. Two or more components,
+// above "6.6" and a string compare gets that backwards. One or more components,
 // so "11" and "6.7.0.0" both parse.
 const VERSION = /^\d+(\.\d+)*$/;
 

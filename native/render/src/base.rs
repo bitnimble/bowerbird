@@ -45,12 +45,9 @@ pub struct Base {
     defocus_layout: wgpu::BindGroupLayout,
     defocus_bins: Banded,
     defocus_residuals: Banded,
-    edge_spread_layout: wgpu::BindGroupLayout,
-    edge_spread: wgpu::ComputePipeline,
-    chroma_leak_layout: wgpu::BindGroupLayout,
-    chroma_leak: wgpu::ComputePipeline,
-    content_light_layout: wgpu::BindGroupLayout,
-    content_light: wgpu::ComputePipeline,
+    edge_spread: gpu::compute::Kernel,
+    chroma_leak: gpu::compute::Kernel,
+    content_light: gpu::compute::Kernel,
 }
 
 pub fn device(gpu: &'static gpu::Gpu) -> Option<&'static Base> {
@@ -102,7 +99,7 @@ pub fn code_base(
 }
 
 impl Base {
-    fn new(gpu: &gpu::Gpu) -> Option<Base> {
+    fn new(gpu: &'static gpu::Gpu) -> Option<Base> {
         let device = gpu.describing();
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("base"),
@@ -277,77 +274,22 @@ impl Base {
             device.create_banded_pipeline(entry, &defocus_module, &[&defocus_layout], entry, &[])
         };
 
-        let edge_spread_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("edge_spread"),
-            source: wgpu::ShaderSource::Wgsl(shaders::EDGE_SPREAD.source.into()),
-        });
-        let edge_spread_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("edge_spread"),
-                entries: &[uniform_entry(0), storage_entry(1), storage_entry(2)],
-            });
-        let edge_spread = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("edge_spread"),
-            layout: Some(
-                &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("edge_spread"),
-                    bind_group_layouts: &[Some(&edge_spread_layout)],
-                    immediate_size: 0,
-                }),
-            ),
-            module: &edge_spread_module,
-            entry_point: Some("edge_spread"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
-
-        let chroma_leak_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("chroma_leak"),
-            source: wgpu::ShaderSource::Wgsl(shaders::CHROMA_LEAK.source.into()),
-        });
-        let chroma_leak_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("chroma_leak"),
-                entries: &[uniform_entry(0), storage_entry(1), storage_entry(2)],
-            });
-        let chroma_leak = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("chroma_leak"),
-            layout: Some(
-                &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("chroma_leak"),
-                    bind_group_layouts: &[Some(&chroma_leak_layout)],
-                    immediate_size: 0,
-                }),
-            ),
-            module: &chroma_leak_module,
-            entry_point: Some("chroma_leak"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
-
-        let content_light_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("content_light"),
-            source: wgpu::ShaderSource::Wgsl(shaders::CONTENT_LIGHT.source.into()),
-        });
-        let content_light_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("content_light"),
-                entries: &[uniform_entry(0), storage_entry(1), storage_entry(2)],
-            });
-        let content_light = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("content_light"),
-            layout: Some(
-                &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("content_light"),
-                    bind_group_layouts: &[Some(&content_light_layout)],
-                    immediate_size: 0,
-                }),
-            ),
-            module: &content_light_module,
-            entry_point: Some("content_light"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let measuring = |name: &str, wgsl: &str| {
+            gpu::compute::kernel(
+                gpu,
+                name,
+                wgsl,
+                &[
+                    (0, gpu::compute::UNIFORM),
+                    (1, gpu::compute::WRITE),
+                    (2, gpu::compute::WRITE),
+                ],
+                &[],
+            )
+        };
+        let edge_spread = measuring("edge_spread", shaders::EDGE_SPREAD.source);
+        let chroma_leak = measuring("chroma_leak", shaders::CHROMA_LEAK.source);
+        let content_light = measuring("content_light", shaders::CONTENT_LIGHT.source);
 
         Some(Base {
             light_of_code: light_of_code(gpu),
@@ -377,11 +319,8 @@ impl Base {
             defocus_layout: defocus_layout.clone(),
             defocus_bins: defocus("defocus_bins"),
             defocus_residuals: defocus("defocus_residuals"),
-            edge_spread_layout,
             edge_spread,
-            chroma_leak_layout,
             chroma_leak,
-            content_light_layout,
             content_light,
         })
     }
@@ -613,13 +552,17 @@ pub async fn prepare(
         (Defringe::Measure, true) => {
             // Its own recording: this one submits and maps before it can answer, and what follows
             // is recorded against the answer.
-            let measured = measure_defocus_into(gpu, base, frame.buffer(), sw, sh, noise, matrix)
-                .await
-                .map(|(red, blue)| {
-                    let scale = strengths.defringe.clamp(0.0, 1.0) as f32;
-                    (red * scale, blue * scale)
-                })
-                .unwrap_or((0.0, 0.0));
+            let measured = scaled_defocus(
+                gpu,
+                base,
+                frame.buffer(),
+                sw,
+                sh,
+                noise,
+                matrix,
+                strengths.defringe,
+            )
+            .await;
             (measured, true)
         }
         (Defringe::Measure, false) => ((0.0, 0.0), false),
@@ -1209,13 +1152,17 @@ pub async fn correct(
     let defocus = match (defocus, strengths.defringe > 0.0) {
         (Some(given), _) => given,
         (None, true) => {
-            measure_defocus_into(gpu, base, frame.buffer(), width, height, noise, matrix)
-                .await
-                .map(|(red, blue)| {
-                    let scale = strengths.defringe.clamp(0.0, 1.0) as f32;
-                    (red * scale, blue * scale)
-                })
-                .unwrap_or((0.0, 0.0))
+            scaled_defocus(
+                gpu,
+                base,
+                frame.buffer(),
+                width,
+                height,
+                noise,
+                matrix,
+                strengths.defringe,
+            )
+            .await
         }
         (None, false) => (0.0, 0.0),
     };
@@ -2238,7 +2185,7 @@ pub async fn measure_edge_spread(
 
     let group = gpu.bind_group(&wgpu::BindGroupDescriptor {
         label: Some("edge spread"),
-        layout: &base.edge_spread_layout,
+        layout: &base.edge_spread.layout,
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -2258,7 +2205,7 @@ pub async fn measure_edge_spread(
         [(width as u32).div_ceil(16), (height as u32).div_ceil(16), 1],
         Whole::Measured,
         |pass| {
-            pass.set_pipeline(&base.edge_spread);
+            pass.set_pipeline(&base.edge_spread.pipeline);
             pass.set_bind_group(0, &group, &[]);
         },
     );
@@ -2334,7 +2281,7 @@ pub async fn chroma_leak(
     });
     let group = gpu.bind_group(&wgpu::BindGroupDescriptor {
         label: Some("chroma leak"),
-        layout: &base.chroma_leak_layout,
+        layout: &base.chroma_leak.layout,
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -2358,7 +2305,7 @@ pub async fn chroma_leak(
         ],
         Whole::Measured,
         |pass| {
-            pass.set_pipeline(&base.chroma_leak);
+            pass.set_pipeline(&base.chroma_leak.pipeline);
             pass.set_bind_group(0, &group, &[]);
         },
     );
@@ -2433,7 +2380,7 @@ pub async fn content_light(
     });
     let group = gpu.bind_group(&wgpu::BindGroupDescriptor {
         label: Some("content light"),
-        layout: &base.content_light_layout,
+        layout: &base.content_light.layout,
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -2453,7 +2400,7 @@ pub async fn content_light(
         [tiles_w as u32, tiles_h as u32, 1],
         Whole::Measured,
         |pass| {
-            pass.set_pipeline(&base.content_light);
+            pass.set_pipeline(&base.content_light.pipeline);
             pass.set_bind_group(0, &group, &[]);
         },
     );
@@ -2491,6 +2438,25 @@ pub async fn chroma_leak_of(
     let leak = chroma_leak(gpu, base, frame.buffer(), width, height).await;
     frame.reclaim();
     leak
+}
+
+async fn scaled_defocus(
+    gpu: &gpu::Gpu,
+    base: &Base,
+    frame: &gpu::Buffer,
+    width: usize,
+    height: usize,
+    noise: Option<denoise::galosh::NoiseFit>,
+    matrix: Option<[[f32; 3]; 3]>,
+    strength: f64,
+) -> (f32, f32) {
+    measure_defocus_into(gpu, base, frame, width, height, noise, matrix)
+        .await
+        .map(|(red, blue)| {
+            let scale = strength.clamp(0.0, 1.0) as f32;
+            (red * scale, blue * scale)
+        })
+        .unwrap_or((0.0, 0.0))
 }
 
 /// Reads a frame already in VRAM. Records and submits for itself rather than joining a caller's

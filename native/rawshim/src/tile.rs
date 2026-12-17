@@ -574,7 +574,7 @@ fn presence_reach(adjust: &render::grade::Adjust, frame: Size<Drawn>) -> Span<Dr
 ///
 /// **A tile is a rectangle of the corrected picture, not of the sensor.** That is what the client
 /// names - its frame is `edit::open`'s, with the lens already materialised into it - and what a
-/// rendition would write there. Two things follow, and neither was true before:
+/// rendition would write there. Two things follow:
 ///
 /// - The gather has to be the *frame's*, over this window ([`render::base::Gather::window`]).
 ///   A crop warped as though it were the photograph corrects at the wrong radius and lifts its own

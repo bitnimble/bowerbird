@@ -39,11 +39,11 @@ const styles = stylex.create({
   },
   picked: {
     backgroundColor: color.moss,
-    color: '#04180b',
+    color: color.inkOnMoss,
   },
   rejected: {
     backgroundColor: color.rose,
-    color: '#200807',
+    color: color.inkOnRose,
   },
   // The glyph is the target, so the row grows with it on a finger.
   rating: {

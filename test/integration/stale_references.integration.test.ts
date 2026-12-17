@@ -1,11 +1,7 @@
 // A comment that names a file which no longer exists is a comment that was true when it was
-// written, and is now a wrong turn for whoever follows it. This branch deleted a lot - a wasm
-// editor, a worker, a daemon, a blocking FFI entry point, a dylib-bundling step - and the
-// references to them were found one at a time, by reading, several rounds apart.
-//
-// Reading is what this replaces. A path in backticks is the one part of a comment that can be
-// checked mechanically, and in practice it is the anchor: a stale explanation almost always
-// names the thing it is stale about.
+// written, and is now a wrong turn for whoever follows it. A path in backticks is the one part
+// of a comment that can be checked mechanically, and in practice it is the anchor: a stale
+// explanation almost always names the thing it is stale about.
 //
 // The prose counts too: `DESIGN.md`, `THIRD_PARTY.md` and the notes describe the system as it
 // is, so a path in one of them is the same claim about the tree that a comment beside code

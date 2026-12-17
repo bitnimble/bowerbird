@@ -244,11 +244,6 @@ export class ShootsService {
     });
   }
 
-  // What becomes of the photographs is asked rather than assumed, because one
-  // answer is reversible and the other is not. Neither touches a file on disk.
-  //
-  // Both write a folder rule (§4.7), and they have to: without one, mirroring
-  // recreates the shoot on the next sync and the delete reads as broken.
   // What deleting this shoot with `photos: 'remove'` would take, answered with
   // the same query the delete runs so the dialog cannot promise a smaller number
   // than the one about to be true.
@@ -257,6 +252,12 @@ export class ShootsService {
     return this.photoPaths.listUnderFolder(shoot.library_id, shoot.folder_path, true).length;
   }
 
+  // What becomes of the photographs is asked rather than assumed, because one
+  // answer is reversible and the other is not. Neither touches a file on disk.
+  //
+  // Both write a folder rule (§4.7), and they have to: without one, mirroring
+  // recreates the shoot on the next sync and the delete reads as broken.
+  //
   // Queued behind any in-flight sync (§9.9), which read the folder rules before it
   // started scanning: a delete landing mid-scan would be invisible to it, and it
   // would mirror the folder straight back into a shoot moments after the delete

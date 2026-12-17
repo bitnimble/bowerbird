@@ -1,6 +1,7 @@
 import { AppError } from '../../../errors';
 import type { AssemblyRecipe } from '../../../schemas/assembly';
 import type { AlignShape } from '../../../schemas/jobs';
+import type { RenditionSource } from '../../../schemas/common';
 import type { LibraryConfiguration as Library } from '../../../schemas/libraries';
 import type { CompositeKind } from '../../../schemas/photos';
 import type { CameraTone } from '../../../schemas/photo_edits';
@@ -12,7 +13,6 @@ import { openCompositeWorker, type CompositeWorker } from '../workers/composite_
 import type {
   CompositeJob,
   CompositeJobSource,
-  RenditionSource,
   RenditionWritten,
 } from '../workers/processing_types';
 import { developed } from './developed';
@@ -147,7 +147,7 @@ export class CompositeRenderer {
    * No document, so the canvas is the recipe's own rather than the framing's: the page rasterises
    * its tiles in canvas pixels, and §3.0's planes take no grade either way.
    */
-  async buildAssemblyLayer(
+  buildAssemblyLayer(
     sources: CompositeJobSource[],
     recipe: AssemblyRecipe,
     at: number,
@@ -155,14 +155,10 @@ export class CompositeRenderer {
     outputPath: string,
     on: CompositeWorker,
   ): Promise<void> {
-    const dataPath = getDataPath(library);
-    await on.run({
-      kind: 'composite',
-      want: 'render',
-      // No row to key it by, as a prepare of a draft has none.
-      photoId: '',
+    return this.renderAssembly(
       sources,
-      recipe: {
+      recipe,
+      {
         ...recipe,
         kind: 'assembly',
         vertices: [],
@@ -171,24 +167,10 @@ export class CompositeRenderer {
         base: at,
         seams: undefined,
       },
-      dataPath,
-      targets: [
-        {
-          ...this.targets.composedTarget(
-            dataPath,
-            '',
-            recipe,
-            'assembly',
-            'full',
-            library.rendition_hdr,
-            'render',
-          ),
-          outputPath,
-        },
-      ],
-      grade: this.targets.grade(),
-      ...developed(null, library.denoiser, () => false),
-    });
+      library,
+      outputPath,
+      on,
+    );
   }
 
   /**
@@ -197,9 +179,27 @@ export class CompositeRenderer {
    * The render the page is promising, through the render every rendition takes - so what a reader
    * looks at while they choose and what Save writes differ in size and in nothing else.
    */
-  async buildAssemblyPreview(
+  buildAssemblyPreview(
     sources: CompositeJobSource[],
     recipe: AssemblyRecipe,
+    library: Library,
+    outputPath: string,
+    on: CompositeWorker,
+  ): Promise<void> {
+    return this.renderAssembly(
+      sources,
+      recipe,
+      { ...recipe, kind: 'assembly' },
+      library,
+      outputPath,
+      on,
+    );
+  }
+
+  private async renderAssembly(
+    sources: CompositeJobSource[],
+    sizedBy: AssemblyRecipe,
+    sent: unknown,
     library: Library,
     outputPath: string,
     on: CompositeWorker,
@@ -211,14 +211,14 @@ export class CompositeRenderer {
       // No row to key it by, as a draft has none.
       photoId: '',
       sources,
-      recipe: { ...recipe, kind: 'assembly' },
+      recipe: sent,
       dataPath,
       targets: [
         {
           ...this.targets.composedTarget(
             dataPath,
             '',
-            recipe,
+            sizedBy,
             'assembly',
             'full',
             library.rendition_hdr,

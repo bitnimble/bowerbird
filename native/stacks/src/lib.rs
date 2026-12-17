@@ -208,8 +208,8 @@ fn cell_counts(w: usize, h: usize, cells: usize) -> Vec<u32> {
 /// gives one scene two aspect ratios, and that must not read as a difference.
 fn luma_grid(cells: &Cells) -> Vec<f32> {
     (0..cells.side * cells.side)
-        // The shared constant in its own width rather than through `luma_of`: the descriptor is
-        // persisted, so going via f64 and back would shift stored values for no gain.
+        // The shared constant in its own width rather than through `colour::space::luma709`: the
+        // descriptor is persisted, so going via f64 and back would shift stored values for no gain.
         .map(|cell| {
             LUMA709[0] * cells.mean(cell, 0)
                 + LUMA709[1] * cells.mean(cell, 1)
