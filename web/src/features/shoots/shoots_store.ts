@@ -3,6 +3,7 @@ import { type Shoot } from '../../../../src/schemas/shoots';
 import { CollectionListStrings } from '../../app/collection_list.strings';
 import { CollectionListStore, type CollectionRow } from '../../app/collection_list_store';
 import { collectionPath } from '../photos/photos_store';
+import { basename, parentOf } from './folder_path';
 import { ShootsStoreStrings } from './shoots_store.strings';
 
 // A folder tree and a list of shoots are both honest readings of the same thing,
@@ -28,15 +29,6 @@ function hiddenShoot(shoot: Shoot | null): boolean {
 function subtitleOf(shoot: Shoot, prefix: string): string {
   const subtitle = CollectionListStrings.subtitle(prefix, shoot.photo_count);
   return hiddenShoot(shoot) ? CollectionListStrings.hiddenSubtitle(subtitle) : subtitle;
-}
-
-function basename(folderPath: string): string {
-  return folderPath.slice(folderPath.lastIndexOf('/') + 1);
-}
-
-function parentOf(folderPath: string): string {
-  const slash = folderPath.lastIndexOf('/');
-  return slash < 0 ? '' : folderPath.slice(0, slash);
 }
 
 /** Every folder above this one, shallowest first. */

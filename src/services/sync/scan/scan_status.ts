@@ -47,7 +47,7 @@ export class ScanStatus {
   constructor(
     private readonly photoProcessing: PhotoProcessingRepository,
     private readonly libraries: LibrariesRepository,
-    private readonly processing?: Pick<ProcessingTrigger, 'getProcessingCount' | 'runningWork'>,
+    private readonly processing: Pick<ProcessingTrigger, 'getProcessingCount' | 'runningWork'>,
   ) {}
 
   set(libraryId: string, status: LibraryScanStatus): void {
@@ -139,13 +139,13 @@ export class ScanStatus {
     return {
       ...status,
       processing_work: owed ? this.photoProcessing.pendingWork(libraryId) : NO_PROCESSING_WORK,
-      processing_running: this.processing?.runningWork?.(libraryId) ?? [],
+      processing_running: this.processing.runningWork?.(libraryId) ?? [],
     };
   }
 
   private countedStatus(libraryId: string): LibraryScanStatus {
     const status = this.statuses.get(libraryId);
-    const active = this.processing?.getProcessingCount?.(libraryId);
+    const active = this.processing.getProcessingCount?.(libraryId);
     if (active != null) {
       const current = status ?? idleScanStatus(libraryId);
       const queued = this.processingBatches.get(libraryId)?.queued ?? active;

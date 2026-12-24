@@ -226,7 +226,6 @@ export const OpenAskSchema = z.discriminatedUnion('kind', [
     request: JsonSchema,
     adoptStage: AdoptStageSchema,
   }),
-  z.object({ kind: z.literal('takePicture'), framed: BytesSchema }),
   z.object({ kind: z.literal('takeTiles'), framed: BytesSchema, asked: JsonSchema }),
   z.object({ kind: z.literal('showTiles'), level: JsonSchema, rect: JsonSchema }),
   z.object({ kind: z.literal('picturePart'), region: JsonSchema }),

@@ -1,5 +1,4 @@
 native/vendor/
-native/rawshim/patched/
 native/rawshim/pkg/
 web/src/features/photos/generated/
 src-tauri/gen/

@@ -15,8 +15,8 @@ import { EXPORT_FORMATS, honoured, type ExportOptions } from '../../../schemas/e
  * Bits per output pixel at quality 80, the shipping default.
  *
  * The compressed formats are anchored on §10.1 and §10.7's own measurements at 3840 and 4:2:0.
- * The lossless two are not from this codebase - neither has an encoder here yet - and are the
- * usual range for a photograph rather than a synthetic image, which compresses far better.
+ * The lossless two are not from this codebase and are the usual range for a photograph rather than
+ * a synthetic image, which compresses far better.
  */
 const BITS_PER_PIXEL: Record<string, number> = {
   'jpeg-sdr': 1.2,

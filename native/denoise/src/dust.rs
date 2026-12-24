@@ -694,56 +694,18 @@ fn components(masked: &[u16], w: usize, h: usize) -> Vec<Blob> {
     out
 }
 
-pub struct Dust {
-    layout: wgpu::BindGroupLayout,
-    pipeline: wgpu::ComputePipeline,
-}
-
-pub fn device(gpu: &'static gpu::Gpu) -> &'static Dust {
-    static BUILT: gpu::Cache<Dust> = gpu::Cache::new();
-    BUILT.get(gpu, || Dust::new(gpu))
-}
-
-impl Dust {
-    fn new(gpu: &gpu::Gpu) -> Dust {
-        let device = gpu.describing();
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("dust"),
-            source: wgpu::ShaderSource::Wgsl(shaders::DUST.source.into()),
-        });
-        let entry = |binding: u32, ty: wgpu::BufferBindingType| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("dust"),
-            entries: &[
-                entry(0, wgpu::BufferBindingType::Uniform),
-                entry(1, wgpu::BufferBindingType::Storage { read_only: true }),
-                entry(2, wgpu::BufferBindingType::Storage { read_only: false }),
-            ],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("dust"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("dust"),
-            layout: Some(&pipeline_layout),
-            module: &module,
-            entry_point: Some("dust"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
-        Dust { layout, pipeline }
-    }
+pub fn device(gpu: &'static gpu::Gpu) -> &'static gpu::compute::Kernel {
+    use gpu::compute::{READ, UNIFORM, WRITE};
+    static BUILT: gpu::Cache<gpu::compute::Kernel> = gpu::Cache::new();
+    BUILT.get(gpu, || {
+        gpu::compute::kernel(
+            gpu,
+            "dust",
+            shaders::DUST.source,
+            &[(0, UNIFORM), (1, READ), (2, WRITE)],
+            &[],
+        )
+    })
 }
 
 /// Search where this call is the one that has to, then divide what is known out of the whole frame.
@@ -828,7 +790,7 @@ struct Params {
 /// different set from the frame around it, and the strips would stop being one picture.
 pub fn correct(
     gpu: &gpu::Gpu,
-    kernels: &Dust,
+    kernels: &gpu::compute::Kernel,
     mosaic: &mosaic::condition::Mosaic,
     spots: &[Spot],
     removal: Removal,

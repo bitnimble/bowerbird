@@ -353,11 +353,10 @@ describe('a slider reaching the picture', () => {
    * The page spells the Detail defaults rather than reading them, and this is what holds the two
    * together.
    *
-   * `prepareOf` cannot ask the schema for them: that module imports zod, which the page keeps out
-   * of its bundle. So the numbers are written twice by necessity, and a default moved in
+   * The numbers are written twice, in `prepareOf` and in the schema, and a default moved in
    * `EditDocSchema` alone would open every unedited photograph at a Detail nobody chose - silently,
    * since the editor and the rendition would each be internally consistent and disagree with each
-   * other. A test can import zod, so the second copy is checked here.
+   * other. So the second copy is checked here.
    */
   test("opens an unedited photograph at the document schema's own Detail defaults", () => {
     const neutral = neutralEdits();

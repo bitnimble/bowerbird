@@ -10,56 +10,17 @@ use gpu::dispatch::Whole;
 /// Twenty-seven for the three rows' `A^T A` and nine for `A^T b`, which is `Moments` exactly.
 pub(crate) const MOMENT_WORDS: usize = 36;
 
-pub struct Kernel {
-    layout: wgpu::BindGroupLayout,
-    moments: wgpu::ComputePipeline,
-}
-
-pub fn kernel(gpu: &'static gpu::Gpu) -> &'static Kernel {
-    static BUILT: gpu::Cache<Kernel> = gpu::Cache::new();
+pub fn kernel(gpu: &'static gpu::Gpu) -> &'static gpu::compute::Kernel {
+    use gpu::compute::{READ, UNIFORM, WRITE};
+    static BUILT: gpu::Cache<gpu::compute::Kernel> = gpu::Cache::new();
     BUILT.get(gpu, || {
-        let device = gpu.describing();
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("fit_moments"),
-            source: wgpu::ShaderSource::Wgsl(shaders::FIT_MOMENTS.source.into()),
-        });
-        let entry = |binding: u32, ty: wgpu::BufferBindingType| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let read = wgpu::BufferBindingType::Storage { read_only: true };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("fit_moments"),
-            entries: &[
-                entry(0, read),
-                entry(1, read),
-                entry(2, wgpu::BufferBindingType::Storage { read_only: false }),
-                entry(3, read),
-                entry(20, wgpu::BufferBindingType::Uniform),
-            ],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("fit_moments"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        Kernel {
-            moments: device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some("fit_moments"),
-                layout: Some(&pipeline_layout),
-                module: &module,
-                entry_point: Some("fit_moments"),
-                compilation_options: Default::default(),
-                cache: None,
-            }),
-            layout,
-        }
+        gpu::compute::kernel(
+            gpu,
+            "fit_moments",
+            shaders::FIT_MOMENTS.source,
+            &[(0, READ), (1, READ), (2, WRITE), (3, READ), (20, UNIFORM)],
+            &[],
+        )
     })
 }
 
@@ -152,7 +113,7 @@ pub async fn partials(
         [(matrices.len() * blocks) as u32, 1, 1],
         Whole::Fixed,
         |pass| {
-            pass.set_pipeline(&kernel(gpu).moments);
+            pass.set_pipeline(&kernel(gpu).pipeline);
             pass.set_bind_group(0, &group, &[]);
         },
     );

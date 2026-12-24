@@ -29,12 +29,11 @@ import { REPLICATED_UNITS } from './units';
  * is built from the stamp columns, already-stamped rows included, whose writes
  * happened while the trigger was refusing to log this library.
  */
-export function linkLibrary(db: Database, libraryId: string, syncOriginals = true): void {
+export function linkLibrary(db: Database, libraryId: string): void {
   db.transaction(() => {
     if (replicates(db, libraryId)) return;
-    db.query('INSERT INTO replication_libraries (library_id, sync_originals) VALUES (?, ?)').run(
+    db.query('INSERT INTO replication_libraries (library_id, sync_originals) VALUES (?, 1)').run(
       libraryId,
-      syncOriginals ? 1 : 0,
     );
 
     const genesis = stamp(db);

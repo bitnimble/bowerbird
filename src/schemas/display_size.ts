@@ -19,9 +19,6 @@ import type { EditDoc } from './photo_edits';
  * Rounded, and floored at one: a rendition of zero pixels is not a picture, and the crop
  * fractions are free to describe a rectangle narrower than a pixel at tile size.
  *
- * **Its own module, importing `EditDoc` as a type only**, so the page shares the one
- * implementation without pulling zod into its bundle.
- *
  * **`geometry::warp::cropped_size` is the other host's copy**, and `display_size_parity.test.ts`
  * holds the two to `display-size.txt`. They cannot be one implementation: this runs in the
  * catalogue's layout for every tile on the wall and on the server for every row it writes, neither

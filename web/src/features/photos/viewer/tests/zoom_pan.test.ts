@@ -1,5 +1,5 @@
-// The pan maths, which both surfaces share: the viewer's `<img>` under a transform and the
-// editor's canvas, which is told a region instead.
+// The pan maths, which every surface shares: the viewer's and the merge page's frames under a
+// transform and the editor's canvas, which is told a region instead.
 import { describe, expect, test } from 'bun:test';
 import {
   DOUBLE_SCALE,

@@ -14,62 +14,20 @@ use formats::gain_map::{GainMap, Reconstruction};
 use gpu::dispatch::Whole;
 use units::px::{At, Photograph, Rect, Size};
 
-pub struct Linearise {
-    layout: wgpu::BindGroupLayout,
-    pipeline: wgpu::ComputePipeline,
-}
-
 /// Infallible for [`mosaic::condition::device`]'s reason: the kernel asks for nothing beyond storage
 /// buffers, so a shader that would not build is a panic rather than a `None` anybody could handle.
-pub fn device(gpu: &'static gpu::Gpu) -> &'static Linearise {
-    static BUILT: gpu::Cache<Linearise> = gpu::Cache::new();
-    BUILT.get(gpu, || Linearise::new(gpu))
-}
-
-impl Linearise {
-    fn new(gpu: &gpu::Gpu) -> Linearise {
-        let device = gpu.describing();
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("linearise"),
-            source: wgpu::ShaderSource::Wgsl(shaders::LINEARISE.source.into()),
-        });
-        let entry = |binding: u32, ty: wgpu::BufferBindingType| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let read = wgpu::BufferBindingType::Storage { read_only: true };
-        let write = wgpu::BufferBindingType::Storage { read_only: false };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("linearise"),
-            entries: &[
-                entry(0, wgpu::BufferBindingType::Uniform),
-                entry(1, read),
-                entry(2, read),
-                entry(3, read),
-                entry(4, write),
-            ],
-        });
-        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("linearise"),
-            bind_group_layouts: &[Some(&layout)],
-            immediate_size: 0,
-        });
-        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("linearise"),
-            layout: Some(&pipeline_layout),
-            module: &module,
-            entry_point: Some("linearise"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
-        Linearise { layout, pipeline }
-    }
+pub fn device(gpu: &'static gpu::Gpu) -> &'static gpu::compute::Kernel {
+    use gpu::compute::{READ, UNIFORM, WRITE};
+    static BUILT: gpu::Cache<gpu::compute::Kernel> = gpu::Cache::new();
+    BUILT.get(gpu, || {
+        gpu::compute::kernel(
+            gpu,
+            "linearise",
+            shaders::LINEARISE.source,
+            &[(0, UNIFORM), (1, READ), (2, READ), (3, READ), (4, WRITE)],
+            &[],
+        )
+    })
 }
 
 /// A decoded picture where the kernel can reach it: the codes, what they mean, and the turn the
@@ -361,7 +319,7 @@ impl Picture {
     pub fn window(
         &self,
         gpu: &'static gpu::Gpu,
-        kernels: &Linearise,
+        kernels: &gpu::compute::Kernel,
         window: Rect<Photograph>,
         scale: crate::view::Scale,
     ) -> Option<colour::resident::Resident> {

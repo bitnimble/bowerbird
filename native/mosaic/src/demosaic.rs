@@ -1214,17 +1214,12 @@ mod tests {
 
     /// The colour transform and the crop, over the entry point that renders.
     ///
-    /// **Nothing in the fast suite reached `demosaic_into` before this.** The test above takes
-    /// `demosaic_plane`, and the GPU fixtures start from frames that are already decoded - so a
-    /// `vec3u` in `assemble.slang`'s params, which WGSL aligns to sixteen and the host wrote at
-    /// four, put the matrix rows sixteen bytes from where they were read and coloured every frame
-    /// out of the padding. `test:native` was green; it took decoding a real RAW to see it.
-    ///
-    /// So this asks the three things that layout can break, on a frame small enough to run in
-    /// milliseconds: a matrix whose rows differ (a row read from the wrong offset lands on the
-    /// wrong channel), a crop whose origin is neither zero nor square (a stride or an origin read
-    /// out of the padding reads zero and the crop lands at the frame's corner), and an odd pixel
-    /// count (the tail word a pair-per-invocation kernel leaves half-written).
+    /// Asks the three things the layout of `assemble.slang`'s params can break, on a frame small
+    /// enough to run in milliseconds: a matrix whose rows differ (a row read from the wrong
+    /// offset lands on the wrong channel), a crop whose origin is neither zero nor square (a
+    /// stride or an origin read out of the padding reads zero and the crop lands at the frame's
+    /// corner), and an odd pixel count (the tail word a pair-per-invocation kernel leaves
+    /// half-written).
     #[test]
     fn the_assemble_pass_colours_and_crops_where_it_is_told() {
         let Some(gpu) = gpu::device() else {

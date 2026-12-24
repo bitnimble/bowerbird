@@ -58,8 +58,6 @@ class HeldPrepareWorker {
   postMessage(_ask: PrepareAsk): void {
     HeldPrepareWorker.posted.push(this);
   }
-
-  terminate(): void {}
 }
 
 describe('live library processing status', () => {

@@ -1,9 +1,4 @@
-import {
-  type FolderRule,
-  FolderRulesSchema,
-  type SetFolderRuleRequest,
-  SetFolderRuleRequestSchema,
-} from '../../../src/schemas/libraries';
+import { type FolderRule, FolderRulesSchema } from '../../../src/schemas/libraries';
 import { PathSegment, route } from '../../../src/schemas/route';
 import { NothingSchema, request } from './request';
 
@@ -14,13 +9,6 @@ export const folderRulesApi = {
       FolderRulesSchema,
       'GET',
       route(PathSegment.api(), PathSegment.libraries(), libraryId, PathSegment.folderRules()),
-    ),
-  set: (libraryId: string, body: SetFolderRuleRequest): Promise<FolderRule[]> =>
-    request(
-      FolderRulesSchema,
-      'PUT',
-      route(PathSegment.api(), PathSegment.libraries(), libraryId, PathSegment.folderRules()),
-      SetFolderRuleRequestSchema.parse(body),
     ),
   clear: (libraryId: string, folderPath: string): Promise<void> =>
     request(

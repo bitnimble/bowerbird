@@ -6,13 +6,8 @@
 //! this looks the answer up. What changes is what crosses to the GPU: the mosaic every later stage
 //! reads is `f32` and 241MB at 61MP, and the samples it is made from are `u16` and 120MB.
 //!
-//! **The mosaic stays where it is written**, which is what makes the stage worth having. It lost to
-//! the CPU while it did not: 26-30ms threaded against 86ms here, because everything it produced came
-//! straight back for `galosh::fit` and the tiled demosaic to read on the host. 361MB of traffic to
-//! replace 26ms of arithmetic loses however the kernel is written. So it hands back a [`Mosaic`]
-//! rather than a `Vec<f32>`, and the denoise and RCD read that buffer. Measured on a 61MP frame,
-//! quiet box, the editor's open, warm runs: conditioning and the fit together were 1022-1072ms and
-//! are 757-778ms, and the whole decode 2367-2407ms against 1947-2002ms.
+//! **The mosaic stays where it is written**, which is what makes the stage worth having: it hands
+//! back a [`Mosaic`] rather than a `Vec<f32>`, and the denoise and RCD read that buffer.
 //!
 //! Its own module rather than more of `demosaic.rs` because the denoise sits between the two, and
 //! than more of `base.rs` because that one's frame is the demosaiced one.
@@ -36,47 +31,27 @@ pub fn device(gpu: &'static gpu::Gpu) -> &'static Condition {
 }
 
 impl Condition {
-    fn new(gpu: &gpu::Gpu) -> Condition {
+    fn new(gpu: &'static gpu::Gpu) -> Condition {
+        use gpu::compute::{READ, UNIFORM, WRITE};
         let device = gpu.describing();
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("condition"),
             source: wgpu::ShaderSource::Wgsl(shaders::CONDITION.source.into()),
         });
-        let storage = |binding: u32, read_only: bool| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Storage { read_only },
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let uniform = |binding: u32| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("condition"),
-            entries: &[
-                uniform(0),
-                storage(1, true),
-                storage(2, true),
-                storage(3, false),
-                storage(7, true),
-                storage(8, true),
+        let layout = gpu::compute::kernel_layout(
+            gpu,
+            "condition",
+            &[
+                (0, UNIFORM),
+                (1, READ),
+                (2, READ),
+                (3, WRITE),
+                (7, READ),
+                (8, READ),
             ],
-        });
-        let rect_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("copy_rect"),
-            entries: &[uniform(4), storage(5, true), storage(6, false)],
-        });
+        );
+        let rect_layout =
+            gpu::compute::kernel_layout(gpu, "copy_rect", &[(4, UNIFORM), (5, READ), (6, WRITE)]);
         let compute = |label: &str, group: &wgpu::BindGroupLayout, entry_point: &str| {
             let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some(label),
@@ -374,7 +349,7 @@ impl Shading<'_> {
 /// The mosaic, from the samples and `decode::raw::curve`'s answer for every level.
 ///
 /// None where the frame is empty, the samples are short of it, or the curve is not the whole
-/// domain - the caller's cue for the CPU, which answers those in microseconds.
+/// domain.
 pub fn normalise(
     gpu: &gpu::Gpu,
     kernels: &Condition,

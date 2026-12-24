@@ -2,6 +2,7 @@ import { replaceFile } from '../../../utils/files';
 import { stagingPathFor } from '../../../utils/staging';
 import path from 'node:path';
 import { Logger } from '../../../logger';
+import type { RenditionSource } from '../../../schemas/common';
 import type { Job } from '../../../schemas/jobs';
 import type { LibraryConfiguration as Library } from '../../../schemas/libraries';
 import { EditDocSchema, type CameraTone, type Denoiser } from '../../../schemas/photo_edits';
@@ -21,7 +22,6 @@ import type {
   ProcessingMessage,
   Ran,
   RenditionJob,
-  RenditionSource,
   RenditionTarget,
   RenditionWritten,
 } from '../workers/processing_types';
@@ -225,13 +225,11 @@ export class SinglePhotoRenderer {
     photoId: string,
     library: Library,
     /**
-     * The worker to fit on, where the caller is holding one open.
-     *
-     * A merge is: the fit, the align, and a rendition - and each job that opens a device of its
-     * own pays half a second compiling the shader modules before it starts (`openComposite`).
-     * Absent, this takes a worker of its own, which is what a caller with only the one job wants.
+     * The worker to fit on, which a merge holds open for the fit, the align and a rendition: each
+     * job that opens a device of its own pays half a second compiling the shader modules before it
+     * starts (`openComposite`).
      */
-    on?: CompositeWorker,
+    on: CompositeWorker,
   ): Promise<void> {
     const job: RenditionJob = {
       kind: 'rendition',
@@ -243,10 +241,9 @@ export class SinglePhotoRenderer {
       grade: this.targets.grade(),
       ...developed(null, library.denoiser, () => isUpscalable(rawFilePath)),
     };
-    // Nothing to record either way: a job with no target writes no copy, and the analysis it
-    // answers with is written by the worker that measured it.
-    if (on != null) await on.run(job);
-    else await this.runOneOff(job, null);
+    // Nothing to record: a job with no target writes no copy, and the analysis it answers with is
+    // written by the worker that measured it.
+    await on.run(job);
   }
 
   // One photo, on demand, outside the pending queue: a single explicit request
@@ -278,8 +275,6 @@ export class SinglePhotoRenderer {
         await deleteGeneratedFile(job.dataPath, temporary).catch(() => undefined);
       }
     }
-    // The HDR diagnostics write their own files under their own names and no
-    // view reads them off a rendition URL, so only a rendition is worth saying.
     // Which stamps move follows which files were written. `renderOne` builds one
     // target today, so this is a list of one either way; it is written per target
     // because a one-off job is the only shape that *could* carry both - the queue

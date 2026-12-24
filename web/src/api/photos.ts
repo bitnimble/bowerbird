@@ -1,5 +1,3 @@
-// Types come straight from the server's Zod schemas as type-only imports, so the
-// client can never drift from the API and nothing is added to the bundle.
 import {
   DeletedCountSchema,
   type Ordering,
@@ -99,8 +97,8 @@ type AskedPicture =
       parts: [number, number, number, number][];
     };
 
-function downloadUrl(photoId: string, form: 'original'): string {
-  return route(PathSegment.image(), photoId, PathSegment.download(), form);
+function downloadUrl(photoId: string): string {
+  return route(PathSegment.image(), photoId, PathSegment.download(), 'original');
 }
 
 /** One of the photograph's own files, as a bug report attaches them (DESIGN §18.8). */
@@ -328,7 +326,7 @@ export const photosApi = {
   attachment: (
     photoId: string,
     form: AttachableForm,
-    scrub = false,
+    scrub: boolean,
   ): Promise<{ bytes: Uint8Array; mediaType: string; filename: string | null }> =>
     requestFile('GET', attachmentPath(photoId, form, scrub)),
 
@@ -340,7 +338,7 @@ export const photosApi = {
     route(PathSegment.image(), photoId, PathSegment.share(), rendition),
 
   downloadRaw: async (photoId: string, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> => {
-    const reply = await fetch(downloadUrl(photoId, 'original'), {
+    const reply = await fetch(downloadUrl(photoId), {
       headers: { [REQUEST_ACTIVITY_HEADER]: 'interactive' },
       signal: signal ?? null,
     });

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { AppError } from '../../../errors';
 import { Logger } from '../../../logger';
 import type { Library } from '../../../schemas/libraries';
-import { shootContains } from '../../../utils/shoots';
+import { enclosingShootId, shootContains } from '../../../utils/shoots';
 import type { LibrariesRepository } from '../../libraries/libraries_repository';
 import type { ShootsRepository } from '../../shoots/shoots_repository';
 import type { AddedEntry, DiskFile } from './scan_diff';
@@ -19,7 +19,7 @@ const SCAN_PROGRESS_EVERY = 500;
  * The first documents of the photos a run just inserted, returning how many came from sidecars.
  *
  * A seam rather than the service, defaulted to nothing, so a scan test is not also a
- * test about XMP - the same shape `ProcessingTrigger` above uses.
+ * test about XMP.
  */
 export interface EditImporter {
   importFor(library: Library, photos: readonly { id: string; filePath: string }[]): number;
@@ -62,14 +62,7 @@ export class ScanBatch {
   }
 
   shootFor(relPath: string): string | null {
-    const segments = relPath.split('/');
-    let prefix = '';
-    let deepest: string | null = null;
-    for (const segment of segments.slice(0, -1)) {
-      prefix = prefix === '' ? segment : `${prefix}/${segment}`;
-      deepest = this.byFolder.get(prefix) ?? deepest;
-    }
-    return deepest;
+    return enclosingShootId(this.byFolder, relPath);
   }
 
   reportScan(scanned: number, toScan: number): void {

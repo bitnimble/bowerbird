@@ -59,7 +59,7 @@ export async function deleteScratchDirectory(target: string): Promise<void> {
   await rm(target, { recursive: true, force: true });
 }
 
-// A generated rendition or HDR check file. `dataPath` is passed rather than
+// A generated file. `dataPath` is passed rather than
 // derived from `target` so the guard is checked against the caller's own library
 // rather than against whatever directory the path happens to sit in.
 export async function deleteGeneratedFile(dataPath: string, target: string): Promise<void> {

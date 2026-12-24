@@ -5,7 +5,6 @@ import {
   bandRows,
   displayRowOf,
   rowAt,
-  rowsInsertedAbove,
   sectionsIn,
   totalRows,
 } from '../bands';
@@ -153,17 +152,5 @@ describe('rowAt and displayRowOf agree over a wide sweep', () => {
       expect(at.kind).toBe('band');
       if (at.kind === 'band') expect(display - at.offset).toBe(1);
     }
-  });
-});
-
-describe('rowsInsertedAbove', () => {
-  test('counts the bands that displace a position, and not the ones below it', () => {
-    const bands: Band[] = [
-      { position: 0, members: 4 },
-      { position: 20, members: 4 },
-    ];
-    // The band on row 0 pushes position 8 (row 2) down; the one on row 5 does not.
-    expect(rowsInsertedAbove(8, bands, COLUMNS)).toBe(1);
-    expect(rowsInsertedAbove(0, bands, COLUMNS)).toBe(1);
   });
 });

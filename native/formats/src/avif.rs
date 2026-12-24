@@ -35,7 +35,7 @@ pub struct StillOptions {
 }
 
 const AVIF_RANGE_LIMITED: raw::avifRange = raw::avifRange::AVIF_RANGE_LIMITED;
-/// What an ordinary 8-bit picture uses, and what libheif was writing. Limited range
+/// What an ordinary 8-bit picture uses. Limited range
 /// spends 7% of the code values on headroom a still has no use for, and it costs
 /// measurably: the same quantizer scored SSIM 0.878 limited against 0.902 full.
 const AVIF_RANGE_FULL: raw::avifRange = raw::avifRange::AVIF_RANGE_FULL;
@@ -52,9 +52,9 @@ const AVIF_RANGE_FULL: raw::avifRange = raw::avifRange::AVIF_RANGE_FULL;
 const AVIF_DEPTH: u32 = 12;
 const AVIF_PIXEL_FORMAT_YUV444: raw::avifPixelFormat =
     raw::avifPixelFormat::AVIF_PIXEL_FORMAT_YUV444;
-const AVIF_PIXEL_FORMAT_YUV420: raw::avifPixelFormat =
+pub(crate) const AVIF_PIXEL_FORMAT_YUV420: raw::avifPixelFormat =
     raw::avifPixelFormat::AVIF_PIXEL_FORMAT_YUV420;
-const AVIF_RGB_FORMAT_RGB: raw::avifRGBFormat = raw::avifRGBFormat::AVIF_RGB_FORMAT_RGB;
+pub(crate) const AVIF_RGB_FORMAT_RGB: raw::avifRGBFormat = raw::avifRGBFormat::AVIF_RGB_FORMAT_RGB;
 /// libsharpyuv's solver for the 4:2:0 chroma, in place of a 2x2 box average; a no-op at 4:4:4.
 ///
 /// **The box average is what speckles a saturated red.** Chroma is stored once per 2x2 and Y'
@@ -71,18 +71,18 @@ const AVIF_CHROMA_DOWNSAMPLING_SHARP_YUV: raw::avifChromaDownsampling =
     raw::avifChromaDownsampling::AVIF_CHROMA_DOWNSAMPLING_SHARP_YUV;
 /// The curve that solver works under, sRGB's for every file, a PQ still's included.
 const SHARP_YUV_TRANSFER: u16 = 13;
-const AVIF_RESULT_OK: raw::avifResult = raw::avifResult::AVIF_RESULT_OK;
+pub(crate) const AVIF_RESULT_OK: raw::avifResult = raw::avifResult::AVIF_RESULT_OK;
 // A flag set is a `uint32_t` typedef beside its enum, so its bits are written as that typedef: the
 // enum's `.0` is `unsigned` to the Unixes and `int` to MSVC, and fits only on the first.
 const AVIF_PLANES_YUV: raw::avifPlanesFlags = 1;
 const AVIF_ADD_IMAGE_FLAG_SINGLE: raw::avifAddImageFlags = 1 << 1;
-const AVIF_TRANSFORM_IROT: u32 = 1 << 2;
+pub(crate) const AVIF_TRANSFORM_IROT: u32 = 1 << 2;
 /// CICP's SMPTE ST 2084.
 const PQ_TRANSFER: u16 = 16;
 /// `avifImageContentTypeFlag`'s gain map bit, which decoding one is off without.
 const AVIF_IMAGE_CONTENT_GAIN_MAP: u32 = 1 << 2;
 
-fn max_threads() -> i32 {
+pub(crate) fn max_threads() -> i32 {
     std::thread::available_parallelism()
         .map(|n| n.get() as i32)
         .unwrap_or(1)
@@ -221,8 +221,7 @@ impl Drop for Output {
 ///
 /// 8-bit RGB out of whatever depth is in the file: libavif scales during the YUV
 /// conversion. No tone mapping and no transfer applied - an SDR rendition is already sRGB,
-/// and a PQ still hands back its PQ code values, which is what libheif did too.
-///
+/// and a PQ still hands back its PQ code values.
 pub fn decode(bytes: &[u8]) -> Result<Rgb, String> {
     let (data, width, height) = decode_at(bytes, 8)?;
     Ok(Rgb {
@@ -547,9 +546,7 @@ fn rotate_samples(
 ///
 /// The terms come back in ISO 21496-1's own shape, which is the shape `linearise` applies, so
 /// nothing here re-derives them. None where the file carries no map, which is most AVIFs.
-pub fn gain_map(
-    bytes: &[u8],
-) -> Option<(Vec<u16>, usize, usize, u32, crate::gain_map::Reconstruction)> {
+pub fn gain_map(bytes: &[u8]) -> Option<(Vec<u16>, usize, usize, crate::gain_map::Reconstruction)> {
     let decoder = Decoder::new().ok()?;
     let image = Image::empty().ok()?;
 
@@ -603,7 +600,6 @@ pub fn gain_map(
             samples,
             width,
             height,
-            16u32,
             crate::gain_map::Reconstruction::Iso {
                 min: triple((*map).gainMapMin),
                 max: triple((*map).gainMapMax),
@@ -1142,9 +1138,9 @@ fn configured(quantizer: i32, speed: i32) -> Result<Encoder, String> {
         (*encoder.0).maxThreads = max_threads();
         (*encoder.0).speed = speed;
         // Both ends, not `--min 0 --max N`. libavif derives the encode's quality from the
-        // **midpoint** of the pair, so a floor of 0 quietly halved every quantizer this app
-        // asked for (DESIGN §10.7); and libaom takes the pair as the bounds of every block's
-        // own quantizer, so a range is a different encode from its midpoint besides.
+        // **midpoint** of the pair, so a floor of 0 halves every quantizer asked for (DESIGN
+        // §10.7); and libaom takes the pair as the bounds of every block's own quantizer, so a
+        // range is a different encode from its midpoint besides.
         (*encoder.0).minQuantizer = quantizer;
         (*encoder.0).maxQuantizer = quantizer;
         // libaom parallelises across tiles, so without them the threads idle.
@@ -1166,7 +1162,7 @@ fn configured(quantizer: i32, speed: i32) -> Result<Encoder, String> {
     Ok(encoder)
 }
 
-fn written(status: raw::avifResult, output: &Output) -> Result<Vec<u8>, String> {
+pub(crate) fn written(status: raw::avifResult, output: &Output) -> Result<Vec<u8>, String> {
     if status != AVIF_RESULT_OK {
         // SAFETY: `message` reads a static string libavif owns.
         #[expect(unsafe_code)]
@@ -1861,8 +1857,7 @@ mod tests {
 
     /// The quantizer a caller names is the one the encoder works at: each step down spends more
     /// bytes. A quantizer lost on the way to libaom - clamped, ignored, or read as the midpoint
-    /// of a range that starts at 0, which is how this app once encoded everything at half its
-    /// setting (§10.7) - comes out as two sizes out of order or the same.
+    /// of a range that starts at 0 (§10.7) - comes out as two sizes out of order or the same.
     #[test]
     fn a_lower_quantizer_spends_more_bytes() {
         // Something with detail to spend bits on: a flat frame encodes to the same few

@@ -39,7 +39,7 @@ The one deliberate exception: a link styled as a button is not routed through Ba
 
 Standard decorators (`@observable accessor x`), not `experimentalDecorators`: MobX wires them up without a `makeObservable` call. They must be lowered before Rollup sees them, so `esbuild.target` and `build.target` are pinned to `es2022` in `vite.config.ts`; at `esnext` esbuild passes the `accessor` keyword straight through and the production build fails to parse.
 
-Request and response types are `import type`-ed directly from `src/schemas/*` (the server's Zod schemas). The client therefore cannot drift from the API, and because the imports are type-only they are erased at build time, so no server code or Zod runtime reaches the bundle.
+Request and response types are imported directly from `src/schemas/*` (the server's Zod schemas). The client therefore cannot drift from the API.
 
 ### 18.2 Layer split
 
@@ -580,7 +580,7 @@ Typing notes must not redraw the stage; rating must not redraw camera settings.
 
 **The Info panel is the photograph's labels over its notes.** A pill per label, in the library's order and in the label's colour, each with an x that takes it off; the row wraps rather than scrolls. After them, a dashed uncoloured pill opens a list of the library's other labels with a box that filters it and offers to create what it holds when nothing is called that, with a cog beside the box that opens **Edit labels…**.
 
-Splitting the components is only half of it, because **a held detail is deep-observed and written into rather than replaced** (`details`). A fresh object notifies everyone reading any part of it, which is what `reconcile` already avoids for grid rows; `patch` therefore assigns the changed fields into the detail the panels are holding, minus `renditions` and `album_ids` - a patch cannot change those, but they arrive as new objects every time and would read as a change to the two components that watch them. A rating click now re-renders the triage panel and nothing else.
+Splitting the components is only half of it, because **a held detail is deep-observed and written into rather than replaced** (`details`). A fresh object notifies everyone reading any part of it, which is what `ListingPresenter.merge` already avoids for grid rows; `patch` therefore assigns the changed fields into the detail the panels are holding, minus `renditions` and `album_ids` - a patch cannot change those, but they arrive as new objects every time and would read as a change to the two components that watch them. A rating click re-renders the triage panel and nothing else.
 
 A "Rendition details" panel reports what is actually being displayed (its source, pixel dimensions, format, colour space and encode quality) separately from the original RAW's size and dimensions, because the two are easy to confuse and only one of them is what you are judging sharpness on.
 
@@ -632,13 +632,13 @@ row would revert the announced URL on the next listing read.
 
 **One stamp per stage, not one per photo.** A photo announces twice during an import of a rendering library, and the two announcements move different URLs: the tile pass moves `tile_built_at` and with it the gallery's, the rendition pass moves `renditions_built_at` and with it the viewer's. Shared, the second announcement moved the tile's URL too - and a moved URL is a different cache key rather than something to revalidate, so every tile on the page was downloaded again in full (~15KB each) for bytes that had not changed. Which stamp a URL reads is the rendition it is asking for: `grid` from the tile's, `full` and `max` from the renditions'. The camera's JPEG reads neither, being unversioned (§13.5).
 
-**Being told is the only path.** Nothing polls behind the announcement. A tile that 404s stays blank until it is announced, rebuilt from the bulk bar, or the page is reloaded - a missed announcement therefore costs a reload, and that is the cheaper failure: the backoff this replaced (`RETRY_DELAYS_MS`, shared with the viewer) meant that a library whose tiles all 404 - one wrong path, one cleared data directory - re-requested every tile on screen for as long as the page was open, and turned a bug into a load test against the same 404.
+**Being told is the only path.** Nothing polls behind the announcement. A tile that 404s stays blank until it is announced, rebuilt from the bulk bar, or the page is reloaded - a missed announcement therefore costs a reload, and that is the cheaper failure: a retry backoff would re-request every tile on screen for as long as the page was open on a library whose tiles all 404, such as one with a wrong path or a cleared data directory.
 
 Which puts the whole weight on the announcement being _acted_ on, and the stage had one way of dropping it. A frame whose decode fails is unmounted, so the element the promotion effect reaches through a ref becomes null; the rebuilt version then arrives, the effect runs against nothing and returns, and clearing the failure remounts the element without changing any of that effect's other dependencies. Nothing asked the new bytes to decode. They were fetched - 200, in milliseconds - and the viewer sat on them for the life of the page, which is the one outcome the announcement exists to prevent. `failed` is a dependency of that effect for this reason.
 
-Global versions are unsafe: `reloadToken` on each list fetch re-requested every
-tile at a poll per second during imports; `rebuiltAt` made every subsequent viewer
-photo miss cache after one rebuild. Announce per-photo versions instead.
+Global versions are unsafe: one moved on each list fetch would re-request every
+tile at a poll per second during imports, and one moved on each rebuild would make
+every subsequent viewer photo miss cache. Announce per-photo versions instead.
 
 The stream carries an `id:` per event and keeps the last few hundred in a ring buffer, so a browser reconnecting after a blip replays what it missed through `Last-Event-ID` rather than losing it. An id from a previous run of the server (one at or beyond the current counter) replays nothing rather than the whole buffer; a restart mid-import is therefore a gap in the announcements, and a reload is what closes it. A heartbeat every 20s keeps the connection from being idled out (`idleTimeout`, §index.ts), and waits on the disconnect as well as the timer, so a departed client is dropped at once rather than at the next beat.
 

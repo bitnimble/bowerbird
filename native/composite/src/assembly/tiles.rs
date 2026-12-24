@@ -5,6 +5,7 @@
 //! the shrunk scale, where a piece's boundary is a few hundred points. There is no arithmetic over
 //! a picture here.
 
+use crate::assembly::labelling::four;
 use std::collections::{HashMap, HashSet};
 use units::px::{Extent, Share, Shrunk, Span};
 
@@ -246,14 +247,7 @@ fn split(cells: &[Cell], size: (usize, usize)) -> Vec<Cell> {
         seen[p] = true;
         while let Some(q) = pending.pop() {
             inside[q] = true;
-            let (x, y) = (q % w, q / w);
-            let near = [
-                (x > 0).then(|| q - 1),
-                (x + 1 < w).then(|| q + 1),
-                (y > 0).then(|| q - w),
-                (y + 1 < h).then(|| q + w),
-            ];
-            for r in near.into_iter().flatten() {
+            for r in four(q, size) {
                 if owner[r] == owner[p] && !seen[r] {
                     seen[r] = true;
                     pending.push(r);

@@ -89,9 +89,8 @@ type Budget = {
   /// The stages the budget was recorded over.
   ///
   /// **Without this a renamed stage is worse than a missing one.** A key that survives a change of
-  /// meaning - `grade` was the whole of `edit::from_frame` and is now one dispatch - matches by
-  /// name and reports a percentage against a number measuring something else, which reads as a
-  /// large win rather than as a budget to re-record.
+  /// meaning matches by name and reports a percentage against a number measuring something else,
+  /// which reads as a large win rather than as a budget to re-record.
   stages?: string[];
   /// Fixture by stage, under the adapter the numbers were taken on.
   ///
@@ -105,7 +104,7 @@ type Budget = {
   /// **Not a hand-edit of `adapters`, which is indistinguishable from a measurement and which the
   /// next `BOWERBIRD_WRITE_BUDGET=1` writes straight back over.** `DSC00853 condition` on the
   /// integrated part reads 13.3 to 23.3 across runs of an unchanged binary, which is wider than 15%
-  /// and a 1.5ms margin can floor, and a gate that fails one run in three teaches a reader to
+  /// and a 2.5ms margin can floor, and a gate that fails one run in three teaches a reader to
   /// disbelieve it. The gate is the larger of the two numbers, so a stage that grows past its
   /// widening is still caught by its own measurement.
   widened?: Record<string, Taken>;

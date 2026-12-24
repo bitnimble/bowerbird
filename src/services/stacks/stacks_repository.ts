@@ -5,6 +5,7 @@ import type { Stack, StackOrigin, StackState } from '../../schemas/stacks';
 import type { SequencedFrame } from './brackets';
 import { hiddenIs, orderByClause } from '../photos/listing/photo_query';
 import { notACameraFile } from '../photos/paths/photo_paths_repository';
+import { inChunks } from '../photos/photo_batches';
 import { stamp } from '../replication/stamps';
 import { tombstone } from '../replication/tombstones';
 import { StackMembership } from './stack_membership';
@@ -31,9 +32,6 @@ export interface Stacking {
 
 // Ids per `WHERE id IN (...)`, well under SQLite's variable limit.
 const ID_CHUNK = 500;
-function* chunk(ids: readonly string[]): Generator<readonly string[]> {
-  for (let from = 0; from < ids.length; from += ID_CHUNK) yield ids.slice(from, from + ID_CHUNK);
-}
 
 interface StackRow {
   id: string;
@@ -160,7 +158,7 @@ export class StacksRepository {
   /** Where each of these photographs stands with stacking: its stack's origin, and its own state. */
   stackingOf(photoIds: readonly string[]): Stacking[] {
     const found: Stacking[] = [];
-    for (const batch of chunk(photoIds)) {
+    for (const batch of inChunks(photoIds, ID_CHUNK)) {
       const placeholders = batch.map(() => '?').join(', ');
       found.push(
         ...(this.db
@@ -185,7 +183,7 @@ export class StacksRepository {
    */
   descriptorsOf(photoIds: readonly string[], size: number): Map<string, Buffer> {
     const found = new Map<string, Buffer>();
-    for (const batch of chunk(photoIds)) {
+    for (const batch of inChunks(photoIds, ID_CHUNK)) {
       const placeholders = batch.map(() => '?').join(', ');
       const rows = this.db
         .query(`SELECT id, descriptor FROM photos WHERE id IN (${placeholders})`)
@@ -241,7 +239,7 @@ export class StacksRepository {
   /** Of these ids, the ones that are photographs in this catalogue. */
   existingPhotoIds(photoIds: readonly string[]): string[] {
     const found: string[] = [];
-    for (const batch of chunk(photoIds)) {
+    for (const batch of inChunks(photoIds, ID_CHUNK)) {
       const placeholders = batch.map(() => '?').join(', ');
       const rows = this.db
         .query(`SELECT id FROM photos WHERE id IN (${placeholders})`)
@@ -307,7 +305,7 @@ export class StacksRepository {
     // the library: SQLite's variable limit turns that into a 500 somewhere north
     // of 65k photographs, and the wrapping of that counter makes the error a
     // nonsense one.
-    for (const batch of chunk(photoIds)) {
+    for (const batch of inChunks(photoIds, ID_CHUNK)) {
       const placeholders = batch.map(() => '?').join(', ');
       const rows = this.db
         .query(
@@ -336,7 +334,7 @@ export class StacksRepository {
   /** The library a set of photos is in, or null when they span more than one. */
   soleLibraryOf(photoIds: readonly string[]): string | null {
     const found = new Set<string>();
-    for (const batch of chunk(photoIds)) {
+    for (const batch of inChunks(photoIds, ID_CHUNK)) {
       const placeholders = batch.map(() => '?').join(', ');
       const rows = this.db
         .query(`SELECT DISTINCT library_id FROM photos WHERE id IN (${placeholders})`)

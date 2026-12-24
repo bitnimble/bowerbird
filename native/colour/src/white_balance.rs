@@ -183,6 +183,7 @@ pub struct Solver {
 /// Infallible, as `condition::device` is: these kernels ask for nothing beyond two storage
 /// buffers, and a shader that would not build is a panic through `on_uncaptured_error`.
 pub fn device(gpu: &'static gpu::Gpu) -> &'static Solver {
+    use gpu::compute::{READ, WRITE};
     static BUILT: gpu::Cache<Solver> = gpu::Cache::new();
     BUILT.get(gpu, || {
         let device = gpu.describing();
@@ -190,20 +191,7 @@ pub fn device(gpu: &'static gpu::Gpu) -> &'static Solver {
             label: Some("illuminant"),
             source: wgpu::ShaderSource::Wgsl(shaders::WHITE_BALANCE.source.into()),
         });
-        let storage = |binding: u32, read_only: bool| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Storage { read_only },
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("illuminant"),
-            entries: &[storage(14, false), storage(18, true)],
-        });
+        let layout = gpu::compute::kernel_layout(gpu, "illuminant", &[(14, WRITE), (18, READ)]);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("illuminant"),
             bind_group_layouts: &[Some(&layout)],

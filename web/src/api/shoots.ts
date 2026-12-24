@@ -22,7 +22,7 @@ import { NothingSchema, request } from './request';
 
 export const shootsApi = {
   // The shoots put away are left out unless asked for, so nothing that lists shoots has to remember
-  // to filter them (§12.4). Resolving one by id is a different question: `getShoot` always answers.
+  // to filter them (§12.4). Resolving one by id is a different question: `get` always answers.
   list: (libraryId: string, includeHidden = false): Promise<Shoot[]> =>
     request(
       ShootListSchema,

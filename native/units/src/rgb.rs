@@ -1,9 +1,6 @@
 // Interleaved 8-bit RGB, owned and borrowed.
 //
-// Plain buffers, named for what they are rather than for what produced them. They lived
-// in the libvips module because that is what first returned one, which kept every consumer
-// of a pixel buffer - the fit, the pixel maths, the frame - nominally dependent on a C
-// library a browser cannot link, for types containing a width, a height and some bytes.
+// Plain buffers, named for what they are rather than for what produced them.
 
 /// Interleaved 8-bit RGB, owned. What an operation produces.
 #[derive(Clone)]
@@ -26,9 +23,7 @@ impl Rgb {
 /// Interleaved 8-bit RGB, borrowed. What an operation reads.
 ///
 /// Every entry point takes one of these rather than `&Rgb`, so pixels held by something
-/// else - a decode handle TypeScript is keeping alive, most of the time - can be operated
-/// on where they lie. The owned form was the whole surface once, and it meant a ~45MB
-/// copy at each end of every call for images no caller ever wanted materialised.
+/// else can be operated on where they lie.
 #[derive(Clone, Copy)]
 pub struct RgbRef<'a> {
     pub width: usize,

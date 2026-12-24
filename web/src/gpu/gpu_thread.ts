@@ -127,7 +127,7 @@ export class GpuThread {
     if (this.compiling != null) onCompiled(this.compiling.compiled, this.compiling.of);
     this.compilingListeners.add(onCompiled);
     try {
-      await this.send(z.null(), { to: 'precompile' }, [], () => {});
+      await this.ask(z.null(), { to: 'precompile' });
     } finally {
       this.compilingListeners.delete(onCompiled);
     }
@@ -135,7 +135,7 @@ export class GpuThread {
 
   /** Builds the photo viewer's pipelines, so its first paint does not wait on compiling them. */
   async warmStage(): Promise<void> {
-    await this.send(z.null(), { to: 'warmStage' }, [], () => {});
+    await this.ask(z.null(), { to: 'warmStage' });
   }
 
   ask<S extends z.ZodType>(
@@ -143,15 +143,6 @@ export class GpuThread {
     message: Addressed,
     transfer: Transferable[] = [],
     onStage: (stage: OpenStage) => void = () => {},
-  ): Promise<z.output<S>> {
-    return this.send(schema, message, transfer, onStage);
-  }
-
-  private send<S extends z.ZodType>(
-    schema: S,
-    message: Addressed,
-    transfer: Transferable[],
-    onStage: (stage: OpenStage) => void,
   ): Promise<z.output<S>> {
     const id = ++this.asked;
     return new Promise<z.output<S>>((resolve, reject) => {

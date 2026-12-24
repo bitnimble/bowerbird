@@ -89,12 +89,10 @@ pub async fn lowpass(
         ..request.clone()
     };
     let levels = crate::tile::layers_of(spec, &coarse_request, |i, layer, _| {
-        let crate::tile::Layer { rgb, weight } = layer;
         if let Some(slot) = of[i] {
-            bands[slot as usize] = render::base::resize(gpu, base, &rgb, grid);
+            bands[slot as usize] = render::base::resize(gpu, base, &layer.rgb, grid);
         }
-        drop(weight);
-        rgb.reclaim();
+        layer.reclaim();
         Ok(())
     })
     .await?

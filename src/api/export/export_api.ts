@@ -11,6 +11,7 @@ import {
 import { PathSegment, route } from '../../schemas/route';
 import type { ExportHistoryService } from '../../services/exports/export_history_service';
 import type { ExportService } from '../../services/processing/exports/export_service';
+import { attachment } from '../file_response';
 import { respond } from '../respond';
 
 // Taking a photograph away at the reader's own settings (§10.5).
@@ -22,12 +23,6 @@ import { respond } from '../respond';
 // **One photograph per request**, so a selection is this route in a loop. The client is what
 // holds the destination - a directory handle, the downloads folder, a folder the shell picked
 // - so it is what places each file, and the progress it draws is its own loop counter.
-
-// Quotes and backslashes would end the header's quoted-string early, and a photograph's own
-// name is free to contain either.
-function attachment(filename: string): string {
-  return `attachment; filename="${filename.replace(/["\\]/g, '')}"`;
-}
 
 export class ExportApi {
   constructor(

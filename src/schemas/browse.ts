@@ -14,7 +14,6 @@ export const CreateFolderRequestSchema = z.object({
       'a folder name cannot be a path',
     ),
 });
-export type CreateFolderRequest = z.infer<typeof CreateFolderRequestSchema>;
 
 // One level of the server's filesystem, for the folder picker that adds a
 // library. Directories only: the picker chooses where photographs live, and

@@ -19,10 +19,10 @@ import { RenderingIntentSchema } from './rendering_intent';
  * terms. JPEG carries both spellings at once - ISO 21496-1 in an `APP2` segment for Apple, and
  * Google's `hdrgm:` XMP for older Android and the sharing pipelines that never moved.
  */
-// `encoder` and `gainMapEncoder` are whether this build can write the format and its map, which
-// are not properties of the format and are the two fields here that will go once every encoder
-// exists. They are in the table rather than in the dialog so that the control a reader sees and
-// the route that would refuse them cannot disagree - the same rule the rest of this file follows.
+// `gainMapEncoder` is whether this build can write the format's map, which is not a property of
+// the format and is the one field here that will go once every encoder exists. It is in the table
+// rather than in the dialog so that the control a reader sees and the route that would refuse it
+// cannot disagree - the same rule the rest of this file follows.
 export const EXPORT_FORMATS = {
   jpeg: {
     extension: 'jpg',
@@ -30,7 +30,6 @@ export const EXPORT_FORMATS = {
     hdr: false,
     gainMap: true,
     lossless: false,
-    encoder: true,
     gainMapEncoder: true,
   },
   avif: {
@@ -39,7 +38,6 @@ export const EXPORT_FORMATS = {
     hdr: true,
     gainMap: true,
     lossless: false,
-    encoder: true,
     gainMapEncoder: true,
   },
   jxl: {
@@ -48,7 +46,6 @@ export const EXPORT_FORMATS = {
     hdr: true,
     gainMap: true,
     lossless: false,
-    encoder: true,
     gainMapEncoder: false,
   },
   png: {
@@ -57,7 +54,6 @@ export const EXPORT_FORMATS = {
     hdr: true,
     gainMap: false,
     lossless: true,
-    encoder: true,
     gainMapEncoder: false,
   },
   tiff: {
@@ -66,7 +62,6 @@ export const EXPORT_FORMATS = {
     hdr: false,
     gainMap: false,
     lossless: true,
-    encoder: true,
     gainMapEncoder: false,
   },
 } as const;
@@ -78,7 +73,10 @@ export const ExportOptionsSchema = z.object({
   format: ExportFormatSchema.default('jpeg'),
   /** Longest edge in pixels, or 0 for the frame at the size it was shot. */
   longEdge: z.number().int().min(0).default(0),
-  /** Perceived quality, 0-100 (`processing/quality.ts`). Ignored by the lossless formats. */
+  /**
+   * Perceived quality, 0-100 (`processing/analysis/quality.ts`). Ignored by the lossless
+   * formats.
+   */
   quality: z.number().int().min(0).max(100).default(88),
   includeEdits: z.boolean().default(true),
   /**

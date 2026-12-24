@@ -9,7 +9,7 @@
 //! Host arithmetic over the shrunk field, and deliberately: it is one patch a click, a few
 //! milliseconds a frame, over a field the solve that follows already holds.
 
-use crate::assembly::labelling::RING;
+use crate::assembly::labelling::{RING, four};
 use crate::assembly::seam::{SeamField, differ};
 use units::light::Stops;
 use units::px::{Share, Shrunk, Span};
@@ -131,7 +131,7 @@ pub fn clears(
         }
         let p = walk[at];
         at += 1;
-        for q in beside(p, size) {
+        for q in four(p, size) {
             if !changed[q] && apart(q).is_some_and(|held| held > 0.0) {
                 changed[q] = true;
                 walk.push(q);
@@ -139,19 +139,6 @@ pub fn clears(
         }
     }
     over / over_of as f32
-}
-
-/// A cell's four neighbours.
-fn beside(p: usize, (w, h): (usize, usize)) -> impl Iterator<Item = usize> {
-    let (x, y) = (p % w, p / w);
-    [
-        (x > 0).then(|| p - 1),
-        (x + 1 < w).then_some(p + 1),
-        (y > 0).then(|| p - w),
-        (y + 1 < h).then_some(p + w),
-    ]
-    .into_iter()
-    .flatten()
 }
 
 /// What the content around one point in one frame looks like, ready to be compared against

@@ -54,11 +54,11 @@ const stamps = {
 } as never;
 
 // Matching on, because the camera's own JPEG is the only oracle a render has. There is
-// one rendering pipeline now and SDR is its output stage, so an SDR rendition is a
+// one rendering pipeline and SDR is its output stage, so an SDR rendition is a
 // scene-referred grade - diffuse white at the BT.2408 anchor, highlights rolled off by
-// BT.2390 - rather than LibRaw's 8-bit output with its own auto-brightness. Held against
-// a plain `decodeRaw` the two differ by a whole tone curve, which says nothing about
-// whether the pixels are right.
+// BT.2390 - rather than an 8-bit decode with its own auto-brightness. Held against that
+// the two differ by a whole tone curve, which says nothing about whether the pixels are
+// right.
 function service(): ProcessingService {
   const settings: Settings = { ...DEFAULT_SETTINGS, processing_concurrency: 1 };
   return new ProcessingService(
@@ -149,7 +149,7 @@ test('the HDR render is 12-bit PQ at full resolution', async () => {
     expect(info).toContain('pix_fmt=yuv420p12le');
     expect(info).toContain('color_transfer=smpte2084');
     expect(info).toContain('color_primaries=bt2020');
-    // Not fitted, unlike the HDR check renditions (§10.7).
+    // Not fitted (§10.7).
     expect(info).toContain(`width=${expected.width}`);
     expect(info).toContain(`height=${expected.height}`);
   } finally {

@@ -191,6 +191,7 @@ pub(crate) struct Resamplers {
 }
 
 pub(crate) fn resamplers(gpu: &'static gpu::Gpu) -> &'static Resamplers {
+    use gpu::compute::{READ, UNIFORM, WRITE};
     static BUILT: gpu::Cache<Resamplers> = gpu::Cache::new();
     BUILT.get(gpu, || {
         let device = gpu.describing();
@@ -198,26 +199,11 @@ pub(crate) fn resamplers(gpu: &'static gpu::Gpu) -> &'static Resamplers {
             label: Some("fit_grids"),
             source: wgpu::ShaderSource::Wgsl(shaders::FIT_GRIDS.source.into()),
         });
-        let entry = |binding: u32, ty: wgpu::BufferBindingType| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let read = wgpu::BufferBindingType::Storage { read_only: true };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("fit_grids"),
-            entries: &[
-                entry(0, read),
-                entry(2, wgpu::BufferBindingType::Storage { read_only: false }),
-                entry(4, read),
-                entry(20, wgpu::BufferBindingType::Uniform),
-            ],
-        });
+        let layout = gpu::compute::kernel_layout(
+            gpu,
+            "fit_grids",
+            &[(0, READ), (2, WRITE), (4, READ), (20, UNIFORM)],
+        );
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("fit_grids"),
             bind_group_layouts: &[Some(&layout)],

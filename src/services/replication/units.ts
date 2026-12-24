@@ -175,10 +175,8 @@ function forRow(sql: string, row: 'NEW' | 'OLD'): string {
  * also makes the two impossible to drift: there is no way to move a stamp without
  * the log following.
  *
- * Only inserts and updates. A hard delete leaves its log entries standing, which
- * is inert while `replication_libraries` is empty - nothing can be logged, so
- * nothing can be stale - and is settled when tombstones land, since what a delete
- * should leave behind is a tombstone rather than an absence.
+ * Only inserts and updates. A hard delete leaves its log entries standing: what it
+ * should leave behind is a tombstone (`tombstones.ts`) rather than an absence.
  *
  * **Nothing is logged for a library that does not replicate.** The stamp columns
  * are written regardless - the site that writes them has no cheap way to know -

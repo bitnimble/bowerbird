@@ -5,16 +5,6 @@ import { extractEmbedded, readHeaderFields, scrubExif } from './rawshim_ops';
 // The RAW file's own metadata and its embedded preview, both by way of
 // `native/rawshim` (DESIGN §10.4 / §11.1).
 
-// What the pixels are in when the decode hands them back.
-//   'srgb'            display-referred, sRGB primaries and transfer. Everything
-//                     that ends up in an <img> wants this.
-//   'rec2020-linear'  scene-referred, Rec.2020 primaries and no tone curve, for
-//                     an HDR encode: the transfer is applied downstream, and
-//                     highlights above diffuse white have to survive to get
-//                     there. Auto-brightening is off for the same reason, since
-//                     it normalises away the headroom that is the HDR signal.
-export type OutputSpace = 'srgb' | 'rec2020-linear';
-
 /**
  * The camera's own JPEG rendering, embedded in the RAW, handed over as bytes.
  *
@@ -59,22 +49,12 @@ export interface RawHeader {
 // EXIF DateTimeOriginal carries no timezone, and `bb_read_header` reads it as UTC, so the
 // wall clock the camera wrote is already what these seconds mean and formatting them is
 // the whole job.
-//
-// It was a round trip through the server's own zone until the header moved off LibRaw:
-// `mktime` resolved that string against local time, and undoing it here was the only way
-// to get the same date on every machine. Nothing calls `mktime` now, and the round trip
-// had become the thing introducing the shift - a server at +10 dated an evening shot to
-// the following day.
 export function wallClockIso(epochSeconds: number): string {
   return new Date(epochSeconds * 1000).toISOString();
 }
 
 // Reads dimensions (always) plus best-effort capture time and GPS, without
 // decoding pixels (DESIGN §11.1). Returns UTC-normalized dateTaken.
-//
-// Every field comes from `bb_read_header`, rather than from five C structs read here at
-// hardcoded byte offsets - one of them reached by assuming where another sits inside a
-// sixth, which is the same guess that moved the decode into Rust.
 export function readRawHeader(filePath: string): RawHeader {
   return headerOf(readHeaderFields(filePath));
 }

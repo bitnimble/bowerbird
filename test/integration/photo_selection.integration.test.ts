@@ -96,7 +96,7 @@ test('a run reaching past the end stops at the end rather than erroring', () => 
 });
 
 // Every run resolves out of one numbering of the collection rather than one
-// sorted query each: a few hundred scattered picks used to mean a few hundred
+// sorted query each: a few hundred scattered picks would otherwise mean a few hundred
 // sorts of the whole library.
 test('many scattered runs resolve to the same ids one query at a time would', () => {
   const scattered = Array.from({ length: 60 }, (_, i) => ({ start: i * 4, end: i * 4 }));

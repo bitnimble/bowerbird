@@ -4,8 +4,8 @@ import { ReleaseManifestSchema, type ReleaseManifest } from '../../schemas/updat
  * `release.yml`, written and read here and nowhere else.
  *
  * ponytail: a hand-rolled reader for two levels of mapping, rather than a YAML
- * dependency, because the only YAML this ever meets is what `write` a few lines below
- * produced. `round_trips` pins the pair together; anything richer than
+ * dependency, because the only YAML this ever meets is what `writeReleaseManifest`
+ * below produced. `release_manifest.test.ts` pins the pair together; anything richer than
  * `key: value` under `assets: <platform>:` is not a document this format has.
  */
 export function parseReleaseManifest(text: string): ReleaseManifest {

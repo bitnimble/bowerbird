@@ -53,7 +53,6 @@ export const ProcessVersionSchema = z.union([
   z.object({ generation: z.number(), raw: z.string() }),
   z.object({ generation: z.null(), raw: z.string().nullable() }),
 ]);
-export type ProcessVersion = z.infer<typeof ProcessVersionSchema>;
 
 export const WhiteBalanceSchema = z.object({
   // `crs:WhiteBalance`, named against the rule above because the rule gives

@@ -1,7 +1,7 @@
 // Which rows of a uniform-height list are on screen. Pure arithmetic over four
 // numbers, so nothing measures the DOM to decide what to render (§18.2).
 //
-// Lives here rather than with the photo grid because two features now scroll a
+// Lives here rather than with the photo grid because two features scroll a
 // list longer than the DOM should hold: the gallery over a collection (§18.3.2)
 // and the Shoots page over a library's folders (§18.3.4). The grid's own
 // geometry - tile aspect, column counts, masonry block packing - stays with the

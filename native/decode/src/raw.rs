@@ -62,10 +62,9 @@ fn chosen<'a>(previews: &[&'a [u8]], want: Preview) -> Option<&'a [u8]> {
 
 /// The embedded JPEG, turned upright if it is not already.
 ///
-/// **The preview is stored as the sensor read it, and LibRaw's thumbnail is not.** That is the one
-/// behavioural difference between the two ways of reaching the same JPEG, and it is not cosmetic:
-/// the camera match is fitted by comparing this against the render, so a sideways preview fits
-/// against unrelated content. Measured, it cost 15% of the mean luma on a portrait frame.
+/// **The preview is stored as the sensor read it**, and that is not cosmetic: the camera match is
+/// fitted by comparing this against the render, so a sideways preview fits against unrelated
+/// content. Measured, it cost 15% of the mean luma on a portrait frame.
 ///
 /// A landscape frame is handed back untouched, which is most of them. The rest are handed back with
 /// the turn written into their EXIF, and it is written here so that every caller is right rather
@@ -87,15 +86,7 @@ pub fn upright_preview_jpeg_bytes(bytes: &[u8], want: Preview) -> Option<Vec<u8>
 
 /// The same preview, upright, decoded to `long_edge` - for the callers that wanted pixels.
 ///
-/// **Every caller but two immediately decoded what `upright_preview_jpeg` handed back**, and on a
-/// rotated frame that is a full-size decode, a full-size encode and a second decode where one
-/// scaled decode and a transpose do: the Canon fixture's preview alone decodes in 420ms, so the
-/// round trip is most of a second on every portrait photograph. `jpeg::decode` already reduces
-/// before it rotates, and a rotation is a permutation, so this reaches the same pixels - minus the
-/// generation of quality-95 loss the re-encode was putting into what the colour fit measures.
-///
-/// The two that do want bytes - the editor's open and the FFI download - still have
-/// `upright_preview_jpeg`, which is where the re-encode belongs.
+/// `jpeg::decode` reduces before it rotates, so a turned frame costs one scaled decode.
 pub fn upright_preview_rgb(path: &str, long_edge: usize, want: Preview) -> Option<units::rgb::Rgb> {
     let source = rawler::rawsource::RawSource::new_lazy(std::path::Path::new(path)).ok()?;
     let decoder = rawler::get_decoder(&source).ok()?;
@@ -142,12 +133,11 @@ pub fn upright_preview_rgb_with(
 }
 
 fn upright_preview_of(source: &rawler::rawsource::RawSource, want: Preview) -> Option<Vec<u8>> {
-    let source = &source;
     let decoder = rawler::get_decoder(source).ok()?;
     let params = rawler::decoders::RawDecodeParams::default();
     let previews = decoder.preview_jpegs(source, &params).ok()?;
     let jpeg = chosen(&previews, want)?;
-    let upright = upright_of(decoder.as_ref(), &source, &params);
+    let upright = upright_of(decoder.as_ref(), source, &params);
     tagged(jpeg, upright).map(std::borrow::Cow::into_owned)
 }
 
@@ -181,8 +171,7 @@ fn tagged(
 /// One tile of a photograph, decoding only the part of the file the tile needs.
 ///
 /// `tile` is in the same space `decode` hands back: the recommended crop's pixels, before the
-/// orientation is applied. That is what `cropbox` means on the LibRaw side, and a loupe asking both
-/// decoders for the same rectangle has to get the same picture.
+/// orientation is applied.
 ///
 /// The saving is the point of the fork. `raw_image_region_tight` decodes only the tiles or subbands
 /// the region touches and allocates only the rectangle it covered, and everything after it here -
@@ -680,12 +669,12 @@ async fn region_mosaic(
     let halve = view.scale.halves();
     let decoder = rawler::get_decoder(source).ok()?;
     let params = rawler::decoders::RawDecodeParams::default();
-    let upright = upright_of(decoder.as_ref(), &source, &params);
+    let upright = upright_of(decoder.as_ref(), source, &params);
 
     // Dummy first, for `crop_area`: the tile is in the crop's coordinates and the region to decode
     // is in the sensor's, so the offset between them has to be known before anything is read. A
     // dummy decode skips the decompression, which is the whole cost.
-    let shape = decoder.raw_image(&source, &params, true).ok()?;
+    let shape = decoder.raw_image(source, &params, true).ok()?;
     // A DNG is read whole whatever `dummy` says, so a linear one is already here to window.
     if is_linear(&shape) {
         let held = linear(decoder.as_ref(), shape, upright).await;
@@ -773,7 +762,7 @@ async fn region_mosaic(
 
     let held = crate::raw_cache::region(source, &params, region, || {
         let (image, covered) = decoder
-            .raw_image_region_tight(&source, &params, region, false)
+            .raw_image_region_tight(source, &params, region, false)
             .ok()?;
         Some(crate::raw_cache::Region { image, covered })
     })?;
@@ -797,7 +786,7 @@ async fn region_mosaic(
     let (region_w, region_h) = (right - left, bottom - top);
 
     let cfa = cfa_of(image)?;
-    let gpu = gpu::device();
+    let gpu = gpu::device()?;
     let maps = gain_maps(decoder.as_ref());
     let field_mosaic = condition(
         gpu,
@@ -811,7 +800,7 @@ async fn region_mosaic(
     let highlight = match demosaiced {
         Demosaiced::ByTheReference => None,
         Demosaiced::Here => Some(mosaic::highlight::measure(
-            gpu?,
+            gpu,
             &field_mosaic,
             &cfa,
             channel_ceilings(image),
@@ -820,16 +809,14 @@ async fn region_mosaic(
     assert!(field_left <= left && left + region_w <= field_left + field_w);
     assert!(field_top <= top && top + region_h <= field_top + field_h);
     let mut mosaic =
-        field_mosaic.window(gpu?, left - field_left, top - field_top, region_w, region_h);
+        field_mosaic.window(gpu, left - field_left, top - field_top, region_w, region_h);
     drop(field_mosaic);
 
     // The photograph's own particles, offset into this region. A region cannot search for its own -
     // `Known` has no way to ask - because the gates read the frame's texture floor, so a tile that
     // found its own would be corrected differently from its neighbours and from the export it
     // exists to predict.
-    if let Some(gpu) = gpu {
-        denoise::dust::apply(gpu, &mosaic, &dust, (left, top));
-    }
+    denoise::dust::apply(gpu, &mosaic, &dust, (left, top));
 
     let colour = colour_of(image)?;
     // The tile's place inside the region, which is where the margin that was grown on ends.
@@ -875,7 +862,7 @@ async fn region_mosaic(
     Some(Region::Mosaic(RegionMosaic {
         as_shot: match demosaiced {
             Demosaiced::ByTheReference => None,
-            Demosaiced::Here => as_shot_of(gpu?, image).await,
+            Demosaiced::Here => as_shot_of(gpu, image).await,
         },
         mosaic,
         highlight,
@@ -990,37 +977,17 @@ fn uncached(path: &std::path::Path) -> std::io::Result<(Vec<u8>, usize)> {
     Ok((bytes, at))
 }
 
-/// Where there is no O_DIRECT, so [`decode_fitted`] maps the file as it always did.
+/// Where there is no O_DIRECT, so [`decode_fitted`] maps the file.
 #[cfg(not(target_os = "linux"))]
 fn uncached(_: &std::path::Path) -> std::io::Result<(Vec<u8>, usize)> {
     Err(std::io::Error::other("O_DIRECT is Linux's"))
 }
 
-/// The same decode, from bytes already in hand.
-///
-/// What preparing an edit needs: the server has read the file to hash it and hands the buffer
-/// straight on, so opening the path again would read it twice.
-pub fn decode_bytes(
-    bytes: &[u8],
-    detail: denoise::galosh::Detail,
-    at_least_long_edge: u32,
-    fit: denoise::galosh::Fit,
-    dust: denoise::dust::Wanted<'_>,
-) -> Option<Frame> {
-    blocking(decode_bytes_async(
-        bytes,
-        detail,
-        at_least_long_edge,
-        fit,
-        dust,
-    ))
-}
-
-/// The same, awaited, which is the only spelling a browser can take.
+/// The whole frame, from bytes already in hand.
 ///
 /// The chain's one readback is the demosaic's, and wgpu's WebGPU backend cannot be blocked for a
 /// map ([`gpu::read_back`]). Native drives this to completion without ever suspending, which
-/// is what lets every blocking entry point above stay exactly as blocking as it was.
+/// is what lets every blocking entry point above stay blocking.
 pub async fn decode_bytes_async(
     bytes: &[u8],
     detail: denoise::galosh::Detail,
@@ -1729,7 +1696,7 @@ async fn hold(
         return None;
     }
 
-    let gpu = gpu::device();
+    let gpu = gpu::device()?;
     let maps = gain_maps(decoder);
     let mosaic = condition(
         gpu,
@@ -1755,7 +1722,7 @@ async fn hold(
 
     let (aperture, diagonal_mm) = optics_of(decoder, source, params);
     let colour = colour_of(&image)?;
-    let highlight = mosaic::highlight::measure(gpu?, &mosaic, &cfa, colour.ceiling)?;
+    let highlight = mosaic::highlight::measure(gpu, &mosaic, &cfa, colour.ceiling)?;
 
     Some(Held {
         mosaic,
@@ -1767,7 +1734,7 @@ async fn hold(
             crop,
             colour,
             upright,
-            as_shot: as_shot_of(gpu?, &image).await,
+            as_shot: as_shot_of(gpu, &image).await,
             aperture,
             diagonal_mm,
         },
@@ -1936,7 +1903,7 @@ impl Held {
         halo: usize,
         dust: denoise::dust::Known<'_>,
     ) -> Option<Frame> {
-        let gpu = gpu::device();
+        let gpu = gpu::device()?;
         let whole = &self.mosaic;
         let Sensor {
             width: frame_w,
@@ -1952,7 +1919,7 @@ impl Held {
         let tile = as_sensor_rect(tile, extent.0, extent.1, upright);
 
         let halo = crate::tile_halo(halo);
-        let reach = RCD_MARGIN + detailed_halo(gpu, detail, &cfa, halo);
+        let reach = RCD_MARGIN + detailed_halo(Some(gpu), detail, &cfa, halo);
         // **Down to the denoise's lattice, not merely to a CFA site.** The shrinkage lays its
         // blocks from the region's own origin, so a window that starts off that lattice shrinks
         // every pixel against other blocks and the band stops being the frame. Costs the few rows
@@ -1979,11 +1946,11 @@ impl Held {
 
         // A window of the conditioned mosaic, which is a copy: the denoise writes where it reads,
         // and the photograph has to survive this band and the next.
-        let mut mosaic = whole.window(gpu?, left, top, region_w, region_h);
+        let mut mosaic = whole.window(gpu, left, top, region_w, region_h);
         // The photograph's own particles, offset into this window - never a search of its own,
         // which `Known` leaves no way to ask for and which would find a different set from the
         // bands either side of it.
-        denoise::dust::apply(gpu?, &mosaic, &dust, (left, top));
+        denoise::dust::apply(gpu, &mosaic, &dust, (left, top));
 
         let inset = (origin.0 + tile.left - left, origin.1 + tile.top - top);
         let region_crop = (
@@ -2005,7 +1972,7 @@ impl Held {
         let (noise, noise_left) =
             denoise_over(gpu, &mut mosaic, detail, fit, halo, &cfa, colour.ceiling).await;
 
-        let (gpu, rcd) = gpu.and_then(|gpu| mosaic::demosaic::device(gpu).map(|rcd| (gpu, rcd)))?;
+        let rcd = mosaic::demosaic::device(gpu)?;
         let seen = self
             .highlight
             .seen_from(units::px::At::exact(left, top))
@@ -2325,7 +2292,7 @@ fn spans_of(total: usize, tile: usize) -> impl Iterator<Item = (usize, usize)> {
 /// same fit - GALOSH filters on it, PMRID converts it into the anchor its weights were trained at -
 /// so the choice reaches only as far as the filtering itself. `gains` are the conditioning's own.
 async fn denoise_over(
-    gpu: Option<&'static gpu::Gpu>,
+    gpu: &'static gpu::Gpu,
     mosaic: &mut mosaic::condition::Mosaic,
     detail: denoise::galosh::Detail,
     fit: denoise::galosh::Fit,
@@ -2344,84 +2311,80 @@ async fn denoise_over(
     // the region's own edge is the halo the crop discards. Below one tile the machinery would cut
     // one tile and copy it twice, so that stays the single pass it has always been.
     let tiled = mosaic.width > DENOISE_TILE || mosaic.height > DENOISE_TILE;
-    if let Some(gpu) = gpu {
-        let denoises = (only || detail.could_do_anything()) && denoise::galosh::filters(cfa);
-        if let Some(kernels) = denoise::galosh::device(gpu).filter(|_| denoises) {
-            // **The frame's fit, where the caller had one.** Every whole-region reduction in Phase
-            // 0 and Phase 2 measures this crop rather than the photograph, and a crop is not a
-            // sample of the frame: measured on the fixtures, a 512px tile fitted between 0.49 and
-            // 1.51 times its own frame's noise, which is the strength it is then denoised at. So a
-            // loupe disagreed with the export it exists to predict, and moved as the reader panned.
-            let network = detail.denoiser == denoise::galosh::Denoiser::Pmrid;
-            let upscales = detail.denoiser == denoise::galosh::Denoiser::Upscaler;
-            let measured = match fit {
-                denoise::galosh::Fit::Given(fit) => Some(fit),
-                // A tile fitting itself is the case above's cost, not its correctness: it is what a
-                // caller with no frame's fit to hand back gets, and it is what the numbers describe.
-                // Measured by the one filtering run below rather than by a pass of its own.
-                //
-                // Only GALOSH can fold the measurement into its filtering: the networks need the
-                // numbers before they read a photosite, since what they scale is their input.
-                _ if !only && !tiled && !detail.needs_a_fit() && !network && !upscales => None,
-                // Tiled, the fit has to be taken over the whole region first: measured inside the
-                // filtering run it would be each tile's own statistics, which is the disagreement
-                // above at a smaller scale and against itself. An unset slider needs it ahead of
-                // the filtering for a second reason: it has no number until the frame is measured.
-                _ => Some(denoise::galosh::fit(gpu, kernels, mosaic, cfa, gains).await),
-            };
-            let amounts = detail.amounts(measured);
-            (noise, denoised) = match (measured, tiled) {
-                _ if only || !amounts.does_anything() => (measured, false),
-                // **A fit this side measured is checked as hard as one crossing the API.** Every
-                // pixel is scaled by these numbers, so a reduction that came back wrong does not
-                // fail - it renders, confidently, in the wrong colours. An undenoised photograph is
-                // a photograph.
-                (Some(fit), _) if !brought && !fit.usable() => {
-                    trace::warn(&format!(
-                        "rawshim: this frame's noise fit is not one to filter with, so it is not denoised: {fit:?}"
-                    ));
-                    (None, false)
-                }
-                // Denoised as it is upscaled, in the demosaic (`demosaic_detailed`).
-                (Some(fit), _) if upscales => (Some(fit), denoise::upscale::device(gpu).is_some()),
-                // The network tiles itself, and with a halo of its own, so the region's is not
-                // used: what a tile of it needs on every side is the reach of four halvings rather
-                // than of a kernel.
-                (Some(fit), _) if network => match denoise::pmrid::device(gpu) {
-                    Some(net) => {
-                        denoise::pmrid::denoise(gpu, net, mosaic, cfa, gains, detail, fit);
-                        (Some(fit), true)
-                    }
-                    // A page that asked for the network before handing over what it fetched. Said
-                    // here rather than left to the line below, which would name GALOSH and send a
-                    // reader looking at the wrong filter.
-                    None => {
-                        trace::warn(
-                            "rawshim: PMRID's weights have not been handed over, so this frame was \
-                             not denoised",
-                        );
-                        (None, false)
-                    }
-                },
-                (Some(fit), true) => {
-                    denoise_in_tiles(gpu, kernels, mosaic, cfa, gains, amounts, fit, halo).await;
+    let denoises = (only || detail.could_do_anything()) && denoise::galosh::filters(cfa);
+    if let Some(kernels) = denoise::galosh::device(gpu).filter(|_| denoises) {
+        // **The frame's fit, where the caller had one.** Every whole-region reduction in Phase
+        // 0 and Phase 2 measures this crop rather than the photograph, and a crop is not a
+        // sample of the frame: measured on the fixtures, a 512px tile fitted between 0.49 and
+        // 1.51 times its own frame's noise, which is the strength it is then denoised at. So a
+        // loupe disagreed with the export it exists to predict, and moved as the reader panned.
+        let network = detail.denoiser == denoise::galosh::Denoiser::Pmrid;
+        let upscales = detail.denoiser == denoise::galosh::Denoiser::Upscaler;
+        let measured = match fit {
+            denoise::galosh::Fit::Given(fit) => Some(fit),
+            // A tile fitting itself is the case above's cost, not its correctness: it is what a
+            // caller with no frame's fit to hand back gets, and it is what the numbers describe.
+            // Measured by the one filtering run below rather than by a pass of its own.
+            //
+            // Only GALOSH can fold the measurement into its filtering: the networks need the
+            // numbers before they read a photosite, since what they scale is their input.
+            _ if !only && !tiled && !detail.needs_a_fit() && !network && !upscales => None,
+            // Tiled, the fit has to be taken over the whole region first: measured inside the
+            // filtering run it would be each tile's own statistics, which is the disagreement
+            // above at a smaller scale and against itself. An unset slider needs it ahead of
+            // the filtering for a second reason: it has no number until the frame is measured.
+            _ => Some(denoise::galosh::fit(gpu, kernels, mosaic, cfa, gains).await),
+        };
+        let amounts = detail.amounts(measured);
+        (noise, denoised) = match (measured, tiled) {
+            _ if only || !amounts.does_anything() => (measured, false),
+            // **A fit this side measured is checked as hard as one crossing the API.** Every
+            // pixel is scaled by these numbers, so a reduction that came back wrong does not
+            // fail - it renders, confidently, in the wrong colours. An undenoised photograph is
+            // a photograph.
+            (Some(fit), _) if !brought && !fit.usable() => {
+                trace::warn(&format!(
+                    "rawshim: this frame's noise fit is not one to filter with, so it is not denoised: {fit:?}"
+                ));
+                (None, false)
+            }
+            // Denoised as it is upscaled, in the demosaic (`demosaic_detailed`).
+            (Some(fit), _) if upscales => (Some(fit), denoise::upscale::device(gpu).is_some()),
+            // The network tiles itself, and with a halo of its own, so the region's is not
+            // used: what a tile of it needs on every side is the reach of four halvings rather
+            // than of a kernel.
+            (Some(fit), _) if network => match denoise::pmrid::device(gpu) {
+                Some(net) => {
+                    denoise::pmrid::denoise(gpu, net, mosaic, cfa, gains, detail, fit);
                     (Some(fit), true)
                 }
-                (Some(fit), false) => (
-                    Some(
-                        denoise::galosh::denoise_with(
-                            gpu, kernels, mosaic, cfa, gains, amounts, fit,
-                        )
+                // A page that asked for the network before handing over what it fetched. Said
+                // here rather than left to the line below, which would name GALOSH and send a
+                // reader looking at the wrong filter.
+                None => {
+                    trace::warn(
+                        "rawshim: PMRID's weights have not been handed over, so this frame was \
+                         not denoised",
+                    );
+                    (None, false)
+                }
+            },
+            (Some(fit), true) => {
+                denoise_in_tiles(gpu, kernels, mosaic, cfa, gains, amounts, fit, halo).await;
+                (Some(fit), true)
+            }
+            (Some(fit), false) => (
+                Some(
+                    denoise::galosh::denoise_with(gpu, kernels, mosaic, cfa, gains, amounts, fit)
                         .await,
-                    ),
-                    true,
                 ),
-                (None, _) => (
-                    Some(denoise::galosh::denoise(gpu, kernels, mosaic, cfa, gains, amounts).await),
-                    true,
-                ),
-            };
-        }
+                true,
+            ),
+            (None, _) => (
+                Some(denoise::galosh::denoise(gpu, kernels, mosaic, cfa, gains, amounts).await),
+                true,
+            ),
+        };
     }
     declined_galosh(&noise, detail, fit, cfa);
     (noise, detail.noise_left(noise.filter(|_| denoised)))
@@ -3067,12 +3030,8 @@ fn staggered(camera: &rawler::decoders::Camera) -> bool {
 /// become is `f32`, 120MB against 241MB at 61MP. The kernel reads [`conditioned`] through the table
 /// [`curve`] builds from it, so the arithmetic is written once, and
 /// `the_kernel_conditions_every_sample_at_its_own_position` holds the kernel to that table.
-/// `condition.rs` says what it costs on a server, which is more than the CPU and nothing the open
-/// can measure.
-/// None where no adapter answered, which is a decode that reads nothing rather than one that reads
-/// a second arithmetic (DESIGN 2.1). The caller says so; this only declines.
 fn condition(
-    gpu: Option<&'static gpu::Gpu>,
+    gpu: &'static gpu::Gpu,
     samples: &[u16],
     width: usize,
     height: usize,
@@ -3085,7 +3044,6 @@ fn condition(
         white: saturation_of(image),
         gains: white_balance_gains(image),
     };
-    let gpu = gpu?;
     let curve = curve(cfa, &levels);
     mosaic::condition::normalise(
         gpu,
@@ -3449,9 +3407,7 @@ async fn as_shot_of(
     gpu: &'static gpu::Gpu,
     image: &rawler::RawImage,
 ) -> Option<colour::white_balance::Illuminant> {
-    let wb = image.wb_coeffs;
-    let cam_mul = [wb[0], wb[1], wb[2], wb[3]];
-    colour::white_balance::as_shot(gpu, &cam_mul, &xyz_to_cam_of(image)?).await
+    colour::white_balance::as_shot(gpu, &image.wb_coeffs, &xyz_to_cam_of(image)?).await
 }
 
 #[cfg(test)]

@@ -1,5 +1,6 @@
 import { AppError } from '../../../errors';
 import type { AssemblyRecipe } from '../../../schemas/assembly';
+import type { RenditionSource } from '../../../schemas/common';
 import type { AlignShape } from '../../../schemas/jobs';
 import type { LibraryConfiguration as Library } from '../../../schemas/libraries';
 import type { CompositeKind } from '../../../schemas/photos';
@@ -12,7 +13,6 @@ import { openCompositeWorker, type CompositeWorker } from '../workers/composite_
 import type {
   CompositeJob,
   CompositeJobSource,
-  RenditionSource,
   RenditionWritten,
 } from '../workers/processing_types';
 import { developed } from './developed';

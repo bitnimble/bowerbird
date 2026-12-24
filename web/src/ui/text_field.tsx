@@ -65,7 +65,6 @@ export function TextField({
   invalid = false,
   verbatim = false,
   style,
-  inputStyle,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -90,7 +89,6 @@ export function TextField({
   verbatim?: boolean;
   /** On the bed around the input. */
   style?: stylex.StyleXStyles;
-  inputStyle?: stylex.StyleXStyles;
 }): JSX.Element {
   const inField = useContext(InField);
   return (
@@ -105,7 +103,7 @@ export function TextField({
     >
       {icon}
       <Input
-        {...stylex.props(styles.input, fieldStyles.autofill, inputStyle)}
+        {...stylex.props(styles.input, fieldStyles.autofill)}
         type={type}
         min={min}
         max={max}

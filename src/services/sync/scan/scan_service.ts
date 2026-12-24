@@ -32,35 +32,33 @@ export class ScanService implements LibraryLifecycleListener {
   private readonly rescansOwed = new Set<string>();
 
   constructor(
-    private readonly photoScan: PhotoScanRepository,
-    private readonly photoPaths: PhotoPathsRepository,
-    private readonly photoMetadata: PhotoMetadataRepository,
-    private readonly photoProcessing: PhotoProcessingRepository,
+    photoScan: PhotoScanRepository,
+    photoPaths: PhotoPathsRepository,
+    photoMetadata: PhotoMetadataRepository,
+    photoProcessing: PhotoProcessingRepository,
     private readonly libraries: LibrariesRepository,
-    private readonly albums: AlbumsRepository,
-    private readonly shoots: ShootsRepository,
+    albums: AlbumsRepository,
+    shoots: ShootsRepository,
     private readonly folderRules: FolderRulesRepository,
     syncLocks: SyncLocksRepository,
-    private readonly processing: ProcessingTrigger,
-    private readonly edits: EditImporter = { importFor: () => 0 },
+    processing: ProcessingTrigger,
+    edits: EditImporter = { importFor: () => 0 },
     // Read per scan rather than held, so a change on the settings page lands on the
     // next scan.
-    private readonly scanConcurrency: () => number = () => 1,
+    scanConcurrency: () => number = () => 1,
     /**
      * Merged moves this peer has not made on disk yet (docs/replication.md §7.4).
      *
      * A seam rather than the runner, and defaulted, because a scan test must not
      * also be a replication test - the same shape `edits` takes.
      */
-    private readonly materialise: (libraryId: string) => Promise<number> = () => Promise.resolve(0),
+    materialise: (libraryId: string) => Promise<number> = () => Promise.resolve(0),
     /**
      * The merged moves the drain above could not make. Whatever is still listed
      * here is a photograph whose row and whose file disagree *on purpose*, so this
      * run must not read either as evidence (§7.4).
      */
-    private readonly pendingMoves: (
-      libraryId: string,
-    ) => readonly { photoId: string; wasAt: string }[] = () => [],
+    pendingMoves: (libraryId: string) => readonly { photoId: string; wasAt: string }[] = () => [],
     media: MediaListing | null = null,
   ) {
     const reconciler = new ScanReconciler(
@@ -90,7 +88,6 @@ export class ScanService implements LibraryLifecycleListener {
       albums,
       shoots,
       folderRules,
-      processing,
       edits,
       materialise,
       pendingMoves,

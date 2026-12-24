@@ -28,7 +28,6 @@ import {
 import { FolderBrowser } from '../browse/folder_browser';
 import { newFolderBrowser } from '../browse/folder_browser_presenter';
 import { AddLibraryStrings } from '../libraries/add_library_dialog.strings';
-import { libraryLabel } from '../libraries/library_label';
 import { commonParent } from '../libraries/common_parent';
 import { PhotoDetailStrings } from '../photos/viewer/photo_detail_page.strings';
 import { BackupPanel } from '../backup/backup_panel';
@@ -154,7 +153,7 @@ const LibraryTile = observer(function LibraryTile({ library }: { library: Librar
   const { libraries, scan: scanPresenter, confirm } = usePresenters();
   const remove = async (): Promise<void> => {
     const confirmed = await confirm.ask({
-      title: SettingsStrings.removeLibraryQuestion(libraryLabel(library)),
+      title: SettingsStrings.removeLibraryQuestion(library.name),
       body: SettingsStrings.removeLibraryWarning(library.photo_count),
       action: SettingsStrings.remove(),
       tone: 'danger',
@@ -256,7 +255,7 @@ const LibraryTile = observer(function LibraryTile({ library }: { library: Librar
       <Modal
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
-        title={SettingsStrings.librarySettingsTitle(libraryLabel(library))}
+        title={SettingsStrings.librarySettingsTitle(library.name)}
         initialFocus={
           params.section === PathSegment.sync()
             ? syncSection

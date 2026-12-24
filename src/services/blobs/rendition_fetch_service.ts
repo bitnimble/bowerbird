@@ -235,7 +235,7 @@ export class RenditionFetchService {
     target: string,
     editedFrom: string | null,
     force: boolean,
-    via: readonly string[] = [],
+    via: readonly string[],
     report?: (phase: RenditionFetchPhase) => void,
   ): Promise<void> {
     const finish = this.activity.begin(library.id, 'fetching', photo.id);

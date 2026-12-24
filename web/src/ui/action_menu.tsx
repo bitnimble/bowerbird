@@ -9,13 +9,12 @@ import { menuStyles } from './menu_styles';
 import type { Option } from './option';
 import { Section } from './section';
 
-// A menu of one-shot actions, as opposed to CheckMenu's independent toggles.
+// A menu of one-shot actions.
 export function ActionMenu<T extends string>({
   trigger,
   label,
   options,
   onSelect,
-  disabled = false,
   iconOnly = false,
   heading,
 }: {
@@ -24,7 +23,6 @@ export function ActionMenu<T extends string>({
   label?: string;
   options: Option<T>[];
   onSelect: (value: T) => void;
-  disabled?: boolean;
   /** Icon trigger with no caret: row overflow (⋮), not a labelled dropdown. */
   iconOnly?: boolean;
   heading?: string;
@@ -32,7 +30,7 @@ export function ActionMenu<T extends string>({
   const items = <MenuItems options={options} onSelect={onSelect} />;
   return (
     <Menu.Root>
-      <Menu.Trigger {...buttonProps('default', iconOnly)} aria-label={label} disabled={disabled}>
+      <Menu.Trigger {...buttonProps('default', iconOnly)} aria-label={label}>
         {trigger}
         {!iconOnly && <ChevronDown size={ICON} {...stylex.props(buttonStyles.caret)} />}
       </Menu.Trigger>

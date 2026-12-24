@@ -241,7 +241,7 @@ export class ReplicationPresenter {
 
   async loadConflicts(activity: RequestActivity = 'interactive'): Promise<void> {
     try {
-      this.putConflicts(await photoEditsApi.listConflicts(undefined, activity));
+      this.putConflicts(await photoEditsApi.listConflicts(activity));
     } catch (err) {
       this.toasts.showError(ReplicationPresenterStrings.couldNotReadConflicts(), describe(err));
     }

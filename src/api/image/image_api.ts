@@ -33,7 +33,7 @@ import type { TenBitCopies } from '../../services/processing/renditions/ten_bit_
 import type { Missing, Shown } from '../../services/processing/workers/prepare_pool';
 import { takeAsLongAsItTakes } from '../long_requests';
 import { LibraryActivity } from '../../services/activity/library_activity';
-import { fileResponse } from '../file_response';
+import { attachment, embeddedMediaType, fileResponse } from '../file_response';
 
 // Where a variant's bytes live, given the photo it belongs to. Passing this in
 // keeps `serve` about HTTP: adding a variant is a route, not another branch in
@@ -135,10 +135,9 @@ function missingIn(c: Context): Missing | undefined {
 /**
  * The individual squares inside `at`, as `x,y,w,h;x,y,w,h`.
  *
- * Empty for anything malformed or absent, which the library reads as "the whole of `at`" - the
- * behaviour before the squares were sent, and a picture either way. What they buy is the decode:
- * each source is opened for the box bounding *its own* squares, so an L costs what the L covers
- * rather than what its corner does.
+ * Empty for anything malformed or absent, which the library reads as "the whole of `at`" - a
+ * picture either way. What they buy is the decode: each source is opened for the box bounding
+ * *its own* squares, so an L costs what the L covers rather than what its corner does.
  */
 function tilesIn(parts: string | undefined): [number, number, number, number][] {
   if (parts == null || parts === '') return [];
@@ -163,12 +162,6 @@ function tilesIn(parts: string | undefined): [number, number, number, number][] 
 // the app and the API are different origins in development.
 const TIMING_ALLOW_ORIGIN = { 'Timing-Allow-Origin': '*' };
 
-// Quotes and backslashes would end the header's quoted-string early, and a file
-// on disk is free to contain either.
-function attachment(filename: string): string {
-  return `attachment; filename="${filename.replace(/["\\]/g, '')}"`;
-}
-
 // Every image is served from a stable URL over a file that can be rewritten
 // under it, so the response has to carry a validator or a client keeps showing
 // the old picture: with no ETag, no Last-Modified and no Cache-Control the
@@ -182,11 +175,6 @@ function attachment(filename: string): string {
 // remount is what buys that, stamped URL or not (DESIGN §13.5).
 function etagOf(file: { size: number; lastModified: number }): string {
   return `"${file.size}-${Math.floor(file.lastModified)}"`;
-}
-
-function embeddedMediaType(photo: BasicPhoto): string {
-  const file = soleInputOf(photo.recipe) ?? '';
-  return isRendered(file) ? originalMediaType(file) : 'image/jpeg';
 }
 
 // Never cached: a download is a one-off, and the bytes for two of the four forms
@@ -429,9 +417,9 @@ export class ImageApi {
     // A ceiling only. This writes into the library's own data directory under an id the caller
     // chose, so the size is worth bounding above - but a *small* analysis is an ordinary one: a
     // photograph whose glass was read and found clean stores an empty particle list and nothing
-    // else, which is a dozen bytes and is exactly the answer worth keeping. A floor here rejected
-    // it, the write is fire-and-forget so the refusal was never seen, and the photograph searched
-    // its whole mosaic again on every open.
+    // else, which is a dozen bytes and is exactly the answer worth keeping. A floor here would
+    // refuse it unseen, the write being fire-and-forget, and the photograph would search its whole
+    // mosaic again on every open.
     if (analysis.length > 4 * 1024 * 1024) {
       throw new AppError('VALIDATION_ERROR', `a photo analysis is not ${analysis.length} bytes`);
     }

@@ -627,7 +627,8 @@ fn log_of(a: M3) -> Option<M3> {
 }
 
 /// [`generator_of`] undone: the operator a generator exponentiates to, as the bake computes it.
-pub fn operator_of(generator: [f64; 7]) -> [f64; 7] {
+#[cfg(test)]
+fn operator_of(generator: [f64; 7]) -> [f64; 7] {
     let g = matrix_of(generator);
     let halvings = (norm(g).max(1e-12).log2().ceil() as i32 + 3).clamp(0, 16);
     let x = scale(g, 1.0 / f64::from(1u32 << halvings));

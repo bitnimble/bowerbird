@@ -1,5 +1,5 @@
 import type { CaptureSequenceKind } from '../../../schemas/capture_sequence';
-import type { Ordering } from '../../../schemas/common';
+import type { Ordering, RenditionSource } from '../../../schemas/common';
 import { EditDocSchema } from '../../../schemas/photo_edits';
 import { displaySize } from '../../../schemas/display_size';
 import {
@@ -10,7 +10,6 @@ import {
   type Triage,
 } from '../../../schemas/photos';
 import { canvasOf, recipeOf } from '../../../schemas/recipes';
-import type { RenditionSource } from '../../processing/workers/processing_types';
 import { renditionVariant } from '../../processing/renditions/renditions';
 import {
   FULL_VARIANT_OF_LIBRARY,
@@ -49,16 +48,12 @@ export function firstPhotoOrderBy(orderingColumn: string, prefix = 'p.'): string
     CASE ${orderingColumn} WHEN 'taken_desc' THEN ${prefix}id WHEN 'added_desc' THEN ${prefix}id END DESC`;
 }
 
-function hiddenShootIds(exempt?: string): string {
+export function hiddenShootIds(exempt?: string): string {
   return `SELECT s.id FROM shoots s JOIN shoots h
             ON h.is_hidden = 1 AND h.library_id = s.library_id
                AND (s.id = h.id
                     OR (s.folder_path >= h.folder_path || '/' AND s.folder_path < h.folder_path || '0'))
           ${exempt == null ? '' : `WHERE s.id <> ${exempt}`}`;
-}
-
-export function hiddenShootsSql(exempt?: string): string {
-  return hiddenShootIds(exempt);
 }
 
 export function hiddenIs(prefix: string, hidden: boolean, exempt?: string): string {

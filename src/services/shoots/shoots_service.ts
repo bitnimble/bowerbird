@@ -244,11 +244,6 @@ export class ShootsService {
     });
   }
 
-  // What becomes of the photographs is asked rather than assumed, because one
-  // answer is reversible and the other is not. Neither touches a file on disk.
-  //
-  // Both write a folder rule (§4.7), and they have to: without one, mirroring
-  // recreates the shoot on the next sync and the delete reads as broken.
   // What deleting this shoot with `photos: 'remove'` would take, answered with
   // the same query the delete runs so the dialog cannot promise a smaller number
   // than the one about to be true.
@@ -257,20 +252,24 @@ export class ShootsService {
     return this.photoPaths.listUnderFolder(shoot.library_id, shoot.folder_path, true).length;
   }
 
+  // What becomes of the photographs is asked rather than assumed, because one
+  // answer is reversible and the other is not. Neither touches a file on disk.
+  //
+  // Both write a folder rule (§4.7), and they have to: without one, mirroring
+  // recreates the shoot on the next sync and the delete reads as broken.
+  //
   // Queued behind any in-flight sync (§9.9), which read the folder rules before it
   // started scanning: a delete landing mid-scan would be invisible to it, and it
   // would mirror the folder straight back into a shoot moments after the delete
   // returned. The `remove` half needs the same fence for a harder reason - that
   // sync can insert a photo pointing at the shoot this is about to delete.
   async delete(shootId: string, photos: 'keep' | 'remove'): Promise<void> {
-    const shoot = this.shoots.getById(shootId);
-    if (shoot == null) throw new AppError('NOT_FOUND', `shoot not found: ${shootId}`);
+    const shoot = this.get(shootId);
     const library = this.requireLibrary(shoot.library_id);
 
     await libraryMutex.run(library.id, async () => {
       // Re-read inside the fence: the shoot may have gone while this queued.
-      if (!this.shoots.getById(shootId))
-        throw new AppError('NOT_FOUND', `shoot not found: ${shootId}`);
+      this.get(shootId);
 
       if (photos === 'keep') {
         this.shoots.transaction(() => {

@@ -29,7 +29,14 @@ import { Spinner } from '../../../ui/spinner';
 import { PhotoStageStrings } from '../viewer/photo_stage.strings';
 import { collectionPath, photoPath, sourceOfPath } from '../photos_store';
 import { ZoomControl } from '../viewer/zoom_control';
-import { CLICK_SLOP_PX, NO_SIZE, framePointOf, travelOf, useZoomPan } from '../viewer/zoom_pan';
+import {
+  CLICK_SLOP_PX,
+  NO_SIZE,
+  framePointOf,
+  transformOf,
+  travelOf,
+  useZoomPan,
+} from '../viewer/zoom_pan';
 
 // CSS pixels, not the viewBox's: the analysis plane is thousands of pixels across in a stage of
 // hundreds, so a scaling stroke is half a pixel fitted and a slab at 1:1.
@@ -378,12 +385,7 @@ export const MergePage = observer(function MergePage(): JSX.Element {
           {/* The canvas and its overlay under one transform, each fitted into the viewport the same
               way - `object-fit: contain` and an SVG's own `xMidYMid meet` are the same letterbox -
               so an outline lands on the pixels it is about at every scale. */}
-          <div
-            {...stylex.props(styles.view)}
-            style={{
-              transform: `translate(${zoom.view.x}px, ${zoom.view.y}px) scale(${zoom.view.scale})`,
-            }}
-          >
+          <div {...stylex.props(styles.view)} style={{ transform: transformOf(zoom.view) }}>
             <canvas ref={handCanvas} {...stylex.props(styles.layer, styles.canvas)} />
             <svg {...stylex.props(styles.layer)} viewBox={`0 0 ${width} ${height}`}>
               {store.pieces.map(({ tile, d }, piece) =>

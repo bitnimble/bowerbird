@@ -207,10 +207,9 @@ export function detectMoves(
     const addedList = addedByHash.get(hash);
     if (!addedList || addedList.length === 0) continue;
 
-    // Channel first, then album membership. Today's sort was album membership
-    // alone, which let a binned album member outrank a live non-album removal and
-    // take its addition - the swallow §9.1.1 promises could not happen, on the most
-    // ordinary input.
+    // Channel first, then album membership: on album membership alone, a binned
+    // album member would outrank a live non-album removal and take its addition
+    // (§9.1.1).
     const pair = (r: RemovedEntry, a: AddedEntry): void => {
       usedRemoved.add(r);
       usedAdded.add(a);

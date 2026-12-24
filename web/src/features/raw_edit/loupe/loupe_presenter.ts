@@ -194,11 +194,10 @@ export class LoupePresenter {
     const span = LOUPE_SIZE / this.store.loupeMagnification;
 
     // **The editor's own render, always, and the rendition's tile over it when one has
-    // arrived.** The tick's denoise is the sRGB one, which is cruder than what an export gets;
-    // a loupe is where that difference is worth seeing, so the crop goes through the rendition
-    // pipeline. That takes tens of milliseconds at best, which is a seam if the glass waits for
-    // it and a sharpening if it does not - so this draws what it can now and the tile takes over
-    // when it can.
+    // arrived.** The tick's frame is fitted to a size a canvas can hold, and a tile is decoded at
+    // the sensor's own. That takes tens of milliseconds at best, which is a seam if the glass
+    // waits for it and a sharpening if it does not - so this draws what it can now and the tile
+    // takes over when it can.
     const glass = {
       x: centre.x - span / 2,
       y: centre.y - span / 2,

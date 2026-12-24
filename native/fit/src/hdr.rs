@@ -2042,8 +2042,7 @@ fn fitted_matrix(
             + HARM_WEIGHT * (harm(pairs, unmatched[0]) + harm(frame, unmatched[1]));
         // Written to reject rather than to accept, so a score that is not a number falls out
         // here instead of passing a comparison that is false either way - which would let it
-        // latch as the winner. Nothing reachable produces one today; `to_levels` clamps its
-        // input, so the deltaE is finite even for a wild matrix.
+        // latch as the winner. Nothing reachable produces one today.
         if !score.is_finite() {
             continue;
         }
@@ -3402,8 +3401,7 @@ impl DevicePlane {
     /// the dark hills stop carrying structure, and the coarse search keys on self-similar cloud and
     /// matches a frame to the wrong instance of it, 941px out where a whole frame step is 690.
     ///
-    /// So the plane arrives from `levelled_source` still coded, on purpose. Anything that wants the
-    /// light those samples carried wants `linear_source` and a different function from this one.
+    /// So the plane arrives from `levelled_source` still coded, on purpose.
     pub fn reduced_luma(
         gpu: &'static gpu::Gpu,
         source: &Source,
@@ -8874,7 +8872,7 @@ mod tests {
         };
 
         // Both planes at twice the chart, because `fit` pairs them pixel for pixel: the
-        // caller decodes its preview to `preview_long_edge`, which is the grid the
+        // caller decodes its preview to `fitted_preview_size`, which is the grid the
         // render arrives on too.
         let mut scene = vec![0.0f64; width * height * 3 * 4];
         let mut rendered = vec![0.0f64; width * height * 3 * 4];

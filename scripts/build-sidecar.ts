@@ -242,7 +242,7 @@ function walk(tool: string, library: string, ...before: string[]): string {
 /**
  * One library into the tree that ships, writable.
  *
- * A distribution's copy is read-only, and both `patchelf` and `install_name_tool` edit in place.
+ * A distribution's copy is read-only, and `patchelf` edits in place.
  */
 function carry(from: string, into: string): string {
   const at = join(into, basename(from));

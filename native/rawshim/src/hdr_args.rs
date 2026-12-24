@@ -1,9 +1,4 @@
-// The command lines the HDR renditions are built with (DESIGN 10.7).
-//
-// Ported from TypeScript with the rest of the HDR encode, so the samples never
-// cross the FFI boundary. The reasoning behind each flag came with it, because
-// that reasoning is the reason the flags are what they are: every one of them was
-// arrived at by watching a browser refuse to treat a file as HDR.
+// What the HDR renditions are encoded with (DESIGN 10.7).
 
 // There is one transfer, and no enum for it. PQ is absolute where HLG is relative to the
 // display's own range, which makes HLG the wrong curve for judging whether a panel reaches a
@@ -18,10 +13,10 @@ use serde::{Deserialize, Serialize};
 
 /// How a scene-linear decode is anchored to a display (DESIGN 10.7).
 ///
-/// One value rather than three loose numbers because the three are only meaningful
-/// together: the quantile picks the sample diffuse white is read from, and the two nits
-/// figures say where that sample and the highlights above it land. A rendition and a
-/// slider tick that disagreed on any one of them would be grading different pictures.
+/// One value rather than two loose numbers because the two are only meaningful
+/// together: the quantile picks the sample diffuse white is read from, and the nits
+/// figure says where that sample lands. A rendition and a slider tick that disagreed on
+/// either of them would be grading different pictures.
 #[derive(Deserialize, Serialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Grade {
@@ -40,10 +35,7 @@ pub struct EncodeOptions {
     pub crf: i32,
     /// Encoder speed, 0 slowest, clamped to libavif's 10.
     pub preset: i32,
-    /// The defringe, the two denoises and the fraction of the deconvolution to blend in,
-    /// all applied to the graded frame after the transfer and before either encoder sees it
-    /// (§10.9). None is scaled here: how much noise the frame has is measured off its own
-    /// pixels where the filters run.
+    /// The defringe, and the fraction of the deconvolution to blend in (§10.9).
     pub strengths: render::detail::Strengths,
     /// The sigma the deconvolution undoes, already composed for this target's scale
     /// ([`render::detail::deconvolve_split`]); None is the fixed default.

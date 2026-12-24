@@ -175,8 +175,6 @@ web/playwright-report/
 core.[0-9]*
 
 target/
-# Materialised by ensure-patched-rayon.sh from patches/; not committed.
-native/rawshim/patched/
 # Where `bun run build:wasm` puts wasm-pack's output, which the editor imports as a
 # module (`local_open.ts`) and Vite's `fs.allow` reaches outside its root for.
 native/rawshim/pkg/

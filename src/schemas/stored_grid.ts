@@ -1,5 +1,4 @@
-// The grid a repair or a reflection stroke is written on, and their shapes - without zod, which the
-// page keeps out of its bundle (`display_size.ts` is here for the same reason). `photo_edits.ts`
+// The grid a repair or a reflection stroke is written on, and their shapes. `photo_edits.ts`
 // parses what this describes.
 
 /**

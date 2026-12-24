@@ -26,9 +26,8 @@ import type {
   CompositeJobSource,
   ProcessingResult,
   RenditionJob,
-  RenditionSource,
 } from '../workers/processing_types';
-import { RENDITIONS, type ProcessingStage } from '../../../schemas/common';
+import { RENDITIONS, type ProcessingStage, type RenditionSource } from '../../../schemas/common';
 import type { Made } from '../renditions/renditions_repository';
 import {
   owedOf,
@@ -51,7 +50,6 @@ const SETTLE_PER_COMMIT = 500;
 /** One photo's import, as the two passes a batch runs it in. */
 interface StagedPhoto {
   photoId: string;
-  rawFilePath: string;
   dataPath: string;
   /** The grid tile, from the fastest source there is. Null once it has been built. */
   tile: RenditionJob | null;
@@ -623,7 +621,7 @@ export class ProcessingService extends RenderService {
   // Per stage rather than per photo because the two files move at different times:
   // sharing one stamp re-fetched every grid tile on the page whenever any photo's
   // renditions were rebuilt, for bytes that had not changed.
-  protected stageDone(
+  private stageDone(
     photo: StagedPhoto | null,
     photoId: string,
     stage: ProcessingStage,
@@ -827,7 +825,6 @@ export class ProcessingService extends RenderService {
 
     return {
       photoId,
-      rawFilePath,
       dataPath,
       tile,
       renditions,

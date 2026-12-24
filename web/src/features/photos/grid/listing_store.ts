@@ -35,7 +35,7 @@ export class ListingStore {
   // sparse, because a library runs to hundreds of thousands of photos and only
   // what is near the viewport is ever fetched (§18.3.2).
   //
-  // A Map rather than an array for the same reason `selected` is one: mobx
+  // A Map rather than an array because mobx
   // tracks `get` per key, so a block landing re-renders the tiles it filled and
   // nothing else, and the row objects themselves are deep observables, so rating
   // or rejecting one photo re-renders that tile alone.

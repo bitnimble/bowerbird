@@ -71,7 +71,7 @@ fn fused(raw: &str, out_path: &str) {
     );
 }
 
-/// The job `processing_service.target` builds for a grid tile, as JSON because that is how it
+/// The job `RenderTargets.target` builds for a grid tile, as JSON because that is how it
 /// crosses to the worker - the same fields, so nothing here can drift from what an import sends.
 fn tile_job(raw: &str, out_path: &str, header: bool) -> job::Job {
     serde_json::from_str(&format!(

@@ -17,9 +17,8 @@ import { developed } from '../../services/processing/pipeline/developed';
 import type { SettingsRepository } from '../../services/settings/settings_repository';
 import { deleteScratchDirectory } from '../../utils/deletions';
 
-// Which quantizer to ship renditions at. A diagnostic, like the HDR check
-// (§10.7): the trade is speed against artefacts, and only an eye at 1:1 settles
-// where it stops mattering.
+// Which quantizer to ship renditions at. A diagnostic: the trade is speed against
+// artefacts, and only an eye at 1:1 settles where it stops mattering.
 //
 // **Perceived quality, 0-100 and higher is better**, spanning the shipping default of 80 -
 // the same numbers `full_rendition_quality` takes, so what this page shows is what setting

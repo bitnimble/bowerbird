@@ -34,9 +34,9 @@ const styles = stylex.create({
 /**
  * The scale readout and the button that steps through the stops.
  *
- * Beside `zoom_pan.ts` for the same reason: two surfaces show a photograph and the control
- * over it should be the same control, not one that resembles it. The editor's canvas and the
- * viewer's `<img>` differ in what a view *does*, not in what the reader presses.
+ * Beside `zoom_pan.ts` for the same reason: every surface showing a photograph should have
+ * the same control over it, not one that resembles it. The editor's canvas and the other
+ * surfaces' frames differ in what a view *does*, not in what the reader presses.
  *
  * `variant` is ghost over the photograph, where the chip behind it is the frame, and plain
  * in a page's own bar beside the plain buttons already there.

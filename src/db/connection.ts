@@ -73,22 +73,6 @@ function refuseAMismatchedWal(dbPath: string): void {
   );
 }
 
-// Opening creates, which is right for a first run and dangerous for every run
-// after it: anything that leaves `DB_PATH` absent - a volume that failed to mount,
-// a restore killed between its renames, a path edited by one character - otherwise
-// gets a silent, empty replacement catalogue that the app is perfectly happy with.
-//
-// Backups sitting beside it are the evidence that this is not a first run, and the
-// consequences of carrying on are all silent: the user sees an empty library and
-// re-adds their folder, a rescan writes into the replacement, and the rolling
-// backup starts taking snapshots of it - which rotate the real catalogue's history
-// away within `backup_keep` runs, a week at the defaults, every run logging success
-// (§4.9).
-//
-// Guarding it here rather than in rotation is the difference between a fix and a
-// bandage. Rotation was where this was caught, so rotation is where it was first
-// patched - by refusing to act on a snapshot with no libraries - and that guard is
-// defeated by the very next thing a user does, which is re-add their library.
 /**
  * Whether there is no catalogue at this path - counting an *empty* database as
  * none.
@@ -120,6 +104,17 @@ export function isMissingCatalogue(dbPath: string): boolean {
   }
 }
 
+// Opening creates, which is right for a first run and dangerous for every run
+// after it: anything that leaves `DB_PATH` absent - a volume that failed to mount,
+// a restore killed between its renames, a path edited by one character - otherwise
+// gets a silent, empty replacement catalogue that the app is perfectly happy with.
+//
+// Backups sitting beside it are the evidence that this is not a first run, and the
+// consequences of carrying on are all silent: the user sees an empty library and
+// re-adds their folder, a rescan writes into the replacement, and the rolling
+// backup starts taking snapshots of it - which rotate the real catalogue's history
+// away within `backup_keep` runs, a week at the defaults, every run logging success
+// (§4.9).
 function refuseToReplaceAMissingCatalogue(dbPath: string): void {
   if (dbPath === ':memory:' || !isMissingCatalogue(dbPath)) return;
   const dir = backupsDir(dbPath);

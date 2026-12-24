@@ -132,9 +132,7 @@ export class ExportRenderer {
   /**
    * The same, for a panorama: the composite rendered to the reader's export settings.
    *
-   * The recipe's own sources rather than a photograph, and the canvas whole: the crop the align
-   * worked out is what a *rendition* is framed by, where an export exists to hand another tool
-   * everything there is, wedges included (§19.4).
+   * The recipe's own sources rather than a photograph.
    */
   async renderCompositeExport(
     photoId: string,

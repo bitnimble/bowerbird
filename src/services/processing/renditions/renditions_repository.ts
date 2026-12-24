@@ -102,13 +102,7 @@ const TOUCHED_BY_EDITS = (narrowed: (column: string) => string): string => `
 export const FULL_VARIANT_OF_LIBRARY = `CASE WHEN l.rendition_hdr = 1 THEN '${renditionVariant('full', true)}'
     ELSE '${renditionVariant('full', false)}' END`;
 
-/**
- * Every read and write of what has been built, for either kind of owner (DESIGN §10.2).
- *
- * Keyed by `(photo_id, variant)` rather than sat on `photos` as a column
- * per stage, because a panorama's renditions belong to its stack and a stack is not a
- * photograph. One rule for staleness either way.
- */
+/** Every read and write of what has been built, keyed by `(photo_id, variant)` (DESIGN §10.2). */
 export class RenditionsRepository {
   constructor(private readonly db: Database) {}
 

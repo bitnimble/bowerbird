@@ -133,14 +133,11 @@ export const photoEditsApi = {
     ),
 
   // The divergences waiting on a person (§5.3), and the choice that ends one.
-  listConflicts: (
-    libraryId?: string,
-    activity: RequestActivity = 'interactive',
-  ): Promise<EditConflict[]> =>
+  listConflicts: (activity: RequestActivity = 'interactive'): Promise<EditConflict[]> =>
     request(
       EditConflictsSchema,
       'GET',
-      `${route(PathSegment.api(), PathSegment.edits(), PathSegment.conflicts())}${libraryId == null ? '' : `?library_id=${libraryId}`}`,
+      route(PathSegment.api(), PathSegment.edits(), PathSegment.conflicts()),
       undefined,
       { activity },
     ),

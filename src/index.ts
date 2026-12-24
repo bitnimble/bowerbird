@@ -567,8 +567,7 @@ settingsRepo.onChange((settings) => {
 });
 // The service itself rather than an arrow forwarding its arguments. TypeScript accepts a
 // function that declares *fewer* parameters than the type it satisfies, so an arrow here silently
-// drops whatever the route learns to send next - which is how the loupe's `levels` and
-// `scenePeak` reached this line and went no further, leaving every tile measuring its own.
+// drops whatever the route learns to send next.
 const imageApi = new ImageApi(
   photoReadService,
   photoRenditionService,
@@ -716,7 +715,7 @@ app.route(route(PathSegment.image()), assembliesApi.imageRoutes);
 app.route(route(PathSegment.image()), imageApi.routes);
 // Served by the API rather than the web client because it has to be opened
 // directly on an HDR machine, which may not be the one running the UI (§10.7).
-// Which AVIF quality to ship at: a diagnostic, same reasoning as the HDR check.
+// Which AVIF quality to ship at: a diagnostic.
 app.route(
   route(PathSegment.qualityCheck()),
   new QualityCheckApi(
@@ -790,13 +789,6 @@ void transferService.sweepAbandonedStages().catch((err: unknown) => {
 // The scan is what proves what is actually on disk, so it is also what corrects
 // this peer's own claims about what it holds (§7.2).
 //
-// After every scan that changed something, not just one that rewrote the library
-// row - which today means a renamed bin folder and nothing else. Hung there, a
-// photograph imported on this device was never recorded as held here unless
-// somebody happened to press push or fetch, so every other peer's catalogue
-// showed it with no holder at all - and the count of originals that exist nowhere
-// else, which is the whole of the warning before forgetting a peer (§8.4), was
-// taken from that.
 // After every scan, and deliberately not only the ones that added or changed a
 // photograph: `changed` counts those two and not removals, and a file that has
 // gone is precisely what the retraction half of this exists for. A row left

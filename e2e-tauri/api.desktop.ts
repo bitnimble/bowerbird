@@ -72,8 +72,8 @@ test.describe('Bowerbird desktop shell', () => {
 
   /**
    * That this webview can open a RAW the way a browser tab does. The editor has no fall-back:
-   * without a device the wasm decode falls through to PPG, which is a different picture rather
-   * than a slower one, so a webview that lost WebGPU has to fail here and not quietly downstream.
+   * without a device the wasm module refuses to open a RAW, so a webview that lost WebGPU has to
+   * fail here and not quietly downstream.
    */
   test('has WebGPU in its webview, which the editor has no fall-back for', async () => {
     const gpu = await shell.evaluate(async () => {

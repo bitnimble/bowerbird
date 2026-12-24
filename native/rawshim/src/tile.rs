@@ -1,9 +1,9 @@
 //! One rectangle of a photograph, carried to the point the grade reads it.
 //!
 //! **Both hosts that magnify come through here.** A rendition job answers the loupe over HTTP
-//! (`job::graded`) and a tab answers it for itself (`wasm::render_tile`), and what a loupe claims
-//! is that its pixels are the export's - so the decode, the window it is grown to, the coding, the
-//! warp and the sharpen have to be one implementation rather than two that agree today.
+//! (`job::graded`) and a tab answers it for itself (`wasm::HeldRaw::hold_tile`), and what a loupe
+//! claims is that its pixels are the export's - so the decode, the window it is grown to, the
+//! coding, the warp and the sharpen have to be one implementation rather than two that agree today.
 //!
 //! What is *not* here is the grade. That is a dispatch over the same WGSL on either host, from a
 //! uniform each builds for itself, and the tile's half of that uniform is `render::grade::uniform_words` -
@@ -574,7 +574,7 @@ fn presence_reach(adjust: &render::grade::Adjust, frame: Size<Drawn>) -> Span<Dr
 ///
 /// **A tile is a rectangle of the corrected picture, not of the sensor.** That is what the client
 /// names - its frame is `edit::open`'s, with the lens already materialised into it - and what a
-/// rendition would write there. Two things follow, and neither was true before:
+/// rendition would write there. Two things follow:
 ///
 /// - The gather has to be the *frame's*, over this window ([`render::base::Gather::window`]).
 ///   A crop warped as though it were the photograph corrects at the wrong radius and lifts its own

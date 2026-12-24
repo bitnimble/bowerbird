@@ -137,19 +137,8 @@ export class MarksStore {
     );
   }
 
-  // Count first, so a populated grid's dependency on `loading` short-circuits
-  // away: it toggles on every block a scroll asks for, and the answer cannot
-  // change.
-  @computed get isEmpty(): boolean {
-    return this.listing.total === 0 && !this.listing.loading;
-  }
-
   @computed get focusedPhoto(): PhotoSummary | null {
     return this.listing.rows.get(this.focusIndex) ?? null;
-  }
-
-  @computed get isBin(): boolean {
-    return this.listing.source?.kind === 'bin';
   }
 
   /**

@@ -1,4 +1,3 @@
-// Not in `photo_edits.ts`: that imports zod, which the page keeps out of its bundle.
 import type { Denoiser } from './photo_edits';
 
 const DEFAULT_SHARPENING = 50;

@@ -77,7 +77,7 @@ export function toTarget(target: RenditionTarget): JobTarget {
  * A panorama's, which is a rendition job with the sources on it instead of one path.
  *
  * The settings that describe the picture - the denoise, the sharpen, the grade, the geometry the
- * align framed it with - are the stack's and travel unchanged; the analyses are read here, per
+ * align framed it with - are the composite's and travel unchanged; the analyses are read here, per
  * source, for `toCommand`'s reason.
  *
  * **And the composite's own, which is the expensive one.** A panorama's levels and colour are

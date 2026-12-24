@@ -259,12 +259,8 @@ export class SelectionPresenter {
   }
 
   @action.bound
-  replace(
-    selection: SelectionRanges,
-    focusIndex: number,
-    selectedMembers: ReadonlySet<string> = new Set(),
-  ): void {
-    this.store.selectedMembers = new Set(selectedMembers);
+  replace(selection: SelectionRanges, focusIndex: number): void {
+    this.store.selectedMembers = new Set();
     this.store.selection = selection;
     this.store.focusIndex = focusIndex;
   }

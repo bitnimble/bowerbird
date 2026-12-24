@@ -31,6 +31,7 @@ import { SelectionPresenter } from './grid/selection_presenter';
 import { PhotosPresenterStrings } from './photos_presenter.strings';
 import {
   isStack,
+  scopeOf,
   sourceKey,
   type PhotoSource,
   type TileSubject,
@@ -54,12 +55,6 @@ import type { ViewerStore } from './viewer/viewer_store';
 import type { PanelColumn } from './viewer/viewer_edges';
 import type { RenderingIntent } from '../../../../src/schemas/rendering_intent';
 
-// Blocks of rows kept in memory at once. A scroll through a hundred thousand
-// photos would otherwise accumulate every row it passed; two and a half thousand
-// is far more than any viewport plus its overscan can hold, and small enough
-// that the whole cache is a few megabytes whatever the library's size.
-export const MAX_BLOCKS = 24;
-
 // How many photographs the viewer holds either side of the open one. The query
 // costs the same for two as for fifty, so this is chosen to outrun a held arrow
 // key rather than to save a row.
@@ -67,20 +62,6 @@ const NEIGHBOUR_WINDOW = 50;
 
 const PREFERRED_TILES = 200;
 const PREFER_DELAY_MS = 300;
-
-// The collection a selection's positions are into. The bin and the missing view
-// are the library plus a filter, so the server needs no scope of its own for
-// them (§18.3.3).
-function scopeOf(source: PhotoSource): PhotoSelection['scope'] {
-  switch (source.kind) {
-    case 'shoot':
-      return { kind: 'shoot', id: source.shootId };
-    case 'album':
-      return { kind: 'album', id: source.albumId };
-    default:
-      return { kind: 'library', id: source.libraryId };
-  }
-}
 
 // What makes a view that view rather than something the reader ticked: the Bin is
 // only the soft-deleted rows, the missing view only the ones whose file has gone.
@@ -296,18 +277,13 @@ export class PhotosPresenter {
       this.resolving.add(stackId);
       try {
         const photos = await stacksApi.listPhotos(stackId, scope);
-        runInAction(() => this.rememberStack(stackId, photos));
+        this.stackActionsPresenter.rememberStack(stackId, photos);
       } catch (err) {
         this.fail(err);
       } finally {
         this.resolving.delete(stackId);
       }
     }
-  }
-
-  @action.bound
-  private rememberStack(stackId: string, photos: PhotoSummary[]): void {
-    this.stackActionsPresenter.rememberStack(stackId, photos);
   }
 
   /** Held rows from the top of the view down whose tile is still owed, nearest first. */
@@ -957,8 +933,8 @@ export class PhotosPresenter {
   // The file the camera wrote, which is already on disk and needs no render. Everything
   // else a reader can take away goes through the export dialog, which asks for its own
   // size, format and quality rather than serving the viewer's working copies.
-  download(photoId: string, form: 'original'): void {
-    this.sharePresenter.download(photoId, form);
+  download(photoId: string): void {
+    this.sharePresenter.download(photoId);
   }
 
   async openWith(photoId: string): Promise<void> {
@@ -1319,15 +1295,6 @@ export class PhotosPresenter {
     this.toasts.showError(describe(err), detail(err));
   }
 
-  // The current selection as something a bulk request can carry: the collection,
-  // the filters it was made under, and the runs of positions - never the ids,
-  // which the server reads off the same listing the grid was built from
-  // (§18.3.3). So acting on a hundred thousand photos is one small request, and
-  // nothing is fetched to make a selection at all.
-  //
-  // Null when there is nothing selected, or when the view is a slice the server
-  // has no scope for - which cannot happen, since the bin and the missing view
-  // are the library plus a filter.
   async toggleBand(
     stackId: string,
     position: number,
@@ -1430,6 +1397,15 @@ export class PhotosPresenter {
     return done;
   }
 
+  // The current selection as something a bulk request can carry: the collection,
+  // the filters it was made under, and the runs of positions - never the ids,
+  // which the server reads off the same listing the grid was built from
+  // (§18.3.3). So acting on a hundred thousand photos is one small request, and
+  // nothing is fetched to make a selection at all.
+  //
+  // Null when there is nothing selected, or when the view is a slice the server
+  // has no scope for - which cannot happen, since the bin and the missing view
+  // are the library plus a filter.
   /** Public for the actions a sibling domain owns: eviction is replication's (§7.6). */
   selectionTarget(): PhotoTarget | null {
     const source = this.listing.source;
@@ -1487,9 +1463,7 @@ export class PhotosPresenter {
   ): Promise<boolean> {
     // Behind whatever is already writing, so two writes to one photo cannot land
     // out of the order they were asked for.
-    const done = this.writing.then(() => this.write(photoId, fields, options));
-    this.writing = done.catch(() => undefined);
-    return done;
+    return this.enqueueWrite(() => this.write(photoId, fields, options));
   }
 
   private async write(
@@ -1545,8 +1519,7 @@ export class PhotosPresenter {
       // the server's filter logic to drift out of step.
       const f = this.listing.filters;
       const mayLeaveView =
-        (fields.triage !== undefined && f.triage != null) ||
-        (fields.rating !== undefined && f.rated != null);
+        (fields.triage != null && f.triage != null) || (fields.rating != null && f.rated != null);
       // Not awaited, and deliberately outside the write chain. The chain orders
       // the *writes*; a re-read is a view concern nobody waits on, and awaiting it
       // here holds the next write behind a whole collection pass - which is

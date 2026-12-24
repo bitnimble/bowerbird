@@ -2010,12 +2010,11 @@ mod tests {
 
     /// Every photosite is denoised once, however the tiles fall across the frame.
     ///
-    /// **Two ways a band of the photograph used to come out wrong.** A frame is rarely a whole
-    /// number of tiles, so the last column of them was pulled back over the one before, and filtered
-    /// in place the overlap was read back already denoised and denoised again - visibly smoother than
-    /// the rest. And a frame narrower than a tile and its halos gets a window rounded down to what
-    /// the halvings divide, which a region sized from the tile ran past, leaving its last columns
-    /// never written.
+    /// **Two ways a band can come out wrong.** A frame is rarely a whole number of tiles, so the
+    /// last column of them is pulled back over the one before, and filtered in place the overlap is
+    /// read back already denoised and denoised again - visibly smoother than the rest. And a frame
+    /// narrower than a tile and its halos gets a window rounded down to what the halvings divide,
+    /// which a region sized from the tile runs past, leaving its last columns never written.
     #[test]
     fn a_photosite_is_denoised_once() {
         let Some(gpu) = gpu::device() else {

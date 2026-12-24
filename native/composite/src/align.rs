@@ -375,24 +375,12 @@ async fn panned(
     // **What each frame's corners look like, once.** The pairs below ask the one question a
     // correlation search cannot: whether a match is the *only* good answer. A frame's corners are
     // described here rather than per pair, since the description does not depend on who is asking.
-    let distinctly: f64 = std::env::var("PANO_DISTINCT")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(DISTINCTLY_MATCHED);
-    let clearly_bar: f64 = std::env::var("PANO_CLEARLY")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(CLEARLY_MATCHED);
-    let floor: f64 = std::env::var("PANO_CORRESP")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(MIN_CORRESPONDING);
+    let distinctly: f64 = crate::knob("PANO_DISTINCT", DISTINCTLY_MATCHED);
+    let clearly_bar: f64 = crate::knob("PANO_CLEARLY", CLEARLY_MATCHED);
+    let floor: f64 = crate::knob("PANO_CORRESP", MIN_CORRESPONDING);
     // `PANO_STRONG` moves the bar, for sweeping how wide the band is that still answers
     // correctly. A margin is a thing to measure, not to assume.
-    let strong_bar: f64 = std::env::var("PANO_STRONG")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(MOSTLY_STRONG);
+    let strong_bar: f64 = crate::knob("PANO_STRONG", MOSTLY_STRONG);
     let mut described = Vec::with_capacity(pyramids.len());
     for level in pyramids {
         let corners = match distinctly > 0.0 {
@@ -1042,7 +1030,7 @@ mod tests {
     }
 
     /// A window straddling the seam of a two-frame panorama comes back as a tile: the composite is
-    /// a `tile::Prepared` like any other window, which is what lets the grade, the encode and the
+    /// a `decode::Prepared` like any other window, which is what lets the grade, the encode and the
     /// loupe take it without knowing a panorama exists.
     #[test]
     fn a_window_of_the_composite_is_a_prepared_tile() {
@@ -1160,7 +1148,7 @@ mod tests {
         pollster::block_on(crate::tile::prepared(p, &request)).expect("a window composites")
     }
 
-    /// Four photographs of one world, told nothing about each other, come back as a recipe whose
+    /// Six photographs of one world, told nothing about each other, come back as a recipe whose
     /// canvas holds all of them and whose sources point where they were shot from.
     ///
     /// Finished pictures rather than RAWs, which is a source this supports in its own right and is

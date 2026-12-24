@@ -40,6 +40,7 @@ pub struct Kernels {
 }
 
 pub fn kernels(gpu: &'static gpu::Gpu) -> &'static Kernels {
+    use gpu::compute::{READ, UNIFORM, WRITE};
     static BUILT: gpu::Cache<Kernels> = gpu::Cache::new();
     BUILT.get(gpu, || {
         let device = gpu.describing();
@@ -47,33 +48,22 @@ pub fn kernels(gpu: &'static gpu::Gpu) -> &'static Kernels {
             label: Some("tca"),
             source: wgpu::ShaderSource::Wgsl(shaders::TCA.source.into()),
         });
-        let entry = |binding: u32, ty: wgpu::BufferBindingType| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let read = wgpu::BufferBindingType::Storage { read_only: true };
-        let write = wgpu::BufferBindingType::Storage { read_only: false };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("tca"),
-            entries: &[
-                entry(0, read),
-                entry(1, write),
-                entry(2, write),
-                entry(3, write),
-                entry(4, write),
-                entry(5, read),
-                entry(6, write),
-                entry(7, read),
-                entry(8, write),
-                entry(20, wgpu::BufferBindingType::Uniform),
+        let layout = gpu::compute::kernel_layout(
+            gpu,
+            "tca",
+            &[
+                (0, READ),
+                (1, WRITE),
+                (2, WRITE),
+                (3, WRITE),
+                (4, WRITE),
+                (5, READ),
+                (6, WRITE),
+                (7, READ),
+                (8, WRITE),
+                (20, UNIFORM),
             ],
-        });
+        );
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("tca"),
             bind_group_layouts: &[Some(&layout)],

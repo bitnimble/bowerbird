@@ -57,8 +57,7 @@ export class SidebarStore {
 // folders in between two of them are the Shoots page's full tree, not this one.
 //
 // Nothing here filters the shoots put away: the listing this is built from does not
-// carry them unless it was asked to, and a second filter in each consumer is the
-// shape of rule that hiding was moved to the server to stop being (§12.4).
+// carry them unless it was asked to (§12.4).
 function nest(shoots: Shoot[]): ShootNode[] {
   const nodes = new Map(shoots.map((shoot) => [shoot.id, { shoot, children: [] as ShootNode[] }]));
   const roots: ShootNode[] = [];

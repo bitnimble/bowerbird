@@ -264,9 +264,8 @@ impl Census {
 /// **The inverse is the half that can be wrong on its own.** The shader is indexed by
 /// destination word, so it maps each output pixel *back* to a source one - and six of the eight
 /// cases are their own inverse while the two quarter turns are each other's, which is exactly
-/// the kind of table that reads fine and is transposed. Written from scratch it was: Transverse
-/// swaps which of the frame's two lasts bounds each axis, because a transposing turn puts the
-/// height on `x`, and the first version of this had it the other way round.
+/// the kind of table that reads fine and is transposed. Transverse swaps which of the frame's two
+/// lasts bounds each axis, because a transposing turn puts the height on `x`.
 ///
 /// A gradient with a distinct value per pixel, so a transposition cannot agree by symmetry the
 /// way a square of flat blocks would.

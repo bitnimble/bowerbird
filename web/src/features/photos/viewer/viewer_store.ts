@@ -141,7 +141,7 @@ export class ViewerStore {
   // Deep, not by reference: five panels read different parts of one entry, and a replaced
   // object notifies all of them. Rating a photo would re-render the camera settings and the
   // file paths beside it, for the same reason the grid keeps its row objects rather than
-  // remapping them (`reconcile`).
+  // remapping them (`ListingPresenter.merge`).
   @observable accessor details = new Map<string, PhotoDetail>();
   // The photograph the last detail arrived for, which is the *previous* one until the open
   // photo's read lands - deliberately, so the sidebar and the title do not collapse on every

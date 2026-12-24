@@ -11,9 +11,6 @@ export const headingStyles = stylex.create({
     marginInline: 0,
     marginBottom: '8px',
   },
-  h1: {
-    fontSize: '22px',
-  },
   h2: {
     fontSize: '18.7px',
   },
@@ -26,21 +23,18 @@ export const headingStyles = stylex.create({
 export const HeadingInRow = createContext(false);
 
 export function Heading({
-  level = 2,
   style,
   children,
 }: {
-  level?: 1 | 2;
   style?: stylex.StyleXStyles;
   children: ReactNode;
 }): JSX.Element {
   const inRow = useContext(HeadingInRow);
-  const As = level === 1 ? 'h1' : 'h2';
   return (
-    <As
-      {...stylex.props(headingStyles.base, headingStyles[As], inRow && headingStyles.inline, style)}
+    <h2
+      {...stylex.props(headingStyles.base, headingStyles.h2, inRow && headingStyles.inline, style)}
     >
       {children}
-    </As>
+    </h2>
   );
 }

@@ -16,9 +16,7 @@ export class EditStore {
    * The develop settings as the server last agreed them, with local moves laid on top.
    *
    * Null until the open has read them. Not built here from a default: the server
-   * answers for an unedited photo too, with the neutral document, so the client
-   * never has to know what neutral is - which is what keeps `web` importing only
-   * *types* from the server's schemas rather than pulling zod's runtime across.
+   * answers for an unedited photo too, with the neutral document.
    */
   @observable accessor doc: EditDoc | null = null;
 

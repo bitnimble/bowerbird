@@ -1,12 +1,12 @@
 //! Light that knows which domain it is a quantity in, and whether it is a quantity or a ratio.
 //!
-//! **Twelve domains, all of them `f64` until now.** A photograph is read off the sensor as
+//! **Twelve domains.** A photograph is read off the sensor as
 //! scene-linear counts, assembled as a fraction of full scale, anchored to nits against its own
 //! diffuse white, divided into scene-relative units where white is 1, run through the camera's
 //! own rendering, normalised again against whatever *that* made of white, taken back to nits at
 //! the display, normalised against the display's peak, taken into a gamut and coded for it - and
-//! every one of those was a bare `f64`, freely assignable to any other. The failures this module
-//! exists for are all the same sentence written with the wrong noun:
+//! every one of those, as a bare `f64`, is freely assignable to any other. The failures this
+//! module exists for are all the same sentence written with the wrong noun:
 //!
 //! - The render harness handed the grade `peak_nits` - 1000 - while coding sRGB, where the peak is
 //!   diffuse white at 203. Every crop it wrote squeezed five stops of highlight into an 8-bit

@@ -3474,7 +3474,7 @@ mod hdr_grade {
 
     /// The falloff is the one half of the SDR match that lifts to the grade unchanged
     /// (§10.8.1), and "lifts" has to mean it reaches the pixels, not just the struct.
-    /// A `falloff` the match carries and `apply_lens` ignores would pass a fit test.
+    /// A `falloff` the match carries and the lens gather ignores would pass a fit test.
     #[test]
     fn the_falloff_reaches_the_graded_frame_and_not_only_the_match() {
         let frame = linear();
@@ -3564,7 +3564,7 @@ mod hdr_grade {
     }
 
     /// The falloff has to be on the render *before* the colour is fitted, or the curves
-    /// are fitted against corners `apply_lens` will later lift and then asked at grade
+    /// are fitted against corners the lens gather will later lift and then asked at grade
     /// time for levels they never saw. Fitting with one and without it must therefore
     /// produce different curves - if it does not, the pre-fit application is not
     /// happening.

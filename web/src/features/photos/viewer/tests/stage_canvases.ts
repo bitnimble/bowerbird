@@ -16,7 +16,7 @@ void mock.module('../stage_canvas', () => ({
       paints.push(canvas.getAttribute('aria-label') ?? '');
       return Promise.resolve();
     },
-    paintMasked: (): Promise<boolean> => Promise.resolve(true),
+    paintMasked: (): Promise<void> => Promise.resolve(),
     release: (): void => undefined,
   },
 }));

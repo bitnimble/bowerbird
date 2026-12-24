@@ -2,10 +2,9 @@
 //
 // **What this is for is the wiring, not the picture.** A GPU device, a shader, a canvas and
 // anything that has to be *measured* stay in Playwright; what happens here is the layer between
-// a control and a presenter, which is a question about two objects and was costing a full RAW
-// decode to ask.
+// a control and a presenter, which is a question about two objects.
 //
-// **jsdom rather than happy-dom**, which was tried first: Base UI's slider sends happy-dom into
+// **jsdom rather than happy-dom**: Base UI's slider sends happy-dom into
 // a loop that ends in the machine running out of memory, and does not under this one.
 //
 // **Called by the test that wants it, not preloaded.** A preload would install a DOM for every

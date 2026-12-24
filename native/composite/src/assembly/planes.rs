@@ -33,11 +33,11 @@ pub struct Plane {
     pub rgb: Resident,
     /// **In the mosaic's normalisation**, as every noise fit in this pipeline is, and not in the
     /// light [`rgb`] is coded in: the two differ by [`full_scale_light`] and by
-    /// [`samples_averaged`], and a reader of this has to carry it across both.
+    /// [`independent_samples`], and a reader of this has to carry it across both.
     ///
     /// [`rgb`]: Plane::rgb
     /// [`full_scale_light`]: Plane::full_scale_light
-    /// [`samples_averaged`]: Plane::samples_averaged
+    /// [`independent_samples`]: Plane::independent_samples
     pub noise: denoise::galosh::NoiseModel,
     /// The light a full-scale mosaic sample of this source codes to, its own gain included: each
     /// source is coded against the reference's white divided by that gain, so this is where an

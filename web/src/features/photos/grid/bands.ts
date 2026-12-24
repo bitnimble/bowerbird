@@ -209,23 +209,3 @@ export function sectionsIn(
   }
   return sections;
 }
-
-/**
- * How far the content below a band moves when it opens, in rows.
- *
- * What the correction that holds the reader's place is computed from: opening a
- * stack above the viewport displaces everything below it, so the view moves this
- * many rows' worth of pixels down the collection (§19.6.1).
- */
-export function rowsInsertedAbove(
-  position: number,
-  bands: readonly Band[],
-  columns: number,
-): number {
-  let rows = 0;
-  for (const band of bands) {
-    if (anchorRow(band, columns) <= Math.floor(position / Math.max(1, columns)))
-      rows += bandRows(band.members, columns);
-  }
-  return rows;
-}

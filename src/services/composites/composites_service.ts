@@ -375,8 +375,7 @@ export class CompositesService {
    * here, before there is a job.
    *
    * Behind the same one-at-a-time promise `mergePanorama` serialises on, for its reasons: two of
-   * these would hold the device against each other for minutes, and there is one progress counter
-   * in the library for both to write to.
+   * these would hold the device against each other for minutes.
    */
   startAssembly(photoIds: readonly string[]): string {
     // The one refusal `framesOf` has no reason to know about: a panorama has no such cap, and this

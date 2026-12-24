@@ -2,11 +2,8 @@
 # libavif, libjxl and every codec under them statically. The RAW decoder is rawler
 # and the lens database is `lensdb`; neither needs anything installed.
 #
-# Debian rather than Alpine, which would save ~50MB of base. The original reason no
-# longer holds - it was that Alpine's `vips` is built without libheif and so cannot
-# write an AVIF, which stopped mattering when the encode moved to libavif and then
-# libvips left entirely - so this is now inertia rather than a constraint. Alpine is
-# untested; musl against the codecs below is the part to check before trying it.
+# Debian rather than Alpine, which would save ~50MB of base. Alpine is untested; musl
+# against the codecs below is the part to check before trying it.
 FROM debian:trixie-slim AS bun
 ARG TARGETARCH
 RUN --mount=type=cache,id=bowerbird-apt-archives,target=/var/cache/apt,sharing=locked \
@@ -45,12 +42,7 @@ RUN rm /etc/apt/apt.conf.d/docker-clean \
 # and friends that no runtime reads, and every byte of it was reaching the final image
 # through this layer.
 #
-# No libvips, and dropping it took 29 packages out of the closure - ImageMagick,
-# poppler, OpenEXR, HDF5, NSS, cfitsio and matio among them, ~34MB - for a library
-# that by the end was decoding JPEG and reading back our own AVIFs. `jpeg.rs` does the
-# first in pure Rust and libavif, already linked to write those files, does the second.
-#
-# No ffmpeg either. Nothing serves through it: the still is written by libavif from a
+# No ffmpeg. Nothing serves through it: the still is written by libavif from a
 # frame handed over as a pointer, and the twin Firefox needs is a rewrap of that same
 # file, done in the browser. It survives in the `dev` stage below, where ffprobe reads
 # an encode back with a decoder that is not ours.
@@ -60,10 +52,9 @@ RUN rm /etc/apt/apt.conf.d/docker-clean \
 # colr box and so cannot tag a still as HDR at all; that box is the whole reason
 # libavif is here.
 #
-# **mesa-vulkan-drivers is not optional, and this image did not need it until the
-# grade moved to the GPU.** The shaders are the only implementation of the grade -
-# `tone.rs`'s was deleted, deliberately - so `job::run` refuses rather than falling
-# back, and a container with no Vulkan driver builds no renditions at all. The
+# **mesa-vulkan-drivers is not optional.** The shaders are the only implementation of
+# the grade, so `job::run` refuses rather than falling back, and a container with no
+# Vulkan driver builds no renditions at all. The
 # package covers AMD (RADV) and Intel (ANV). NVIDIA's driver comes from the host
 # through nvidia-container-toolkit instead; what this image owes that arrangement is
 # the block below. A box with no GPU renders, slowly, on SwiftShader, which the
@@ -261,16 +252,15 @@ RUN --mount=type=cache,id=bowerbird-codecs,target=/root/.cache,sharing=locked \
 # HDR demo page's assets. ~200MB of ffmpeg for it, which is exactly why it is not in
 # `base`.
 #
-# The purge used to take 192MB of Mesa and LLVM reached through ffmpeg -> libsdl2 ->
-# libgl1, on the grounds that SDL2 only dlopen's libGL to open a window and a headless
-# encode never does. **Most of that has to stay now.** `base` installs
+# Most of the Mesa and LLVM that ffmpeg reaches through libsdl2 and libgl1 has to stay.
+# `base` installs
 # mesa-vulkan-drivers, RADV links libllvm19, and the tests in this stage decode real
 # RAWs - which is a grade, which is a shader, which needs an adapter. Purging libllvm19
 # or mesa-libgallium here takes the AMD driver with it.
 #
 # What is still GL and only GL goes: `libgl1-mesa-dri` and `libglx-mesa0` are the
-# desktop GL and GLX paths, which no Vulkan ICD loads. libgbm1 stays for the same
-# reason as before: libsdl2 has it as a real DT_NEEDED and ffmpeg will not start
+# desktop GL and GLX paths, which no Vulkan ICD loads. libgbm1 stays because
+# libsdl2 has it as a real DT_NEEDED and ffmpeg will not start
 # without it. Forcing past the dependency leaves apt unable to resolve anything in
 # this stage until `--fix-broken` repairs it, so nothing may install after this line.
 FROM base AS dev
@@ -315,7 +305,7 @@ COPY native ./native
 # The shaders, and the compiler that turns them into the WGSL `native/shaders/build.rs`
 # `include_str!`s. **The crate does not compile without both** - not "renders differently", does
 # not build - because every stage that produces a picture has one implementation and it is these
-# files (§0.4).
+# files (DESIGN §21.1).
 COPY slang ./slang
 COPY --from=slangc /app/native/rawshim/.slangc ./native/rawshim/.slangc
 COPY --from=models /app/native/rawshim/.pmrid ./native/rawshim/.pmrid
@@ -333,7 +323,7 @@ RUN --mount=type=cache,id=bowerbird-cargo-registry,target=/root/.cargo/registry 
   && cp /build/target/x86_64-unknown-linux-gnu/release/librawshim.so /build/librawshim.so
 
 # The same crate again as wasm, which is what the editor ticks through in the
-# browser (§0.4: one implementation, and this is it running on the other host).
+# browser (DESIGN §21.1: one implementation, and this is it running on the other host).
 # The web build imports the package directly, so it has to exist before vite runs.
 #
 # The release binary rather than `cargo install wasm-pack`, which builds it from

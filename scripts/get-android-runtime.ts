@@ -219,7 +219,7 @@ function installedVersion(name: string): string {
   return manifest.version;
 }
 
-/** The lockfile's own hash for a package, so the tarball is held to what `bun install` would be. */
+/** The lockfile's own hash for a package, so the runtime is rebuilt when the package moves. */
 function lockedIntegrity(spec: string): string {
   const quoted = spec.replaceAll(/[.*+?^${}()|[\]\\/]/g, '\\$&');
   const found = new RegExp(`\\["${quoted}", "", \\{[^\\n]*\\}, "sha512-([^"]+)"\\]`).exec(

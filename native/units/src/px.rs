@@ -1,10 +1,10 @@
 //! Pixels that know which picture they are pixels of, and whether they are a place or a distance.
 //!
-//! **Six spaces, all of them `usize` until now.** A photograph is decoded at one of two
+//! **Six spaces.** A photograph is decoded at one of two
 //! resolutions, cropped and straightened into a third, blurred on a working texture of a fourth,
 //! drawn onto a canvas of a fifth, and read off a sensor whose own pixels are a sixth - and every
-//! one of those was a bare number, freely assignable to any other. The failures that produced this
-//! module were all the same sentence written with the wrong noun: a window's origin in the
+//! one of those, as a bare number, is freely assignable to any other. The failures this module
+//! exists for are all the same sentence written with the wrong noun: a window's origin in the
 //! photograph's pixels subtracted from an offset in the decode's, a photograph handed to a grade
 //! reading a half-size frame, an aberration looked up at a resolution it was not fitted at. None of
 //! them is visible in a diff; each is a picture that comes out wrong somewhere a test was not
@@ -423,7 +423,7 @@ impl<S> Place<S> {
     }
 }
 
-/// Two places make a distance. Saturating, as the `usize` it replaces was.
+/// Two places make a distance. Saturating.
 impl<S> std::ops::Sub for Place<S> {
     type Output = Span<S>;
     fn sub(self, from: Place<S>) -> Span<S> {
@@ -730,6 +730,15 @@ impl<S: Absolute> Rect<S> {
             size: Size::new(width, height),
         }
     }
+
+    /// The rectangle two of them share, or None where they share none.
+    pub fn overlap(self, other: Rect<S>) -> Option<Rect<S>> {
+        let (ax, ay, aw, ah) = self.raw();
+        let (bx, by, bw, bh) = other.raw();
+        let (left, top) = (ax.max(bx), ay.max(by));
+        let (right, bottom) = ((ax + aw).min(bx + bw), (ay + ah).min(by + bh));
+        (left < right && top < bottom).then(|| Rect::exact(left, top, right - left, bottom - top))
+    }
 }
 
 impl<S> Rect<S> {
@@ -844,8 +853,7 @@ mod tests {
 
     /// The affine algebra, which is the half of this that a space marker cannot catch.
     ///
-    /// Two edges make a width; an edge and a width make the far edge. Both were `usize + usize`
-    /// before, and the compiler had nothing to say about which was which.
+    /// Two edges make a width; an edge and a width make the far edge.
     #[test]
     fn places_and_spans_compose_the_way_a_rectangle_does() {
         let left: Place<Photograph> = Place::new(100);
@@ -863,8 +871,7 @@ mod tests {
         );
         assert_eq!(width + width, Span::new(80), "two widths are a width");
 
-        // Saturating, as the arithmetic it replaces was: a window clamped to the frame's own edge
-        // subtracts past zero at the origin, and did so as `usize` without complaint.
+        // Saturating: a window clamped to the frame's own edge subtracts past zero at the origin.
         assert_eq!(left - Span::new(400), Place::new(0));
         assert_eq!(Place::<Photograph>::new(10) - Place::new(90), Span::new(0));
     }

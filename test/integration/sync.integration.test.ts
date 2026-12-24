@@ -1,5 +1,5 @@
 // Integration test for scan change-detection against a real Sony ARW fixture.
-// Requires LibRaw, so it runs under Bun inside the container, NOT host jest:
+// Requires librawshim, so it runs under Bun inside the container, NOT host jest:
 //   docker exec bowerbird-dev bun test test/integration
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { copyFileSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
@@ -99,14 +99,9 @@ test('initial scan catalogues the file provisionally, and its header fills the r
   const p = read();
   expect(p.metadata_provisional).toBe(0);
   // The manufacturer's recommended crop, which is what `crop_area` states and what the camera's
-  // own JPEG is. LibRaw trimmed to its own margins and emitted 4024x6024 - the same picture with
-  // a couple of dozen pixels of border.
+  // own JPEG is.
   expect(p.width).toBe(4000);
   expect(p.height).toBe(6000);
-  // The EXIF tag, which is what the catalogue stores now. LibRaw reported its own `flip` code and
-  // called this same 90° counter-clockwise rotation 5 - so a row written before the header moved
-  // holds a different number for the same photograph. Nothing reads it back for display, which is
-  // why the drift is recorded rather than migrated (§10.4).
   expect(p.orientation).toBe(8);
   expect(p.date_taken).toBe('2020-12-06T12:46:35.000Z');
 });

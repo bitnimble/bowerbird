@@ -80,14 +80,13 @@ export const DECODE_PHOTO_NAMES = ['alpha.arw'];
 // Viewing without WebGPU, which runs in a browser launched without it, so it cannot share a
 // root with a spec that has one.
 export const FALLBACK_PHOTOS_DIR = path.join(E2E_ROOT, 'fallback-photos');
-// The X-Trans root, and the other one whose files are not copies of the RAW fixture: every other
-// library here is a Bayer sensor, which is the pattern with a 2x2 site and so the one that exercises
-// none of the demultiplexing. Its own root because it is the only library in the run whose
-// photographs are not interchangeable with the rest.
+// The X-Trans root, whose files are not copies of the RAW fixture: that is a Bayer sensor,
+// which is the pattern with a 2x2 site and so the one that exercises none of the
+// demultiplexing. Its own root because its photographs are not interchangeable with the rest.
 export const XTRANS_PHOTOS_DIR = path.join(E2E_ROOT, 'xtrans-photos');
 export const XTRANS_PHOTO_NAMES = ['xtrans.raf'];
-// The panorama's, and it is the one root whose files are not copies of the RAW fixture: a
-// composite needs frames that overlap, and no RAW fixture is a pan. Six synthetic views of one
+// The panorama's, whose files are not copies of the RAW fixture: a composite needs
+// frames that overlap, and no RAW fixture is a pan. Six synthetic views of one
 // world instead, written by the crate that aligns them (`scripts/pano-views.ts`).
 //
 // Its own root for the ordinary reason and one of its own: merging writes a composite row into
@@ -201,14 +200,9 @@ export const TRIAGE_PHOTO_NAMES = [...STACK_PHOTO_NAMES, 'delta.arw'];
 // row zero is not one to put back.
 export const URL_PHOTO_NAMES = ['alpha.arw', 'beta.arw', 'gamma.arw', 'delta.arw'];
 
-// Called from playwright.config.ts at import time, not from globalSetup: the
-// webServers launch before globalSetup runs, and the API cannot open its DB
-// until this directory exists.
-//
-// Once per run, not once per import. The config is imported again by every worker
-// process - one per project - and each of those wiped the root out from under the
-// run already in progress, which a spec that writes its own library only survived
-// by luck. The flag travels to the workers the same way the ports do.
+// Called from playwright.config.ts at import time. Every worker process imports the
+// config again, so the flag, which workers inherit through the environment, keeps
+// them from wiping the root under a run in progress.
 export function prepareFixture(): void {
   if (process.env.E2E_FIXTURE_READY === '1') return;
   process.env.E2E_FIXTURE_READY = '1';

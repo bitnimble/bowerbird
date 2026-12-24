@@ -25,6 +25,13 @@ pub mod solve;
 /// One rectangle of a composite's canvas, gathered source by source and blended.
 pub mod tile;
 
+pub(crate) fn knob<T: std::str::FromStr>(name: &str, default: T) -> T {
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

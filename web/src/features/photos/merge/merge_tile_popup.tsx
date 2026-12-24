@@ -9,6 +9,7 @@ import { Tooltip } from '../../../ui/tooltip';
 import { swatchRegion } from './merge_mask';
 import { MergePageStrings } from './merge_page.strings';
 import type { MergePresenter } from './merge_presenter';
+import type { Point } from './merge_rect';
 import type { MergeStore } from './merge_store';
 import { Spinner } from '../../../ui/spinner';
 import type { Decoded } from '../viewer/stage_bitmaps';
@@ -93,11 +94,6 @@ const styles = stylex.create({
 const FLYOUT_GAP = 8;
 /** How coarsely the stage is searched for a clear spot, when the tile leaves room on neither side. */
 const FLYOUT_STEP = 16;
-
-interface Point {
-  x: number;
-  y: number;
-}
 
 /**
  * The flyout's own box, computed rather than measured: it is one row of fixed swatches, and

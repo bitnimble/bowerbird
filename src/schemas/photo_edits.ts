@@ -18,7 +18,7 @@ import {
 // shape would make a partial of one field mean the whole block. Camera Raw's names
 // and Camera Raw's ranges because importing a Lightroom sidecar is a stated
 // requirement, and `xmp_schema.ts` already models the file's own vocabulary - so
-// `fromXmp` below is a pick rather than a table of conversions. Choosing our own
+// `from_xmp.ts` is a pick rather than a table of conversions. Choosing our own
 // units would have put a fudge factor on every line of it.
 //
 // Ranges are `xmp.ts`'s, exactly: `crs:Exposure2012` is -5..5 real, the rest of
@@ -490,7 +490,6 @@ export const SaveEditsRequestSchema = z.object({
   // (A sidecar import writes with no session, and does not come through here.)
   session: EditSessionIdSchema,
 });
-export type SaveEditsRequest = z.infer<typeof SaveEditsRequestSchema>;
 
 /** One side of a divergence, as a card describing it needs it (docs/replication.md §5.3). */
 export const EditConflictSchema = z.object({
@@ -511,7 +510,6 @@ export const EditConflictsSchema = z.array(EditConflictSchema);
 export const EditConflictsQuerySchema = z.object({ library_id: z.string().optional() });
 
 export const StepEditsRequestSchema = z.object({ rev: z.number().int().min(0) });
-export type StepEditsRequest = z.infer<typeof StepEditsRequestSchema>;
 
 export const RestoreEditsRequestSchema = z
   .object({
@@ -525,23 +523,18 @@ export const RestoreEditsRequestSchema = z
     (request) => request.cursor <= request.history.length,
     'the cursor must be inside the history',
   );
-export type RestoreEditsRequest = z.infer<typeof RestoreEditsRequestSchema>;
 
 export const FinishEditsRequestSchema = z.object({
   // What the editor opened on. A document that has come back to it is the picture already on disk,
   // so its copies are vouched for rather than rebuilt.
   opened: z.object({ doc: EditDocSchema, stamp: z.string().nullable() }).optional(),
 });
-export type FinishEditsRequest = z.infer<typeof FinishEditsRequestSchema>;
 
 /**
  * Whether one field of a document still holds what it held.
  *
- * `===` is what this was, and it is wrong for the keystone: an array is compared by identity, so
- * a document that had been re-parsed - which every read does - held a *different* empty array
- * from the one it was compared against, and every retried save appended a delta for a change
- * nobody made. Exported because two callers ask this question, and one of them asking it the
- * old way is a sidecar of nothing that reads as a sidecar of something.
+ * Structural rather than `===`, which compares an array by identity: every read re-parses the
+ * document, so a retried save would append a delta for a change nobody made.
  *
  * Structural, and only as deep as the document goes: numbers, and records of numbers.
  */

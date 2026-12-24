@@ -28,6 +28,14 @@ export function stagedSize(stageFile: string): number {
   return statSync(stageFile, { throwIfNoEntry: false })?.size ?? 0;
 }
 
+// `bytes=N-` only: a peer resumes from its staged size and never asks for less.
+export function rangeOffset(header: string | null | undefined): number {
+  if (header == null) return 0;
+  const match = /^bytes=(\d+)-$/.exec(header);
+  if (match == null) throw new AppError('VALIDATION_ERROR', `unsupported range: ${header}`);
+  return Number(match[1]);
+}
+
 /**
  * Appends a body to a staged blob, returning the staged size afterwards.
  *

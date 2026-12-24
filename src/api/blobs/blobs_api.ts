@@ -31,12 +31,12 @@ import {
   renditionVariant,
   storedAsHdr,
 } from '../../services/processing/renditions/renditions';
-import { isComposite, soleInputOf } from '../../schemas/recipes';
-import { isRendered, originalMediaType } from '../../utils/scan';
+import { isComposite } from '../../schemas/recipes';
 import type { PhotoRenditionService } from '../../services/photos/renditions/photo_rendition_service';
 import {
   appendToStage,
   isOnDisk,
+  rangeOffset,
   stagedSize,
   stagePath,
   stagingDir,
@@ -44,6 +44,7 @@ import {
 import { contentHash } from '../../utils/hash';
 import { acceptVerifiedBlob, type TransferService } from '../../services/blobs/transfer_service';
 import { deleteEmptyStagingDirectory, deleteStagedBlob } from '../../utils/deletions';
+import { embeddedMediaType } from '../file_response';
 import { respond } from '../respond';
 import { takeAsLongAsItTakes } from '../long_requests';
 import type { PhotoMetadataRepository } from '../../services/photos/metadata/photo_metadata_repository';
@@ -307,7 +308,6 @@ export class BlobsApi {
     if (found == null)
       throw new AppError('NOT_FOUND', `no current camera JPEG here for ${photo.id}`);
     const { bytes: jpeg, builtFrom } = found;
-    const file = soleInputOf(photo.recipe) ?? '';
     const offset = rangeOffset(c.req.method === 'GET' ? c.req.header('range') : undefined);
     if (offset > jpeg.length)
       throw new AppError(
@@ -315,7 +315,7 @@ export class BlobsApi {
         `range starts at ${offset} of a ${jpeg.length}-byte file`,
       );
     const headers: Record<string, string> = {
-      'Content-Type': isRendered(file) ? originalMediaType(file) : 'image/jpeg',
+      'Content-Type': embeddedMediaType(photo),
       'Content-Length': String(jpeg.length - offset),
       'Accept-Ranges': 'bytes',
       'X-Content-Hash': new Bun.CryptoHasher('sha256').update(jpeg).digest('hex'),
@@ -515,12 +515,4 @@ function viaOf(c: Context): string[] {
   return (c.req.header(VIA_HEADER) ?? '')
     .split(',')
     .filter((id) => PeerIdSchema.safeParse(id).success);
-}
-
-// `bytes=N-` only: a peer resumes from its staged size and never asks for less.
-function rangeOffset(header: string | undefined): number {
-  if (header == null) return 0;
-  const match = /^bytes=(\d+)-$/.exec(header);
-  if (match == null) throw new AppError('VALIDATION_ERROR', `unsupported range: ${header}`);
-  return Number(match[1]);
 }

@@ -29,7 +29,7 @@ export interface Bounds {
    *
    * Their crop, so that levelling a horizon trims the wedges out of the picture they framed
    * rather than handing back the frame they had already cropped away. The whole frame when they
-   * have chosen nothing, which is the same search as before.
+   * have chosen nothing.
    */
   within?: CropRect;
 }
@@ -195,11 +195,9 @@ export function insetCrop(bounds: Bounds): CropRect | null {
   const first = Math.max(Math.min(...quad.map((p) => p.x)), within.left);
   const last = Math.min(Math.max(...quad.map((p) => p.x)), within.right);
   if (last <= first) return null;
-  // **A window per edge, not one window around both.** Narrowing a single range to
-  // `[left - margin, right + margin]` leaves it unchanged whenever the winning pair sits at the
-  // ends of it - which is most of them - so every later pass re-searched the same grid and the
-  // answer stayed snapped to a 96th of the frame. At a tenth of a degree that threw away 1.8%
-  // of a picture whose wedges are seven pixels deep.
+  // A window per edge, not one window around both: a single `[left - margin, right + margin]`
+  // range does not narrow when the winning pair sits at its ends, which is most of them, and the
+  // answer stays snapped to a 96th of the frame.
   let leftLow = first;
   let leftHigh = last;
   let rightLow = first;

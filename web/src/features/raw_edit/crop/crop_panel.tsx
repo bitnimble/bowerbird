@@ -123,11 +123,11 @@ export const CropPanel = observer(function CropPanel({
   store: CropStore;
   presenter: RawEditPresenter;
   styles: RawEditPanelStyles;
-  section?: 'aspect' | 'geometry';
+  section: 'aspect' | 'geometry';
 }): JSX.Element {
   return (
     <>
-      {(section == null || section === 'aspect') && (
+      {section === 'aspect' && (
         <Panel
           style={styles.group}
           titleStyle={styles.groupTitle}
@@ -142,7 +142,7 @@ export const CropPanel = observer(function CropPanel({
           />
         </Panel>
       )}
-      {(section == null || section === 'geometry') && (
+      {section === 'geometry' && (
         <Panel style={styles.group} titleStyle={styles.groupTitle} title={EditToolsStrings.crop()}>
           <GeometryControls
             edit={edit}

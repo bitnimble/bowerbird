@@ -14,7 +14,6 @@ export const SetBackupRequestSchema = z.object({
   path: z.string().min(1),
   name: z.string().trim().min(1).max(120).optional(),
 });
-export type SetBackupRequest = z.infer<typeof SetBackupRequestSchema>;
 export const RemoveBackupQuerySchema = z.object({ fetch_first: z.enum(['1']).optional() });
 export const SetLocalBudgetRequestSchema = z.object({
   local_budget_bytes: z.number().int().positive().nullable(),

@@ -25,7 +25,7 @@ use crate::gain_map::{GainMap, Reconstruction};
 /// is a correct picture rather than an error.
 pub fn read(file: &[u8], exif: Option<&[u8]>) -> Option<GainMap> {
     let map = second_image(file)?;
-    let terms = terms_of(file, exif)?;
+    let terms = terms_of(file, map, exif)?;
     let coded = decode(map)?;
     Some(GainMap {
         last: f32::from(u16::MAX >> (16 - coded.depth.clamp(8, 16))),
@@ -41,12 +41,11 @@ pub fn read(file: &[u8], exif: Option<&[u8]>) -> Option<GainMap> {
 /// **ISO first, because a file with both is Apple's own transition**: iOS 18 writes the ISO payload
 /// and keeps the maker note tags, and the two do not describe the same curve - so reading the
 /// maker note there would apply Apple's straight line to a map whose terms say otherwise.
-fn terms_of(file: &[u8], exif: Option<&[u8]>) -> Option<Reconstruction> {
+fn terms_of(file: &[u8], map: &[u8], exif: Option<&[u8]>) -> Option<Reconstruction> {
     // **The map's own segments first.** A file carrying the standard states it twice: the primary
     // gets the two version words alone, and the full payload rides with the map - so reading the
     // primary and stopping there finds a stub that parses as nothing.
-    let iso = second_image(file)
-        .and_then(iso_segment)
+    let iso = iso_segment(map)
         .or_else(|| iso_segment(file))
         .and_then(crate::rendered::iso_21496_terms);
     if let Some(iso) = iso {
@@ -62,10 +61,10 @@ fn terms_of(file: &[u8], exif: Option<&[u8]>) -> Option<Reconstruction> {
 const SOI: u8 = 0xD8;
 const EOI: u8 = 0xD9;
 const SOS: u8 = 0xDA;
-const APP2: u8 = 0xE2;
+pub(crate) const APP2: u8 = 0xE2;
 
-const ISO_URN: &[u8] = b"urn:iso:std:iso:ts:21496:-1\0";
-const MPF_TAG: &[u8] = b"MPF\0";
+pub(crate) const ISO_URN: &[u8] = b"urn:iso:std:iso:ts:21496:-1\0";
+pub(crate) const MPF_TAG: &[u8] = b"MPF\0";
 
 /// Every marker segment's `(marker, body)`, stopping where the entropy-coded data begins.
 ///

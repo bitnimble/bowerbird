@@ -3,21 +3,8 @@ import path from 'node:path';
 import { Logger } from '../../../logger';
 
 // The Rust library (`native/rawshim`), built by `bun run build:native`. Everything
-// this app does to pixels happens in there, and it owns every decoded image for as
-// long as TypeScript holds a handle to it.
-//
-// Decoding moved out of TypeScript because the half-size flag had no setter in the C API
-// it lived behind, and the FFI could only reach it by locating the struct at runtime and
-// writing at an offset. That worked, and was checked from two directions, but "we believe
-// this address is right" is a poor foundation for a field whose neighbours silently change
-// the picture when written to by mistake. There is no C decoder left to reach into.
-//
-// Everything else followed because the boundary was in the wrong place. The fit
-// evaluates tens of candidate geometries, each warping, blurring, pairing and
-// solving; running any part of that from TypeScript meant crossing the boundary
-// inside the loop. Resize, decode and encode went with it - through libvips at
-// first, which is the library sharp wrapped, so nothing about the output changed
-// when they moved, and since through this side's own Rust.
+// this app does to pixels happens in there, and no decoded image stays behind it
+// for TypeScript to hold a handle to.
 
 // What this platform calls a shared library. A compiled server is the only build
 // that ever runs anywhere but Linux, and it is told where to look rather than

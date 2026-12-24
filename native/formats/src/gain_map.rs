@@ -3,7 +3,7 @@
 /// **An SDR base plus a gain map is how a phone stores an HDR photograph**, and it is the only way
 /// a picture in a transfer with no headroom can have any: the base renders correctly on a display
 /// that knows nothing about this, and the map says what each pixel would have been. ISO 21496-1 is
-/// the spelling; `heif::gain_map` and `jpeg_gain::read` are where each container's is found.
+/// the spelling; `heif::File::gain` and `jpeg_gain::read` are where each container's is found.
 pub struct GainMap {
     /// Three channels interleaved at the map's own resolution - which is usually half the
     /// picture's and legally anything - and at its own coded depth, which [`GainMap::last`]

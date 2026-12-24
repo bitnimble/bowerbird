@@ -61,7 +61,7 @@ interface JsxElement extends Node {
 }
 
 interface JsxAttribute extends Node {
-  name: { type: string; name?: string; namespace?: { name: string }; name_?: { name: string } };
+  name: { type: string; name?: string };
   value: Node | null;
 }
 
@@ -120,16 +120,13 @@ function isProse(text: string): boolean {
  * object matches nothing and reports nothing, which looks exactly like a clean tree.
  * `no-literal-props` and `no-literal-text` are both no-ops without theirs.
  */
-const schemaOf = (required: string[], optional: string[] = []): [Record<string, unknown>] => [
+const schemaOf = (required: string[]): [Record<string, unknown>] => [
   {
     type: 'object',
     properties: Object.fromEntries(
-      [...required, ...optional].map((key) => [
-        key,
-        { type: 'array', items: { type: 'string' }, minItems: 1 },
-      ]),
+      required.map((key) => [key, { type: 'array', items: { type: 'string' }, minItems: 1 }]),
     ),
-    ...(required.length > 0 ? { required } : {}),
+    required,
     additionalProperties: false,
   },
 ];

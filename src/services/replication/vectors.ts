@@ -73,13 +73,6 @@ export function unpackVector(packed: Record<string, string>): Vector {
   return new Map(Object.entries(packed));
 }
 
-/** Which origins a set of stamps came from, for a vector built out of a stream. */
-export function originsOf(stamps: Iterable<string>): Set<string> {
-  const origins = new Set<string>();
-  for (const stamp of stamps) origins.add(stampPeer(stamp));
-  return origins;
-}
-
 /** Whether a stamp is work the holder of this vector still lacks. */
 export function lacks(vector: Vector, stamp: string): boolean {
   const held = vector.get(stampPeer(stamp));

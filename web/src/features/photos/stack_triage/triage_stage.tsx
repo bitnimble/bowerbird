@@ -231,6 +231,3 @@ export const Split = observer(function Split({
     </div>
   );
 });
-
-// The keyboard layer. Its own component so a keystroke re-renders whatever owns
-// what it changed, and nothing else.

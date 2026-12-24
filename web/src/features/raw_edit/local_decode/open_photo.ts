@@ -303,9 +303,6 @@ function gradeOf(settings: Settings): LocalOpen['grade'] {
 
 /**
  * Everything a re-prepare is a function of, as this document sets it.
- *
- * Exported for the test that holds the defaults below against `EditDocSchema`'s, which is the only
- * place the two copies meet.
  */
 export function prepareOf(
   doc: EditDoc | undefined,
@@ -319,10 +316,6 @@ export function prepareOf(
   // Null on both halves of Detail, which is that default: the module answers an unset slider with
   // this frame's own fit, and a number here would be the page overriding a measurement it cannot
   // make (`galosh::Detail`).
-  //
-  // Spelled rather than read off the schema, as `dustSettings` spells its pair: that module imports
-  // zod, and the page keeps zod out of its bundle (`photo_edits.ts` says so, and every other import
-  // of it on this side is a type).
   const denoiser = denoiserFor(doc?.denoiser ?? libraryDenoiser, upscalable);
   return {
     luminance: doc?.luminanceNoise ?? null,
@@ -348,8 +341,7 @@ export function prepareOf(
 export function samePrepare(at: LocalPrepare | null, next: LocalPrepare): boolean {
   return (
     sameDevelop(at, next) &&
-    // As text: both are the document's own plain values, and the page keeps the schema's
-    // structural compare - and zod with it - out of its bundle.
+    // As text: both are the document's own plain values.
     JSON.stringify(at?.repairs) === JSON.stringify(next.repairs)
   );
 }

@@ -10,8 +10,7 @@ import { describedFrom, thumbnailDescriptor } from './device_thumbnail';
 import type { ProcessingMessage, WorkerJob } from './processing_types';
 
 // Bun worker thread (DESIGN §10.3). Writes renditions of one photo - the grid
-// tile, the full-size view, the max-resolution export - in AVIF, plus the
-// one-frame AV1 twin an HDR rendition needs for Firefox. On any failure it
+// tile, the full-size view, the max-resolution export - in AVIF. On any failure it
 // removes partial output so the image endpoints stay consistent (§10.2).
 //
 // **The pixel work is one call.** Orchestrating it here - two lazy decodes, a fit, a
@@ -31,8 +30,7 @@ function outputsOf(job: WorkerJob): string[] {
   return job.targets.map((t) => t.outputPath);
 }
 
-// Every writer fails on a missing directory rather than creating one, and ffmpeg
-// fails the whole job rather than the one output, so this runs before any of
+// Every writer fails on a missing directory rather than creating one, so this runs before any of
 // them. Here rather than at the call site because the outputs are the job's, and
 // each new rendition otherwise adds a directory somebody has to remember.
 async function ensureOutputDirs(job: WorkerJob): Promise<void> {

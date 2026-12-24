@@ -64,11 +64,7 @@ export class ExportService {
     /** The way to a photograph's bytes, which may be on a backup rather than here (§14.4). */
     private readonly originals: Originals,
     private readonly settings: SettingsRepository,
-    /**
-     * Which panorama a photograph is a frame of, where the catalogue knows about panoramas at
-     * all. Optional so the tests that are about formats and quality build one of these without
-     * one, as they did before a panorama could be exported.
-     */
+    /** Optional so tests about formats and quality can build one without it. */
     private readonly panoramas?: CompositesService,
     private readonly activity: LibraryActivity = new LibraryActivity(),
     /** `rawshim_job.LibraryJobs`. Defaulted so a test, whose workers are mocks, never loads the native library. */
@@ -137,11 +133,6 @@ export class ExportService {
     onProgress?: (fraction: number) => void,
   ): Promise<ExportedFile> {
     const format = EXPORT_FORMATS[options.format];
-    // Refused before the render rather than after it: the dialog only offers what this build
-    // writes, so reaching here means a request that did not come from it.
-    if (!format.encoder) {
-      throw new AppError('VALIDATION_ERROR', `this build cannot write ${options.format} yet`);
-    }
     const { photo, library } = this.photoRenditions.locate(photoId);
     // Fetched back from a backup where this device has given its copy up (§14.4). Before the
     // panorama below as well as for the ordinary arm: what `renderable` answers is whether the
@@ -337,8 +328,6 @@ export class ExportService {
         );
       case 'tiff':
         return new Uint8Array(exportStill(rendered, 'tiff'));
-      default:
-        throw new AppError('VALIDATION_ERROR', `no encoder for ${options.format} yet`);
     }
   }
 }

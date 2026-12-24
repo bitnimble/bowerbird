@@ -146,7 +146,6 @@ export const AnalysedSchema = z.object({
   unaligned: z.boolean(),
   warnings: z.array(z.string()),
 });
-export type Analysed = z.infer<typeof AnalysedSchema>;
 
 export const SolvedSeamsResponseSchema = z.object({ seams: SolvedSeamsSchema.nullable() });
 export type SolvedSeamsResponse = z.infer<typeof SolvedSeamsResponseSchema>;

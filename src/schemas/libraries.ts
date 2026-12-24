@@ -98,7 +98,6 @@ export const LibrariesSchema = z.array(LibrarySchema);
 export const LibraryFoldersSchema = z.array(z.string());
 
 export const DetectStacksResponseSchema = z.object({ stacks: z.number().int() });
-export type DetectStacksResponse = z.infer<typeof DetectStacksResponseSchema>;
 
 // The knobs the settings page can reset. Derived from the schema's `.default()`s.
 export const LibrarySettingsSchema = LibrarySchema.pick({
@@ -151,7 +150,6 @@ export const SetFolderRuleRequestSchema = z.object({
   folder_path: FolderPathSchema,
   rule: FolderRuleKindSchema,
 });
-export type SetFolderRuleRequest = z.infer<typeof SetFolderRuleRequestSchema>;
 
 // Every field optional: the settings UI changes one control at a time, and a
 // partial update must not reset the others to their defaults.

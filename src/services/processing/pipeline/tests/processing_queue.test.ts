@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, jest } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { RenditionSource } from '../../../../schemas/common';
 import { fileRecipe } from '../../../../schemas/recipes';
 import { IDENTITY_TONE_CURVE } from '../../../../schemas/photo_edits';
 import type { PhotoListingRepository } from '../../../photos/listing/photo_listing_repository';
@@ -12,7 +13,7 @@ import type {
 } from '../../../photos/renditions/photo_processing_repository';
 import { dataPathForLibraryId } from '../../../../utils/paths';
 import { ProcessingService } from '../processing_service';
-import type { CompositeJob, RenditionJob, RenditionSource } from '../../workers/processing_types';
+import type { CompositeJob, RenditionJob } from '../../workers/processing_types';
 import type { HeaderMetadata } from '../../analysis/metadata';
 import {
   CRASH,

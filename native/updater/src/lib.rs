@@ -34,6 +34,7 @@ const INCOMING: &str = ".bowerbird-incoming";
 const PREVIOUS: &str = ".bowerbird-previous";
 
 /// Where an update comes from and where it goes.
+#[derive(Debug, PartialEq)]
 pub struct Plan {
     /// Holds `staged/` and `staged.version`.
     pub home: PathBuf,
@@ -70,29 +71,12 @@ impl Phase {
 #[derive(Debug, PartialEq)]
 enum Invocation {
     Update {
-        plan: PlanArgs,
+        plan: Plan,
         wait: u32,
         relaunch: Vec<OsString>,
     },
     /// One step of an update, run elevated by the unelevated helper that is doing the rest.
-    Phase { plan: PlanArgs, phase: Phase },
-}
-
-#[derive(Debug, PartialEq)]
-struct PlanArgs {
-    home: PathBuf,
-    install: PathBuf,
-    renames: Vec<(OsString, OsString)>,
-}
-
-impl PlanArgs {
-    fn into_plan(self) -> Plan {
-        Plan {
-            home: self.home,
-            install: self.install,
-            renames: self.renames,
-        }
-    }
+    Phase { plan: Plan, phase: Phase },
 }
 
 /// The helper's whole command line:
@@ -113,26 +97,20 @@ pub fn main(args: impl IntoIterator<Item = OsString>) -> i32 {
             plan,
             wait,
             relaunch,
-        } => {
-            let plan = plan.into_plan();
-            match update(&plan, wait, &relaunch, INFANCY) {
-                Ok(()) => 0,
-                Err(why) => {
-                    log(&plan.home, &why);
-                    1
-                }
+        } => match update(&plan, wait, &relaunch, INFANCY) {
+            Ok(()) => 0,
+            Err(why) => {
+                log(&plan.home, &why);
+                1
             }
-        }
-        Invocation::Phase { plan, phase } => {
-            let plan = plan.into_plan();
-            match run_phase(&plan, phase) {
-                Ok(()) => 0,
-                Err(why) => {
-                    log(&plan.home, &format!("{}: {why}", phase.name()));
-                    1
-                }
+        },
+        Invocation::Phase { plan, phase } => match run_phase(&plan, phase) {
+            Ok(()) => 0,
+            Err(why) => {
+                log(&plan.home, &format!("{}: {why}", phase.name()));
+                1
             }
-        }
+        },
     }
 }
 
@@ -676,7 +654,7 @@ fn parse(args: impl Iterator<Item = OsString>) -> Result<Invocation, String> {
         }
     }
 
-    let plan = PlanArgs {
+    let plan = Plan {
         home: home.ok_or("--home is required")?,
         install: install.ok_or("--install is required")?,
         renames,
@@ -1028,7 +1006,7 @@ mod tests {
         assert_eq!(
             parsed,
             Invocation::Update {
-                plan: PlanArgs {
+                plan: Plan {
                     home: plan.home.clone(),
                     install: plan.install.clone(),
                     renames: plan.renames.clone()

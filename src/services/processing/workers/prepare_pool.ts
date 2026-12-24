@@ -6,7 +6,6 @@ import { canvasOf, type StoredRecipe } from '../../../schemas/recipes';
 /** A worker prepares are run on, one at a time, held open across a reader's session. */
 export interface PrepareWorker {
   run: (ask: PrepareAsk) => Promise<Uint8Array>;
-  close: () => void;
 }
 
 /** What a client can show, which is all it has to say for this side to pick a level and a window. */
@@ -101,7 +100,7 @@ export function pictureLevel(
     // **Measured to the far edge, not from the near one.** Both offsets round down - the left to an
     // even column - so a span taken from where the client asked would end short of it by however
     // far the origin moved, and the client would mark a tile resident with a strip of it black.
-    const width = Math.min(evenSpan(askedLeft + askedWide - left, Math.ceil), shape.width - left);
+    const width = Math.min(evenSpan(askedLeft + askedWide - left), shape.width - left);
     const height = Math.min(Math.max(Math.ceil(askedTop + askedTall - top), 1), shape.height - top);
     if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
       return null;
@@ -149,7 +148,7 @@ export function pictureLevel(
   const fromTop = clampFraction(asked?.y ?? 0) * levelTall;
   const left = Math.min(evenAt(fromLeft), Math.max(levelWide - 2, 0));
   const top = Math.min(Math.floor(fromTop), Math.max(levelTall - 1, 0));
-  const width = Math.min(evenSpan(fromLeft + wide * levelWide - left, Math.ceil), levelWide - left);
+  const width = Math.min(evenSpan(fromLeft + wide * levelWide - left), levelWide - left);
   const height = Math.min(
     Math.max(Math.ceil(fromTop + tall * levelTall - top), 1),
     levelTall - top,
@@ -198,8 +197,8 @@ function evenAt(value: number): number {
 }
 
 /** A span, rounded out to an even count, and never under the two a word holds. */
-function evenSpan(value: number, round: (value: number) => number): number {
-  const whole = Math.max(round(value), 2);
+function evenSpan(value: number): number {
+  const whole = Math.max(Math.ceil(value), 2);
   return whole + (whole % 2);
 }
 
@@ -242,6 +241,5 @@ export function openPrepareWorker(): PrepareWorker {
       );
       return answer;
     },
-    close: () => worker.terminate(),
   };
 }

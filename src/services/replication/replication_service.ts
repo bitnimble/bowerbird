@@ -53,9 +53,7 @@ import { page } from './stream';
 import { advance, coverage, packVector, recordPeer, unpackVector } from './vectors';
 
 // The listening half of replication (docs/replication.md §6): what a peer that
-// can reach this server may ask of it. The merge engine never appears here -
-// this side only ever *sends*; applying what comes back is the puller's job, on
-// the puller's machine (`remote.ts`).
+// can reach this server may ask of it.
 
 export class ReplicationService {
   constructor(
@@ -65,9 +63,8 @@ export class ReplicationService {
     /**
      * What a photograph whose develop settings arrived is rebuilt through.
      *
-     * Required, though most callers pass a no-op: defaulted, the omission reads as
-     * nothing at all, and what it means is an arriving edit that never repaints -
-     * a peer serving the frame as it was until something else happens to ask.
+     * Omitted, an arriving edit never repaints: this peer serves the frame as it was
+     * until something else happens to ask.
      */
     private readonly edited: (photoIds: readonly string[]) => void = () => {},
     /**

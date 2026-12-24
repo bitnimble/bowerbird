@@ -7,10 +7,6 @@
 use gpu::compute::groups;
 use gpu::dispatch::{Banded, Whole};
 
-fn source() -> String {
-    shaders::BASE.source.to_string()
-}
-
 pub struct Base {
     layout: wgpu::BindGroupLayout,
     encode: Banded,
@@ -45,12 +41,9 @@ pub struct Base {
     defocus_layout: wgpu::BindGroupLayout,
     defocus_bins: Banded,
     defocus_residuals: Banded,
-    edge_spread_layout: wgpu::BindGroupLayout,
-    edge_spread: wgpu::ComputePipeline,
-    chroma_leak_layout: wgpu::BindGroupLayout,
-    chroma_leak: wgpu::ComputePipeline,
-    content_light_layout: wgpu::BindGroupLayout,
-    content_light: wgpu::ComputePipeline,
+    edge_spread: gpu::compute::Kernel,
+    chroma_leak: gpu::compute::Kernel,
+    content_light: gpu::compute::Kernel,
 }
 
 pub fn device(gpu: &'static gpu::Gpu) -> Option<&'static Base> {
@@ -102,37 +95,16 @@ pub fn code_base(
 }
 
 impl Base {
-    fn new(gpu: &gpu::Gpu) -> Option<Base> {
+    fn new(gpu: &'static gpu::Gpu) -> Option<Base> {
+        use gpu::compute::{UNIFORM, WRITE};
         let device = gpu.describing();
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("base"),
-            source: wgpu::ShaderSource::Wgsl(source().into()),
+            source: wgpu::ShaderSource::Wgsl(shaders::BASE.source.into()),
         });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("base"),
-            entries: &[
-                wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::COMPUTE,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: false },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                read_only_entry(2),
-            ],
+            entries: &[uniform_entry(0), storage_entry(1), read_only_entry(2)],
         });
         let encode =
             device.create_banded_pipeline("encode_base", &module, &[&layout], "encode_base", &[]);
@@ -277,77 +249,15 @@ impl Base {
             device.create_banded_pipeline(entry, &defocus_module, &[&defocus_layout], entry, &[])
         };
 
-        let edge_spread_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("edge_spread"),
-            source: wgpu::ShaderSource::Wgsl(shaders::EDGE_SPREAD.source.into()),
-        });
-        let edge_spread_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("edge_spread"),
-                entries: &[uniform_entry(0), storage_entry(1), storage_entry(2)],
-            });
-        let edge_spread = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("edge_spread"),
-            layout: Some(
-                &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("edge_spread"),
-                    bind_group_layouts: &[Some(&edge_spread_layout)],
-                    immediate_size: 0,
-                }),
-            ),
-            module: &edge_spread_module,
-            entry_point: Some("edge_spread"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
-
-        let chroma_leak_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("chroma_leak"),
-            source: wgpu::ShaderSource::Wgsl(shaders::CHROMA_LEAK.source.into()),
-        });
-        let chroma_leak_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("chroma_leak"),
-                entries: &[uniform_entry(0), storage_entry(1), storage_entry(2)],
-            });
-        let chroma_leak = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("chroma_leak"),
-            layout: Some(
-                &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("chroma_leak"),
-                    bind_group_layouts: &[Some(&chroma_leak_layout)],
-                    immediate_size: 0,
-                }),
-            ),
-            module: &chroma_leak_module,
-            entry_point: Some("chroma_leak"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
-
-        let content_light_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("content_light"),
-            source: wgpu::ShaderSource::Wgsl(shaders::CONTENT_LIGHT.source.into()),
-        });
-        let content_light_layout =
-            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some("content_light"),
-                entries: &[uniform_entry(0), storage_entry(1), storage_entry(2)],
-            });
-        let content_light = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-            label: Some("content_light"),
-            layout: Some(
-                &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("content_light"),
-                    bind_group_layouts: &[Some(&content_light_layout)],
-                    immediate_size: 0,
-                }),
-            ),
-            module: &content_light_module,
-            entry_point: Some("content_light"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
+        let measuring = |name: &str, wgsl: &str| {
+            gpu::compute::kernel(
+                gpu,
+                name,
+                wgsl,
+                &[(0, UNIFORM), (1, WRITE), (2, WRITE)],
+                &[],
+            )
+        };
 
         Some(Base {
             light_of_code: light_of_code(gpu),
@@ -377,12 +287,9 @@ impl Base {
             defocus_layout: defocus_layout.clone(),
             defocus_bins: defocus("defocus_bins"),
             defocus_residuals: defocus("defocus_residuals"),
-            edge_spread_layout,
-            edge_spread,
-            chroma_leak_layout,
-            chroma_leak,
-            content_light_layout,
-            content_light,
+            edge_spread: measuring("edge_spread", shaders::EDGE_SPREAD.source),
+            chroma_leak: measuring("chroma_leak", shaders::CHROMA_LEAK.source),
+            content_light: measuring("content_light", shaders::CONTENT_LIGHT.source),
         })
     }
 
@@ -929,8 +836,7 @@ fn resized_through(
 /// `reduce` off the level above - so the level a canvas reads at some zoom and the frame a rendition
 /// is cut to at the same ratio come out of the same weighted footprint.
 ///
-/// Stays on the device, because the draw binds it: [`Pyramid::levels_host`] is for the test that
-/// holds it against the resize.
+/// Stays on the device, because the draw binds it.
 ///
 /// Starts at half resolution, so the frame is not stored twice, and the level that leaves out is the
 /// one a draw reads straight from the buffer.
@@ -1086,10 +992,8 @@ impl Pyramid {
     }
 
     /// Every level on the host, for the test that holds them against the resize.
-    pub async fn levels_host(
-        &self,
-        gpu: &'static gpu::Gpu,
-    ) -> Option<Vec<(Vec<u16>, (usize, usize))>> {
+    #[cfg(test)]
+    async fn levels_host(&self, gpu: &'static gpu::Gpu) -> Option<Vec<(Vec<u16>, (usize, usize))>> {
         // Every level into one staging buffer in a single submit: a readback per level would be a
         // device poll per level, and the whole chain is smaller than the frame it came from.
         let strides: Vec<usize> = (0..self.levels)
@@ -1172,6 +1076,7 @@ impl Pyramid {
 }
 
 /// A texture copy's rows are 256-byte aligned, whatever the row itself is.
+#[cfg(test)]
 fn padded_row(width: usize) -> usize {
     (width.max(1) * 8).div_ceil(256) * 256
 }
@@ -1856,8 +1761,7 @@ pub fn float_storage(
 /// **One type because there is one gather.** A whole frame corrects itself about its own centre; a
 /// loupe tile is a rectangle of the same photograph and has to be corrected about the
 /// *photograph's*, at the radius the frame would have read there. Those differ by three numbers,
-/// and holding them in a struct is what stops the second case being a second kernel - which is what
-/// it was, on the CPU, and what left a magnified region a count or two from the render it predicts.
+/// and holding them in a struct is what stops the second case being a second kernel.
 /// **Every rectangle here is the frame's own**, never the photograph's: a window is named in the
 /// pixels of the buffer that was decoded to feed it, and at `Scale::Half` those are not the same
 /// numbers. The types say so, because the three arguments below are otherwise interchangeable and
@@ -2238,7 +2142,7 @@ pub async fn measure_edge_spread(
 
     let group = gpu.bind_group(&wgpu::BindGroupDescriptor {
         label: Some("edge spread"),
-        layout: &base.edge_spread_layout,
+        layout: &base.edge_spread.layout,
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -2258,7 +2162,7 @@ pub async fn measure_edge_spread(
         [(width as u32).div_ceil(16), (height as u32).div_ceil(16), 1],
         Whole::Measured,
         |pass| {
-            pass.set_pipeline(&base.edge_spread);
+            pass.set_pipeline(&base.edge_spread.pipeline);
             pass.set_bind_group(0, &group, &[]);
         },
     );
@@ -2334,7 +2238,7 @@ pub async fn chroma_leak(
     });
     let group = gpu.bind_group(&wgpu::BindGroupDescriptor {
         label: Some("chroma leak"),
-        layout: &base.chroma_leak_layout,
+        layout: &base.chroma_leak.layout,
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -2358,7 +2262,7 @@ pub async fn chroma_leak(
         ],
         Whole::Measured,
         |pass| {
-            pass.set_pipeline(&base.chroma_leak);
+            pass.set_pipeline(&base.chroma_leak.pipeline);
             pass.set_bind_group(0, &group, &[]);
         },
     );
@@ -2433,7 +2337,7 @@ pub async fn content_light(
     });
     let group = gpu.bind_group(&wgpu::BindGroupDescriptor {
         label: Some("content light"),
-        layout: &base.content_light_layout,
+        layout: &base.content_light.layout,
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -2453,7 +2357,7 @@ pub async fn content_light(
         [tiles_w as u32, tiles_h as u32, 1],
         Whole::Measured,
         |pass| {
-            pass.set_pipeline(&base.content_light);
+            pass.set_pipeline(&base.content_light.pipeline);
             pass.set_bind_group(0, &group, &[]);
         },
     );
@@ -2910,8 +2814,8 @@ mod tests {
     /// with.
     #[test]
     fn the_edge_spread_recovers_a_blur_it_was_given() {
-        // One edge per row and `EDGE_SPREAD_VOTES` rows needed before the decile means anything, so
-        // the frame is tall rather than wide.
+        // One edge per row and 500 votes needed (`detail::edge_spread_sigma`) before the decile
+        // means anything, so the frame is tall rather than wide.
         let (w, h) = (64usize, 1024usize);
         let (low, high) = (40.0f32 * 257.0, 200.0f32 * 257.0);
         // A scene-linear frame, which is what the estimator reads.
@@ -3729,10 +3633,9 @@ mod tests {
 
     /// The coding, against ST 2084 itself, over every level a sample can hold.
     ///
-    /// **Held against `tone::pq` rather than against a second whole-frame pass**, that pass having
-    /// been the CPU copy of this shader. What is left on this side is the scalar curve, which the
-    /// host tabulates for the shader to read - so the reference here is the definition rather than
-    /// a reimplementation of the stage, and the agreement is exact.
+    /// **Held against `tone::pq`**, the scalar curve the host tabulates for the shader to read - so
+    /// the reference here is the definition rather than a reimplementation of the stage, and the
+    /// agreement is exact.
     ///
     /// Every level rather than a photograph's worth, since the levels a frame happens to contain
     /// say nothing about the ones it does not - and the odd tail, so the half-word a frame with an
@@ -3843,9 +3746,9 @@ mod tests {
     /// - **Sigmas the model admits.** A Gaussian of `sigma` is `1 + (sigma^2/2).lap` to first
     ///   order, so 0.5 and 0.8 are coefficients of 0.125 and 0.32 against a `DEFOCUS_MAX` of 0.5.
     ///   At 1.1 the blue coefficient is over the cap and the whole measurement vetoes.
-    /// - **Sparse edges.** `channel_sigmas` calls a pixel's departure from its own 3x3 mean noise,
-    ///   and a dense checkerboard is half edge - it read the pattern as noise and the debias
-    ///   subtracted more curvature energy than the bins held.
+    /// - **Sparse edges.** The noise estimate (`detail::sigma_from`) calls a pixel's departure from
+    ///   its own 3x3 mean noise, and a dense checkerboard is half edge - it read the pattern as
+    ///   noise and the debias subtracted more curvature energy than the bins held.
     /// - **Noise at all.** The debias is derived for a noisy frame; on a clean one the sigma
     ///   estimate saturates at 0.02 and every bin falls out on `square <= 0`.
     #[test]
@@ -4023,14 +3926,8 @@ mod tests {
 
     /// The resize is the area average it claims to be, at a ratio that is not a whole number.
     ///
-    /// **Which is nearly every render, and is where the CPU resize this replaced was wrong.** A
-    /// destination pixel of a 3.75x reduction covers source `[3.75, 7.5)` - a quarter of pixel 3,
-    /// all of 4, 5 and 6, half of 7. The old one took `floor` of each end and averaged whole pixels
-    /// equally, reading 3, 4, 5 and 6 at equal weight and not reading 7 at all. On a ramp that is a
-    /// *bias* rather than noise, every output pixel pulled towards the start of its footprint, and
-    /// it measured 625 counts of 65535 - at exactly the ratio a 6000px sensor takes to a 1600px
-    /// rendition. It went unseen because the tests it had asked at 2x and 4x, where a footprint
-    /// lands on whole pixels and the two answers agree.
+    /// **Which is nearly every render.** A destination pixel of a 3.75x reduction covers source
+    /// `[3.75, 7.5)` - a quarter of pixel 3, all of 4, 5 and 6, half of 7.
     ///
     /// A ramp, because the area average of an interval over one is its own midpoint - so the error
     /// is readable as a displacement rather than as noise.
@@ -4073,8 +3970,7 @@ mod tests {
                 colour::tone::pq(full * units::light::Gain::of_ratio(acc / total)).raw() * 65535.0;
             worst = worst.max((f64::from(out[x * 3]) - want).abs());
         }
-        // Of 65535, against the 625 the truncated footprint managed on the same ramp. What is left
-        // is `f32` and the rounding into `u16`.
+        // Of 65535: what is left is `f32` and the rounding into `u16`.
         eprintln!("the weighted footprint is off the area average by {worst:.1} of 65535");
         assert!(
             worst < 2.0,

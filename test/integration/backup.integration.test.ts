@@ -116,9 +116,7 @@ test('a backup is a self-contained catalogue, holding writes still sitting in th
 
 test('a backup that fails leaves nothing behind, and says so', async () => {
   // The whole failure path in one go: the worker refuses, `backup()` rejects rather
-  // than reporting a success, and the part-written file does not survive. Every one
-  // of those was previously unexercised, because every other test takes a backup
-  // that works.
+  // than reporting a success, and the part-written file does not survive.
   db.close();
   writeFileSync(dbPath, 'not a database');
 
@@ -863,10 +861,6 @@ test('a catalogue that has gone missing is refused rather than silently replaced
   // replacement. Everything after that is invisible: the user sees an empty library
   // and re-adds their folder, and the rolling backup starts snapshotting the
   // replacement, rotating the real catalogue's history away within `keep` runs.
-  //
-  // Guarded here rather than in rotation, which is where it was first caught and
-  // first patched: refusing to rotate on a snapshot with no libraries is defeated by
-  // the very next thing the user does, which is re-add their library.
   rmSync(dbPath);
 
   expect(() => createDatabase(dbPath)).toThrow(/backup\(s\) of it sit in/);
@@ -891,8 +885,7 @@ test('a catalogue emptied on purpose rotates normally', async () => {
   const first = await backups.backup(3);
 
   // Removing the last library is a thing people do, and it must not look like a
-  // catalogue that vanished. The old rotation-side guard could not tell them apart
-  // and refused for ever once it fired.
+  // catalogue that vanished.
   db.query('DELETE FROM libraries').run();
   for (let i = 0; i < 5; i++) await backups.backup(3);
 

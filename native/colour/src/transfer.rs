@@ -128,12 +128,6 @@ impl Primaries {
         blue: (0.150, 0.060),
         white: D65,
     };
-    pub const ADOBE_RGB: Primaries = Primaries {
-        red: (0.640, 0.330),
-        green: (0.210, 0.710),
-        blue: (0.150, 0.060),
-        white: D65,
-    };
 
     /// The matrix taking this space's linear RGB to CIE XYZ, by the usual construction: the
     /// primaries as columns, scaled so that RGB (1,1,1) is the white point.

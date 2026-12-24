@@ -1,20 +1,7 @@
 // What the tests need to know about pixels, computed here rather than handed over.
 //
-// The pins have to assert on what this library produced - that two decode routes
-// agree byte for byte, that a grade is stable, that a matched render is closer to
-// the camera's JPEG than a plain one. That is a real need and it is why the handle
-// API outlived every production caller: reading samples back was the only way to
-// answer it.
-//
-// It is not the only way. A digest, a per-channel stat and a strided sample say
-// everything those assertions actually check, and computing them here means no
-// buffer crosses and no lifetime has to be managed to make it possible. The
-// commands below are that: questions in, numbers out.
-//
-// There turned out to be no exception. The last candidate was a black-border check
-// that reads four specific pixels, one per edge - which no aggregate replaces, since
-// the frame is mostly picture and a bar barely moves a mean, but which is four
-// triples and so a summary like any other (`PixelsAt`). No samples leave this side.
+// The pins assert on what this library produced. A digest, a per-channel stat and a strided
+// sample say everything those assertions check, so no buffer crosses: questions in, numbers out.
 
 use decode::frame::{Frame, Pixels};
 use serde::{Deserialize, Serialize};
@@ -336,19 +323,6 @@ pub enum Command {
         #[serde(default)]
         size: u32,
     },
-    /// The same crop of several renditions, tiled into one JPEG for looking at.
-    ///
-    /// The window is chosen rather than given: whichever square the *first* and *last*
-    /// image disagree on most in colour, which is where the stage under comparison did
-    /// the most. Picking coordinates by hand finds the fringe you already expected.
-    TileCrops {
-        image_paths: Vec<String>,
-        output_path: String,
-        /// Side of the square crop, in pixels of the source.
-        window: u32,
-        /// Nearest-neighbour magnification, so a two-pixel rim is visible.
-        scale: u32,
-    },
 }
 
 /// The parts of an HDR encode a pin varies.
@@ -366,10 +340,9 @@ pub struct GradeSpec {
     pub max_edge: Option<f64>,
     #[serde(default)]
     pub still_full_chroma: bool,
-    /// Luma and chroma denoise strengths, and output sharpening. Absent means none of
-    /// them, which is what a pin comparing two encode routes wants: whatever these do,
-    /// they must do it to both. Used as given rather than scaled - a debug command names
-    /// the numbers it wants applied.
+    /// Output sharpening. Absent means none, which is what a pin comparing two encode
+    /// routes wants: whatever this does, it must do it to both. Used as given rather than
+    /// scaled - a debug command names the number it wants applied.
     #[serde(default)]
     pub sharpen: f64,
     #[serde(default)]
@@ -648,89 +621,7 @@ pub fn run(command: &Command) -> Result<Reply, String> {
                 ..Reply::default()
             })
         }
-        Command::TileCrops {
-            image_paths,
-            output_path,
-            window,
-            scale,
-        } => tile_crops(image_paths, output_path, *window as usize, *scale as usize),
     }
-}
-
-/// The same square of several images, magnified and laid side by side.
-fn tile_crops(
-    image_paths: &[String],
-    output_path: &str,
-    window: usize,
-    scale: usize,
-) -> Result<Reply, String> {
-    let images: Vec<units::rgb::Rgb> = image_paths
-        .iter()
-        .map(|path| {
-            let encoded = std::fs::read(path).map_err(|e| format!("could not read {path}: {e}"))?;
-            formats::resize::decode(&encoded, 0)
-                .map_err(|e| format!("could not decode {path}: {e}"))
-        })
-        .collect::<Result<_, String>>()?;
-    let first = images.first().ok_or("no images to tile")?;
-    let last = images.last().ok_or("no images to tile")?;
-    let (w, h) = (first.width, first.height);
-    if images.iter().any(|i| i.width != w || i.height != h) {
-        return Err("the images are different sizes".to_string());
-    }
-    let window = window.min(w).min(h).max(1);
-
-    // Where the first and last disagree most, summed over a window. Against green, so a
-    // difference in brightness cannot stand in for a difference in colour.
-    let (mut best, mut at) = (-1.0f64, (0usize, 0usize));
-    let step = (window / 2).max(1);
-    let mut y = 0;
-    while y + window <= h {
-        let mut x = 0;
-        while x + window <= w {
-            let mut total = 0.0f64;
-            for row in (y..y + window).step_by(2) {
-                for col in (x..x + window).step_by(2) {
-                    let i = (row * w + col) * 3;
-                    let of = |d: &[u8], c: usize| f64::from(d[i + c]) - f64::from(d[i + 1]);
-                    total += (of(&first.data, 0) - of(&last.data, 0)).abs()
-                        + (of(&first.data, 2) - of(&last.data, 2)).abs();
-                }
-            }
-            if total > best {
-                best = total;
-                at = (x, y);
-            }
-            x += step;
-        }
-        y += step;
-    }
-
-    const GAP: usize = 8;
-    let side = window * scale;
-    let width = images.len() * side + (images.len() - 1) * GAP;
-    let mut out = vec![32u8; width * side * 3];
-    for (panel, image) in images.iter().enumerate() {
-        let left = panel * (side + GAP);
-        for row in 0..side {
-            for col in 0..side {
-                let src = ((at.1 + row / scale) * w + at.0 + col / scale) * 3;
-                let dst = (row * width + left + col) * 3;
-                out[dst..dst + 3].copy_from_slice(&image.data[src..src + 3]);
-            }
-        }
-    }
-    formats::avif::encode_rendition(
-        std::borrow::Cow::Owned(out),
-        width,
-        side,
-        4,
-        10,
-        true,
-        output_path,
-    )
-    .map_err(|e| format!("could not encode the tile: {e}"))?;
-    Ok(Reply::default())
 }
 
 /// The pixel at a fractional position, so images of different shapes compare.

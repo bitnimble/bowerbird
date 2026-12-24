@@ -111,14 +111,14 @@ function EnsureLabels(): null {
 
 // Which libraries have peers gates every piece of replication UI, and a
 // divergence is announced in the sidebar from wherever the reader is.
-const EnsureReplication = observer(function EnsureReplication(): null {
+function EnsureReplication(): null {
   const { replication } = usePresenters();
   useEffect(() => {
     replication.follow();
     return () => replication.unfollow();
   }, [replication]);
   return null;
-});
+}
 
 // On launch and hourly, for the session. Mounted at the root rather than on the settings
 // page, because the point of it is the reader who never opens that page.

@@ -84,7 +84,7 @@ export function wantedRendition(ctx: RenditionContext): ViewerRendition | null {
  *
  * **`guaranteed` is a promise, not a stat.** A library that renders promises `full` for
  * every photo it holds, and an edited photo is promised one whatever the library says -
- * `toStages` renders an edited photo regardless (`photo_edits_service.ts`) - so both name
+ * `toStages` renders an edited photo regardless (`processing_service.ts`) - so both name
  * `full` outright rather than asking whether this particular file has finished. Showing a
  * rendition on that promise, ahead of confirming it, is what lets a photo mid-import open
  * at the render it is about to have: the `<img>` may 404 once, and that 404 is what starts

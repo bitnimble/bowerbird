@@ -3,7 +3,7 @@
 //! `composite::tile::Blending`'s shape, with two accumulators instead of one and log2 light instead
 //! of light: the lowpass at `W(x)`, the detail at `W_HIGH_PX`. A source's layer arrives with
 //! §5.2's signed distance in its weight buffer rather than a feather, which is what
-//! `CompositeRequest::mask` asks the gather for.
+//! `CompositeRequest::weight` asks the gather for.
 
 use crate::tile::Layer;
 use colour::resident::Resident;
@@ -164,9 +164,7 @@ impl Banding {
         // Dropped before the next source is decoded, as `Blending::add` does: the submission holds
         // what it reads, so the handle going here is the allocation coming back.
         drop(recording);
-        let Layer { rgb, weight } = layer;
-        drop(weight);
-        rgb.reclaim();
+        layer.reclaim();
     }
 
     /// The two accumulators as the picture they add up to.

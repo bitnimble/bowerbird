@@ -232,7 +232,7 @@ test('a session the server announces re-reads that library, and only libraries t
     activities.push(activity);
     return peersAnswer([{ ...PEER, last_error: 'connection refused' }]);
   };
-  photoEditsApi.listConflicts = (_libraryId, activity) => {
+  photoEditsApi.listConflicts = (activity) => {
     activities.push(activity);
     return Promise.resolve([]);
   };

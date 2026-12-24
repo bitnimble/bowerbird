@@ -160,7 +160,7 @@ export interface TreeScan {
   complete: boolean;
 }
 
-// Walk everything the library contains, per `isInScope` (§9.1). Directories are
+// Walk everything the library contains, per `isDirInScope` (§9.1). Directories are
 // `stat`ed as they are entered: one call each, against the per-file stats the
 // scan already does, for the folder identities relocation reads.
 //

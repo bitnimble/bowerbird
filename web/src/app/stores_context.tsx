@@ -208,9 +208,6 @@ function build(): { stores: Stores; presenters: Presenters } {
   // Writes every verdict through the photos presenter, so the gallery behind the session
   // keeps its rows correct.
   const stackTriage = new StackTriagePresenter(stores.stackTriage, photos);
-  // Announcements land on the rows the views render from, so this writes through
-  // the presenters that own them - a triage session included, whose members are rows
-  // no other presenter is holding.
   // Reports through the toasts like every other action that finishes off screen, and shows
   // its progress there too while the sidebar that otherwise shows it is hidden.
   const exportPhotos = new ExportPresenter(stores.export, stores.sidebar, toasts);
@@ -220,6 +217,9 @@ function build(): { stores: Stores; presenters: Presenters } {
   const backup = new BackupPresenter(stores.backup, photos, toasts);
   const confirm = new ConfirmPresenter(stores.confirm);
   const imports = new ImportPresenter(stores.imports, shoots, toasts, confirm);
+  // Announcements land on the rows the views render from, so this writes through
+  // the presenters that own them - a triage session included, whose members are rows
+  // no other presenter is holding.
   const events = new EventsPresenter(
     photos,
     libraries,

@@ -3,6 +3,8 @@ import { useEffect } from 'react';
 import { usePresenters, useStackTriageStore } from '../../../app/stores_context';
 import { POPUP } from '../../../ui/menu_styles';
 
+// The keyboard layer. Its own component so a keystroke re-renders whatever owns
+// what it changed, and nothing else.
 export const TriageKeys = observer(function TriageKeys({
   peeking,
   ready,

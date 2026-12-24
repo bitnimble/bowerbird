@@ -108,7 +108,7 @@ export function rasteriseMask(
   width: number,
   height: number,
   steps: readonly MaskStep[],
-  feather = 0,
+  feather: number,
 ): OffscreenCanvas | HTMLCanvasElement {
   let canvas: OffscreenCanvas | HTMLCanvasElement;
   if (typeof OffscreenCanvas === 'function') {

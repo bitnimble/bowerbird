@@ -1,7 +1,7 @@
 import type { Database } from '../../db/driver';
 import type { Ordering } from '../../schemas/common';
 import type { Shoot } from '../../schemas/shoots';
-import { firstPhotoOrderBy, hiddenIs, hiddenShootsSql } from '../photos/listing/photo_query';
+import { firstPhotoOrderBy, hiddenIs, hiddenShootIds } from '../photos/listing/photo_query';
 import { notACameraFile } from '../photos/paths/photo_paths_repository';
 import { stamp } from '../replication/stamps';
 import { forgetCascade, shootsBelow, tombstone } from '../replication/tombstones';
@@ -22,7 +22,7 @@ interface ShootRow {
 
 // Whether this shoot is out of sight: put away itself, or sitting under one that was (§12.4). The
 // derived answer, so a client greys and filters on one field and never walks the tree to work it out.
-const IS_HIDDEN = `(s.id IN (${hiddenShootsSql()}))`;
+const IS_HIDDEN = `(s.id IN (${hiddenShootIds()}))`;
 
 // The count and the thumbnail are what this shoot's own page lists, so they read hiding the way
 // that page does (`ownShoot`): a photograph put away by hand is out, and a hidden shoot still
@@ -315,7 +315,7 @@ export class ShootsRepository {
     const row = this.db.query('SELECT library_id FROM shoots WHERE id = ?').get(id) as {
       library_id: string;
     } | null;
-    if (row == null) return this.db.query('DELETE FROM shoots WHERE id = ?').run(id).changes > 0;
+    if (row == null) return false;
     // The subtree goes with it, because `parent_id` cascades; each of those is a
     // shoot other peers hold and would otherwise send back.
     const doomed = shootsBelow(this.db, [id]);

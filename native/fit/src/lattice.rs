@@ -37,6 +37,7 @@ pub struct Kernels {
 }
 
 pub fn kernels(gpu: &'static gpu::Gpu) -> &'static Kernels {
+    use gpu::compute::{READ, UNIFORM, WRITE};
     static BUILT: gpu::Cache<Kernels> = gpu::Cache::new();
     BUILT.get(gpu, || {
         let device = gpu.describing();
@@ -44,33 +45,22 @@ pub fn kernels(gpu: &'static gpu::Gpu) -> &'static Kernels {
             label: Some("fit_lattice"),
             source: wgpu::ShaderSource::Wgsl(shaders::FIT_LATTICE.source.into()),
         });
-        let entry = |binding: u32, ty: wgpu::BufferBindingType| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility: wgpu::ShaderStages::COMPUTE,
-            ty: wgpu::BindingType::Buffer {
-                ty,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        };
-        let read = wgpu::BufferBindingType::Storage { read_only: true };
-        let write = wgpu::BufferBindingType::Storage { read_only: false };
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("fit_lattice"),
-            entries: &[
-                entry(0, read),
-                entry(1, read),
-                entry(2, read),
-                entry(3, read),
-                entry(4, write),
-                entry(5, write),
-                entry(6, write),
-                entry(7, write),
-                entry(8, read),
-                entry(20, wgpu::BufferBindingType::Uniform),
+        let layout = gpu::compute::kernel_layout(
+            gpu,
+            "fit_lattice",
+            &[
+                (0, READ),
+                (1, READ),
+                (2, READ),
+                (3, READ),
+                (4, WRITE),
+                (5, WRITE),
+                (6, WRITE),
+                (7, WRITE),
+                (8, READ),
+                (20, UNIFORM),
             ],
-        });
+        );
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("fit_lattice"),
             bind_group_layouts: &[Some(&layout)],

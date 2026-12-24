@@ -24,7 +24,6 @@ export const StackSchema = z.object({
 export type Stack = z.infer<typeof StackSchema>;
 
 export const UnstackedCountSchema = z.object({ unstacked: z.number().int() });
-export type UnstackedCount = z.infer<typeof UnstackedCountSchema>;
 
 export const CreateStackRequestSchema = PhotoIdListSchema;
 

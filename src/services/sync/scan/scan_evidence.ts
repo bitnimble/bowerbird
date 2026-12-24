@@ -33,7 +33,6 @@ export interface CollectedEvidence {
   files: readonly ScannedFile[];
   dirs: readonly ScannedDir[];
   walkComplete: boolean;
-  stalled: readonly { photoId: string; wasAt: string }[];
   followed: ReturnType<ScanReconciler['followBinRename']>;
   binRoot: string | null;
   binFolder: string | null;
@@ -235,7 +234,6 @@ export async function collectEvidence(
     files,
     dirs,
     walkComplete,
-    stalled,
     followed,
     binRoot,
     binFolder,

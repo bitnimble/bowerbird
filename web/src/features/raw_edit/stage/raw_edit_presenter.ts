@@ -4,7 +4,6 @@ import {
   type ColourProfile,
   type Denoiser,
   type EditDoc,
-  type EditState,
   neutralEdits,
   type ToneCurve,
 } from '../../../../../src/schemas/photo_edits';
@@ -378,8 +377,8 @@ export class RawEditPresenter {
    * **In the frame that draws, and nowhere else.** The shader scales the region onto the
    * canvas axis by axis, so a backing store whose shape disagrees with the region stretches
    * the picture across it - and every write of the region is a new shape: a straighten, a
-   * turn, a crop, a step through the history. Sized from a separate effect this was a race
-   * against React's, and every frame that won it drew the photograph distorted.
+   * turn, a crop, a step through the history. Sized from a separate effect it would race React's,
+   * and every frame that won would draw the photograph distorted.
    */
   @action.bound
   private stageSize(): { width: number; height: number } | null {
@@ -408,7 +407,7 @@ export class RawEditPresenter {
    * source pixels have to cover the same box, so the backing store is capped by the region's
    * own resolution rather than the panel's - past 1:1 there is nothing left to resolve and the
    * compositor's upscale is the honest answer. Zoomed back out it has to grow again. Which is
-   * `sizeStage`'s, on the frame this asks for.
+   * `stageSize`'s, on the frame this asks for.
    */
   @action.bound
   showRegion(region: Region): void {
@@ -514,7 +513,7 @@ export class RawEditPresenter {
       // that failed leaves `doc` null, which is the editor usable at neutral.
       // Before `applyState`, whose re-prepare resolves the document's denoiser against the library's.
       this.edit.opened(saved);
-      if (saved != null) this.applyState(saved);
+      if (saved != null) this.edit.applyState(saved);
       const adoptStage = this.adoptsStage();
       const { header, local } = await fetchPrepared(
         photoId,
@@ -741,11 +740,10 @@ export class RawEditPresenter {
    * The geometry into the pipeline, and the region kept on the picture it now describes.
    *
    * **A region is in the *picture's* pixels, so a straighten invalidates it.** Every move of
-   * that slider grows the frame to a new bounding box, and the draw asked for on the next
-   * animation frame was reading a window measured against the last one - a sub-rectangle of a
-   * bigger picture, which is a clipped, zoomed-in frame. The stage does refit, but through a
-   * passive effect that React runs *after* the paint, so what the reader saw was the broken
-   * frame and the right one alternating for the length of the drag.
+   * that slider grows the frame to a new bounding box, and a draw reading a window measured
+   * against the last one is a clipped, zoomed-in frame. The stage does refit, but through a
+   * passive effect React runs *after* the paint, so the two would alternate for the length of
+   * the drag.
    *
    * Only when the shape actually moves. A slider that leaves the picture the size it was - the
    * exposure, the tone, the colour - must not have the reader's zoom reset under it.
@@ -768,8 +766,8 @@ export class RawEditPresenter {
    *
    * **The draw is the half that is easy to forget.** `setGeometry` is a setter, and the stage
    * only redraws when the *shape* changes - which a crop does and a perspective correction, by
-   * design, does not. Closing the tool left the corrected picture unrendered until an unrelated
-   * slider happened to push a frame through.
+   * design, does not. Without it, closing the tool leaves the corrected picture unrendered until
+   * an unrelated slider pushes a frame through.
    */
   @action.bound
   private showGeometry(): void {
@@ -875,9 +873,9 @@ export class RawEditPresenter {
    * tab that decoded the RAW holds the whole photograph and every zoom is already answered from
    * it.
    *
-   * Debounced rather than per frame, for `wantReprepare`'s reason - a pinch is sixty regions a
-   * second. `TILE_REACH` keeps a quarter of a viewport in hand on every side, so a reader has to
-   * cross that before anything they are looking at is missing.
+   * Debounced rather than per frame, for `PreparePresenter.want`'s reason - a pinch is sixty
+   * regions a second. `TILE_REACH` keeps a quarter of a viewport in hand on every side, so a
+   * reader has to cross that before anything they are looking at is missing.
    */
   private wantWindow(): void {
     if (!this.stage.preparedElsewhere || this.closed) return;
@@ -1073,10 +1071,6 @@ export class RawEditPresenter {
 
   cancel(): Promise<boolean> {
     return this.edit.cancel();
-  }
-
-  private applyState(state: EditState, keepDoc = false): void {
-    this.edit.applyState(state, keepDoc);
   }
 
   close(): void {

@@ -307,19 +307,19 @@ The sync service maintains an in-memory status object per library:
 
 ```typescript
 interface SyncStatus {
-  libraryId: string;
+  library_id: string;
   status: 'idle' | 'processing' | 'rendition';
-  photosToScan: number;
-  photosScanned: number;
-  photosAdded: number;
-  photosRemoved: number;
-  photosMoved: number;
-  photosModified: number;
-  photosProcessing: number;
-  photosProcessed: number;
-  processingWork: { thumbnails: number; reading: number; rendering: number };
-  processingRunning: Array<'thumbnails' | 'reading' | 'rendering'>;
-  photosPerSecond: number | null;
+  photos_to_scan: number;
+  photos_scanned: number;
+  photos_added: number;
+  photos_removed: number;
+  photos_moved: number;
+  photos_modified: number;
+  photos_processing: number;
+  photos_processed: number;
+  processing_work: { thumbnails: number; reading: number; rendering: number };
+  processing_running: Array<'thumbnails' | 'reading' | 'rendering'>;
+  photos_per_second: number | null;
 }
 ```
 
@@ -327,15 +327,15 @@ Updated during sync; exposed through the polling API.
 
 **Scan is `processing`; rendition backlog is `rendition`.** Scan stats files and hashes the stat; grid tiles and headers are the rendition backlog's (§10.4, §11.2).
 
-**Both phases report progress.** Renditions report `photosProcessed` against queued work; scan reports `photosScanned` against `photosToScan`, counted by the stat pass, which is the whole cost of a scan (§9.1). Both are 0 during the walk. Both counters finish at files found, giving one bar per phase.
+**Both phases report progress.** Renditions report `photos_processed` against queued work; scan reports `photos_scanned` against `photos_to_scan`, counted by the stat pass, which is the whole cost of a scan (§9.1). Both are 0 during the walk. Both counters finish at files found, giving one bar per phase.
 
-**`processingWork` counts what the library owes by kind; `processingRunning` names the kinds a batch is building right now.** The rest is queued: behind the pass that is running, behind a scan of the library (which holds its batches, DESIGN §10.3), or, mid-scan, behind the batch the scan's end starts.
+**`processing_work` counts what the library owes by kind; `processing_running` names the kinds a batch is building right now.** The rest is queued: behind the pass that is running, behind a scan of the library (which holds its batches, DESIGN §10.3), or, mid-scan, behind the batch the scan's end starts.
 
-**The rate a first scan reports is what its last committed batch managed**, `photosPerSecond`, measured across the batch (§9.4) rather than sampled between two of a client's polls, which swing too far to read an ETA off. The first batch is timed from the end of the stat pass, which commits nothing. It is null in every other phase, which have no batches to time; the client counts its own polls there, over a five-second window.
+**The rate a first scan reports is what its last committed batch managed**, `photos_per_second`, measured across the batch (§9.4) rather than sampled between two of a client's polls, which swing too far to read an ETA off. The first batch is timed from the end of the stat pass, which commits nothing. It is null in every other phase, which have no batches to time; the client counts its own polls there, over a five-second window.
 
 No generation guard on those writes, unlike the ones after the scan: the sync lease is not released until scan and apply are both done, so no newer generation of the same library can exist to stomp.
 
-`photosProcessing` counts unique queued and active photos across library batches and the generic batch that processes fetched originals. It is independent of scan ownership, so an `idle` scan may have a positive rendering count. Stopped or failed batches report zero when they settle. Persistent build flags keep unfinished work available for the next batch.
+`photos_processing` counts unique queued and active photos across library batches and the generic batch that processes fetched originals. It is independent of scan ownership, so an `idle` scan may have a positive rendering count. Stopped or failed batches report zero when they settle. Persistent build flags keep unfinished work available for the next batch.
 
 **Startup scans, then syncs, then backs up.** `src/index.ts` runs `scanAll('startup')`, then one replication round per replicated library, then one backup pass per library, in sequence: a scan and a replication round take the same lease, and a round refused by it waits for the next five-minute tick. Opening the desktop app starts the server, so this is what opening the app does. Status reads start nothing. Persistent build flags describe work owed; live activity counts describe queues currently running or waiting to run.
 
@@ -367,7 +367,7 @@ The in-memory `SyncStatus` (§9.6) is process-local and lost on restart; the `sy
 3. **Polled**, for a library whose root is on a filesystem that delivers no events at all (below). `LibraryWatcher` walks the folders it contains every `watch_poll_interval_ms` (default 20s), and calls `scanLibrary(id, { dirs })` with the ones whose mtime moved. A poll sees _that_ a folder changed and never _which_ file did, so those two shapes are what a scoped run reconciles: a named path is stat'ed, a named folder is listed against the rows recorded directly in it. Direct children only, in both directions - descending would list files whose rows were never fetched, and read every one as an unclaimed addition. The 256-path fallback covers both together.
    - A folder that could not be read says nothing rather than emptying itself: only a folder actually listed contributes its rows to the diff, so a permissions error or an unmounted root leaves its photographs alone. `ENOENT` is the exception, because an empty listing against the rows recorded in it is exactly how a deleted folder becomes a folder of removals.
    - What it cannot see is a file rewritten in place under an unchanged name, which moves no folder's mtime. The daily reconcile catches those, as it does the events a watch drops.
-4. **Daily full reconcile**, `DailyScan` runs `scanAll()` once a day at `SYNC_FULL_AT` (local `HH:MM`, default `03:00`, `""` disables), overlap-guarded and re-scheduled each day so it holds its wall-clock time across DST. This is the correctness **backstop** for anything the event-driven watcher missed: dropped or coalesced events, and every edit made while the server was down. It's overnight by default because a full scan holds the library mutex (§9.9) for its whole duration.
+4. **Daily full reconcile**, `DailyScan` runs `scanAll()` once a day at `full_sync_at` (local `HH:MM`, default `03:00`, `""` disables), overlap-guarded and re-scheduled each day so it holds its wall-clock time across DST. This is the correctness **backstop** for anything the event-driven watcher missed: dropped or coalesced events, and every edit made while the server was down. It's overnight by default because a full scan holds the library mutex (§9.9) for its whole duration.
 5. **Startup**, `scanAll('startup')` once when the server starts (§9.6), catching every edit made while it was down.
 6. **On a root change**, from `LibrariesService`'s update listener (`ScanService.onLibraryUpdated`), when a `PATCH` moves `root_path` (§13.1). A full scan of the new root; if another run holds the lease, the scan is owed and runs when that run ends.
 

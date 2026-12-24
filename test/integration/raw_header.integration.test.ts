@@ -19,9 +19,8 @@ const CANON = `${import.meta.dir}/../fixtures/IMG_5360.CR3`;
 // **The lens names are the decoder's resolved ones, not the EXIF strings.** rawler matches what
 // the body wrote against its own lens database and hands back that entry's name, so the Sony
 // carries its maker and the Tamron is spelled the way the database spells it rather than the way
-// Tamron shouted it into the file. LibRaw passed the EXIF string through, which is why these two
-// moved. The resolved name is what the catalogue stores and what the lens correction looks up, so
-// it is the one worth pinning.
+// Tamron shouted it into the file. The resolved name is what the catalogue stores and what the
+// lens correction looks up, so it is the one worth pinning.
 test('reads the camera body and lens off the RAW header', () => {
   const header = readRawHeader(SONY);
   expect(header.cameraMake).toBe('Sony');
@@ -50,8 +49,7 @@ test('reads a Canon body, lens and exposure through the same reader', () => {
 });
 
 test('reads the capture zone out of a CR3, whose EXIF is not at the front of a TIFF', async () => {
-  // The tags live in a `CMT2` box under `moov`, not in a TIFF header. LibRaw
-  // exposes no zone at all, so this is the whole of Canon's timezone support.
+  // The tags live in a `CMT2` box under `moov`, not in a TIFF header.
   const metadata = await extractMetadata(CANON);
   expect(metadata.dateTakenOffset).toBe('+11:00');
   expect(metadata.dateTaken).toBe('2024-06-07T13:38:25.000Z');
@@ -65,16 +63,11 @@ test('a body that records no fix reports no coordinates rather than Null Island'
   expect(metadata.longitude).toBeNull();
 });
 
-// The decode-geometry pins that used to sit here - the frame size the camera says
-// it took, the recorded dimensions matching the decoded ones, and the masked border
-// - moved to `native/rawshim/src/fixture_tests.rs`. None of them involved TypeScript:
-// they are this crate checking its own crop against a real file, and driving that
-// over FFI bought nothing but a JSON encoding of the answer.
-// `bun run test:native --features fixtures fixture_tests` runs them.
+// Decode geometry is pinned in `native/rawshim/src/fixture_tests.rs`:
+// `bun run test:native --features fixtures fixture_tests`.
 
 test('a fixed-lens body reports no lens rather than a placeholder', () => {
-  // LibRaw leaves Lens as "" or "---" when nothing was recorded. Either must read
-  // as unknown, not as a lens literally named "---".
+  // "" and "---" both have to read as unknown, not as a lens literally named "---".
   const header = readRawHeader(SONY);
   expect(header.lensModel).not.toBe('---');
   expect(header.lensModel).not.toBe('');

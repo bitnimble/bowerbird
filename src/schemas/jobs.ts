@@ -33,7 +33,6 @@ export type JobGrade = z.infer<typeof JobGradeSchema>;
  * the decode, the fit, the filter and the colour transform (§10.3).
  */
 export const JobOutputSchema = z.enum(['pq', 'srgb']);
-export type JobOutput = z.infer<typeof JobOutputSchema>;
 
 export const JobTargetSchema = z.object({
   rendition: RenditionSchema,
@@ -139,7 +138,6 @@ export const JobCompositeSchema = z.intersection(
   z.object({ sources: z.array(JobCompositeSourceSchema) }),
   CompositeWantSchema,
 );
-export type JobComposite = z.infer<typeof JobCompositeSchema>;
 
 export const DustSettingsSchema = z.object({
   enabled: z.boolean(),

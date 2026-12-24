@@ -2,11 +2,7 @@
 //! cannot work out for itself.
 //!
 //! **One implementation, because a rendition is an open.** A job is this, then one tick, then an
-//! encode; the editor is this, then a tick per slider move. They were written twice - two copies of
-//! the same six steps in `job::Base::build` and `edit::from_frame` - and the copies drifted in
-//! exactly the way two copies do: one of them learned to skip the readback when the photograph
-//! arrived already measured and the other did not, so an open that should have cost nothing paid
-//! 366MB for it.
+//! encode; the editor is this, then a tick per slider move.
 //!
 //! What genuinely differs between the two callers is here as [`Opening`], and it is three things: a
 //! rendition may decline to match the camera at all, the two hosts fit that match from different

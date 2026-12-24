@@ -16,9 +16,6 @@ export type DustSettings = {
  * quietly, both answers being plausible pictures. These two are positions the panel shows and
  * fractions the kernel wants, so the scaling has to happen somewhere; here is the somewhere, and
  * both the rendition worker and the editor's open call it.
- *
- * Its own module rather than `photo_edits.ts` for the reason `display_size.ts` is: that one imports
- * zod, which the page keeps out of its bundle, and this is on the page's side of the boundary.
  */
 export function dustSettings(doc: EditDoc | undefined): DustSettings {
   return {

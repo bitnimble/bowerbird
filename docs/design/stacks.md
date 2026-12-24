@@ -426,7 +426,7 @@ index, and CSS works the width out from `--cols` - and from a **measurement** in
 masonry, which is the one place it cannot be computed: a line grows its tiles from
 their own shapes or hands the slack to a spacer depending on what follows it, so a
 tile's place on one is not arithmetic the way a column is. The joined tile reports
-its own offset and width (`fusedTileBoxes`), which is at most one tile per line and
+its own offset and width (`stackTileBoxes`), which is at most one tile per line and
 the same exception, for the same reason, as a masonry block reporting its height
 (§18.3.2). Until it lands the band is drawn whole for a frame.
 

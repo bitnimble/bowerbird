@@ -317,9 +317,9 @@ mod tests {
     /// 0.752 of the code range and must not be stretched to fill it - the file would then
     /// claim its diffuse white is 10000 nits, which is the mistake `npl` existed to prevent.
     ///
-    /// The transfer itself is `frame.slang`'s now, applied in the same dispatch as the grade
-    /// and pinned by the GPU fixtures. What is left here is the curve those two share: this
-    /// `pq` is what the shader's `pq` has to agree with.
+    /// The transfer itself is `frame.slang`'s, applied in the same dispatch as the grade and
+    /// pinned by the GPU fixtures. Here is the curve those two share: this `pq` is what the
+    /// shader's `pq` has to agree with.
     #[test]
     fn the_display_peak_lands_where_pq_puts_it_rather_than_at_full_scale() {
         let coded = |nits: f64| pq(Light::<DisplayNits>::measured(nits)).raw();

@@ -13,7 +13,7 @@ export interface SelectionRange {
  * than one entry per photo, because "everything in this library" is a selection
  * a photographer makes constantly and it should cost one pair of numbers, not
  * two hundred thousand. A scattered pick degrades to a range per photo, which is
- * the worst case and still no worse than the set of ids it replaces.
+ * the worst case and still no worse than a set of ids.
  *
  * Immutable, so the store can hold one by reference: a selection change is then
  * a single notification rather than one per photo touched.

@@ -14,7 +14,7 @@ import {
 import { ensureDir } from '../../utils/files';
 import { contentHash } from '../../utils/hash';
 import { originalPathOf } from '../../utils/paths';
-import { appendToStage, isOnDisk, occupant, stagedSize } from '../blobs/blob_store';
+import { appendToStage, isOnDisk, occupant, rangeOffset, stagedSize } from '../blobs/blob_store';
 import type { PeerTransport } from '../blobs/peer';
 import type { LibrariesRepository } from '../libraries/libraries_repository';
 import type { PhotoMetadataRepository } from '../photos/metadata/photo_metadata_repository';
@@ -344,12 +344,4 @@ export class PassivePeers implements PeerTransport {
     if (library == null) throw new AppError('NOT_FOUND', `library not found: ${libraryId}`);
     return library;
   }
-}
-
-// `bytes=N-` only, as the peer route parses: a transfer resumes from its staged size.
-function rangeOffset(header: string | null): number {
-  if (header == null) return 0;
-  const match = /^bytes=(\d+)-$/.exec(header);
-  if (match == null) throw new AppError('VALIDATION_ERROR', `unsupported range: ${header}`);
-  return Number(match[1]);
 }

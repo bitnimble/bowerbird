@@ -109,16 +109,15 @@ pub async fn fit_match_from(
 ///
 /// Both halves want the same three things: the frame's levels, the camera's preview, and
 /// the decode box-averaged to the width the preview is fitted at
-/// (`fit::hdr::fitted_preview_size`). Asked for as two calls they each measured the levels,
-/// each pulled the 5-14MB preview back out of the file, and each walked the whole frame to
-/// build the same average.
+/// (`fit::hdr::fitted_preview_size`). Asked for as two calls, each would measure the levels,
+/// pull the 5-14MB preview back out of the file and walk the whole frame to build the same
+/// average.
 ///
-/// Both normalise it by diffuse white, the geometry search included. The peak stood in
-/// for the decoder's auto-brightening once, and it is a maximum over a strided subsample: one
-/// specular sample drags the whole render toward black by the peak/white ratio, `pairs`
-/// drops anything whose darkest channel lands on 1 or below, and a frame can fall under
-/// `MIN_PAIRS` and lose its colour match entirely. Diffuse white is a percentile, so it
-/// is also what keeps the fit stable across decode sizes.
+/// Both normalise it by diffuse white rather than the peak, the geometry search included. The
+/// peak is a maximum over a strided subsample: one specular sample drags the whole render
+/// toward black by the peak/white ratio, `pairs` drops anything whose darkest channel lands on
+/// 1 or below, and a frame can fall under `MIN_PAIRS` and lose its colour match entirely.
+/// Diffuse white is a percentile, so it is also what keeps the fit stable across decode sizes.
 ///
 /// Geometry first and colour second, which is not negotiable: the colour is fitted from
 /// pixel pairs that only correspond through the warp (10.8).
@@ -229,9 +228,6 @@ pub async fn fit_all_from_preview(
 }
 
 /// A decode carried as far as it can go without knowing the exposure.
-///
-/// An editor materialises the warp into this buffer once (`apply_lens`) and re-grades on every
-/// slider tick, which is the whole reason they are a value rather than a phase of `graded`.
 pub struct Prepared {
     pub samples: Vec<u16>,
     pub width: usize,
@@ -265,10 +261,7 @@ pub fn levels_of(
     levels
 }
 
-/// Everything `encode` does up to the point of handing bytes to ffmpeg.
-///
-/// Split out so a pin can be held against the graded frame without running an encoder,
-/// which is what `debug::run`'s luma quantiles reach it for.
+/// The graded frame, without running an encoder.
 pub fn graded(
     source: &Source<'_>,
     options: &EncodeOptions,
@@ -400,9 +393,6 @@ fn neutral_scene<'a>(
 /// The frame a one-shot render grades from: coded, fitted to size, warped and sharpened.
 ///
 /// **`job::run`'s own chain, and the reason the two entry points below do not each carry one.**
-/// They had an assembly each, and the difference between them was silent: this one omitted the
-/// sharpen outright, so `baseline`, `crops`, `sweep` and every pin taken through `graded` measured
-/// a frame that stops one stage short of anything a reader is ever shown.
 ///
 /// **Coded first, then resized, which is the order a rendition takes.** `base::resize` decodes each
 /// tap through `light_of_code` and averages light, so a coded frame through it and a linear frame
@@ -635,32 +625,8 @@ impl Cut {
     }
 }
 
-/// Encodes samples that have already been graded and PQ-encoded, at the size they
-/// arrived at.
-///
-/// `Cow` so a caller with an owned frame hands it over without a copy: it reaches libavif
-/// directly and is dropped as soon as the YUV conversion has read it.
-#[cfg(feature = "renditions")]
-pub fn encode_frame(
-    frame: std::borrow::Cow<'_, [u16]>,
-    width: usize,
-    height: usize,
-    options: &EncodeOptions,
-    rotate: u16,
-    exif: Option<&[u8]>,
-) -> Result<(), String> {
-    formats::avif::save_still(
-        frame,
-        width,
-        height,
-        &still_options(options),
-        &options.output_path,
-        rotate,
-        exif,
-    )
-}
-
-/// [`encode_frame`] for a frame graded a band of whole rows at a time, written as a grid of them.
+/// [`encode_pq_frame_rotated`] for a frame graded a band of whole rows at a time, written as a grid
+/// of them.
 #[cfg(feature = "renditions")]
 pub fn encode_bands(
     bands: Vec<Vec<u16>>,
@@ -759,11 +725,12 @@ pub fn encode_pq_frame_rotated(
     exif: Option<&[u8]>,
 ) -> Result<(), String> {
     // Handed over rather than lent, so libavif takes the frame rather than a copy of it.
-    encode_frame(
+    formats::avif::save_still(
         std::borrow::Cow::Owned(frame),
         width,
         height,
-        options,
+        &still_options(options),
+        &options.output_path,
         rotate,
         exif,
     )

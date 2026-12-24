@@ -839,6 +839,6 @@ function getBinPath(library: Library, relFolder = ''): string | null {
 
 The data directory needs no rule of its own: it is not under the root. A `<root>/.bowerbird` left by the layout that predates this is skipped by the hidden-directory rule and by nothing else, and is abandoned rather than swept - the sweep can no longer reach it.
 
-Four shared `isInScope` rules (§9.1) govern scan and watcher: hidden directories,
+Four shared `utils/scope.ts` rules (§9.1) govern scan and watcher: hidden directories,
 bin (§12.3), `include_subfolders` (§4.1) and `excluded` folders (§4.7). Duplicated
 rules would silently queue syncs for excluded paths.

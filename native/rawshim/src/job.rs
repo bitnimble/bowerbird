@@ -460,7 +460,7 @@ fn largest_size(targets: &[&Target]) -> u32 {
 /// `still_chroma` reads whichever setting covers this rendition, because the sizing depends on
 /// it: 4:2:0 has no odd dimensions. One rule for both ranges - sizing SDR with `resize_to_fit`
 /// instead rounds down without regard to what the encoder can carry.
-fn encode_options(job: &Job, target: &Target, output_path: &str) -> EncodeOptions {
+fn encode_options(job: &Job, target: &Target) -> EncodeOptions {
     let full_chroma = match target.output {
         Output::Pq => target.still_full_chroma,
         Output::Srgb => target.sdr_full_chroma,
@@ -470,7 +470,7 @@ fn encode_options(job: &Job, target: &Target, output_path: &str) -> EncodeOption
             true => Chroma::Yuv444,
             false => Chroma::Yuv420,
         },
-        output_path: output_path.to_string(),
+        output_path: target.output_path.clone(),
         grade: job.grade,
         crf: target.hdr_quantizer,
         preset: target.preset,
@@ -1000,11 +1000,7 @@ impl Base {
         // resized on its own lands on a grid the whole frame's resize never had. That case is worth
         // having and is not this one: it needs a tolerance rather than the equality below.
         let sized = |target: &Target| {
-            let size = drawn_size(
-                job,
-                photograph,
-                &encode_options(job, target, &target.output_path),
-            );
+            let size = drawn_size(job, photograph, &encode_options(job, target));
             (size.width as usize, size.height as usize)
         };
         let out = sized(rendered.first()?);
@@ -1087,8 +1083,6 @@ impl Base {
                     .photo_analysis
                     .as_deref()
                     .map(|analysis| with_camera_match(analysis, job.camera_match)),
-                // None throughout this file: a rendition is built by a host with libavif, which
-                // reads the field's picture where it stands.
                 scale,
                 repairs: job.repairs.clone(),
                 drawn: None,
@@ -1306,7 +1300,7 @@ pub(crate) fn with_camera_match(analysis: &[u8], camera_match: fit::hdr::CameraM
 
 /// One rectangle of a graded frame, which for a tile is the part of it the reader asked for.
 #[cfg(feature = "renditions")]
-fn keep_only(
+pub(crate) fn keep_only(
     frame: Vec<u16>,
     stride: usize,
     [left, top, width, height]: [usize; 4],
@@ -1320,11 +1314,6 @@ fn keep_only(
 }
 
 /// Everything one photo owes, in the order that shares the most work.
-///
-/// Ordinary Rust scoping does what the worker's `open` list and its `finally` used
-/// to: a decode lives in a local, is borrowed by whatever needs it, and is dropped
-/// when nothing does. There is no list to forget to add to and no `finally` to skip,
-/// which were two of the three ways the old shape could leak a 366MB frame.
 #[cfg(feature = "renditions")]
 pub fn run(job: &Job) -> Result<Outcome, String> {
     let mut lap = trace::clock::laps("  job ");
@@ -1592,19 +1581,11 @@ fn is_banded(job: &Job, target: &Target) -> bool {
     if job.composite.is_some() {
         return false;
     }
-    let header = match formats::rendered::is_rendered(&job.raw_file_path) {
-        true => formats::header::read_rendered(&job.raw_file_path),
-        false => formats::header::read_path(&job.raw_file_path),
-    };
-    let Some(header) = header else {
+    let Some(header) = formats::header::read_path(&job.raw_file_path) else {
         return false;
     };
     let photograph = (header.width as usize, header.height as usize);
-    let drawn = drawn_size(
-        job,
-        photograph,
-        &encode_options(job, target, &target.output_path),
-    );
+    let drawn = drawn_size(job, photograph, &encode_options(job, target));
     let scale = decode::view::Scale::for_long_edge(photograph, drawn.width.max(drawn.height));
     let decoded = scale.of(photograph.0) * scale.of(photograph.1);
     let (drawn_width, drawn_height) = (drawn.width as usize, drawn.height as usize);
@@ -1642,7 +1623,7 @@ async fn bands(
     let (width, height) = graded.size;
     // A grid at 4:2:0 has no odd edge, where a single frame pads one itself.
     let odd = width % 2 == 1 || height % 2 == 1;
-    let mut options = encode_options(job, target, &target.output_path);
+    let mut options = encode_options(job, target);
     match target.output {
         Output::Pq => {
             if odd || graded.leak > CHROMA_LEAK_TILE_FRACTION {
@@ -1717,7 +1698,7 @@ pub(crate) async fn graded_bands(
     let gpu = gpu::device().ok_or(NO_ADAPTER)?;
     let base = render::base::device(gpu).ok_or("the device the pipelines were built on")?;
     let photograph = held.size().raw();
-    let options = encode_options(job, target, &target.output_path);
+    let options = encode_options(job, target);
     let size = drawn_size(job, photograph, &options);
     let drawn =
         units::px::Size::<units::px::Drawn>::exact(size.width as usize, size.height as usize);
@@ -1843,8 +1824,6 @@ pub(crate) async fn render(
         sharpen_noise,
         describes_the_photograph,
         removal,
-        // No window: a rendition is of the whole picture, and the crop it ships is taken here rather
-        // than asked of the assembly (`Base::cropped`).
     } = base;
     #[cfg(not(feature = "renditions"))]
     drop(removal);
@@ -1860,7 +1839,7 @@ pub(crate) async fn render(
     let mut order: Vec<(&Target, formats::still::Size)> = rendered
         .iter()
         .map(|target| {
-            let options = encode_options(job, target, &target.output_path);
+            let options = encode_options(job, target);
             // The *photograph's* size, which a rendition's own is a bound on - not the frame's,
             // which for a cropped render is only the part of it the crop reads.
             (*target, drawn_size(job, photograph, &options))
@@ -1969,7 +1948,7 @@ pub(crate) async fn render(
             uploaded = None;
             lap("downscale");
         }
-        let mut options = encode_options(job, target, &target.output_path);
+        let mut options = encode_options(job, target);
         let output = match target.output {
             Output::Pq => render::grade::Output::Pq,
             Output::Srgb => render::grade::Output::Srgb,
@@ -2247,7 +2226,7 @@ pub fn write_rendered(job: &Job, framed: &[u8]) -> Result<Outcome, String> {
     if formats::still::decodable(size) != size {
         return Err("this picture is larger than an AVIF can hold".into());
     }
-    let mut options = encode_options(job, target, &target.output_path);
+    let mut options = encode_options(job, target);
     if header.full_chroma {
         options.still_chroma = Chroma::Yuv444;
     }
@@ -2372,7 +2351,7 @@ mod tests {
             }"#,
         )
         .expect("the target parses");
-        let options = encode_options(&job, &job.targets[0], "");
+        let options = encode_options(&job, &job.targets[0]);
         let in_limit = drawn_size(&job, (4000, 2000), &options);
         assert_eq!((in_limit.width, in_limit.height), (4000, 2000));
 

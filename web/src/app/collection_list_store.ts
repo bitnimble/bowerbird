@@ -42,7 +42,7 @@ export abstract class CollectionListStore<Row extends CollectionRow> {
   // Which row is being renamed, and what has been typed. Here rather than in the
   // row's own state because rows are mounted only while they are on screen:
   // scrolling unmounts one mid-edit, and React fires no blur on unmount, so a
-  // half-typed name simply disappeared.
+  // half-typed name would disappear.
   @observable accessor renamingKey: string | null = null;
   @observable accessor renameDraft = '';
   // The keyboard cursor, held as a row key rather than a row index. Rows are

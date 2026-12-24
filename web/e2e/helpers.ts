@@ -181,10 +181,11 @@ export async function libraryPhotos(page: Page, rootPath: string): Promise<Photo
 /**
  * The library a spec owns, added and imported before its first test.
  *
- * **One root per spec file** (`fixture_library.ts`). The run shares one catalogue
- * and one API, so a spec that rates a photo, bins one, or re-points its library
- * at a different rendition source is writing state the next file would read - and
- * which file that is depends on the order Playwright happens to walk them in.
+ * **One root per spec file** (`fixture_library.ts`). A worker shares one catalogue
+ * and one API across the files it runs, so a spec that rates a photo, bins one, or
+ * re-points its library at a different rendition source is writing state the next
+ * file would read - and which file that is depends on the order Playwright happens
+ * to walk them in.
  * A root of its own is what lets a file be run alone, and lets a failure in one
  * stay there.
  *
@@ -294,7 +295,7 @@ export function sidebarLibrary(page: Page, rootPath: string): Locator {
 }
 
 // Every library in the sidebar lists Photos / Shoots / Bin, so the section has to be
-// asked for by library: the run shares one catalogue and earlier specs leave their
+// asked for by library: a worker shares one catalogue and earlier specs leave their
 // libraries in it, and a bare "Shoots" link matches every one of them.
 export function sidebarSection(page: Page, rootPath: string, name: 'Photos' | 'Shoots' | 'Bin') {
   return page

@@ -1,5 +1,3 @@
-// One type for both: the library states which source to build renditions from,
-// and each photo records the one it was actually built with.
 import {
   type CreateLibraryRequest,
   CreateLibraryRequestSchema,
@@ -46,7 +44,10 @@ export const librariesApi = {
       activity,
       signal,
     }),
-  /** The per-library knobs a new library is created with, for the same reason as `getSettingsDefaults`. */
+  /**
+   * The per-library knobs a new library is created with, for the same reason as
+   * `settingsApi.getDefaults`.
+   */
   getDefaults: (activity: RequestActivity = 'interactive'): Promise<LibrarySettings> =>
     request(
       LibrarySettingsSchema,
@@ -55,8 +56,6 @@ export const librariesApi = {
       undefined,
       { activity },
     ),
-  get: (id: string): Promise<Library> =>
-    request(LibrarySchema, 'GET', route(PathSegment.api(), PathSegment.libraries(), id)),
   create: (body: CreateLibraryRequest): Promise<Library> =>
     request(
       LibrarySchema,

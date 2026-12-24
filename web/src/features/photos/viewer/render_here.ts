@@ -16,7 +16,7 @@ export async function renderHere(
   photoId: string,
   rendition: Rendition,
   force: boolean,
-  beginLocal: () => () => void = () => () => {},
+  beginLocal: () => () => void,
 ): Promise<void> {
   const asked = await renditionsApi.job(photoId, rendition, force).catch((error) => {
     log.warn('could not request a local render job, so the server is building it', error);

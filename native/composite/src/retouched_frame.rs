@@ -265,7 +265,9 @@ impl RetouchedFrame {
             })
             .transpose()?;
         let held = self.held();
-        let rect = intersection(rect, held).ok_or("that part of the picture is not held")?;
+        let rect = rect
+            .overlap(held)
+            .ok_or("that part of the picture is not held")?;
         let (x, y, wide, deep) = rect.raw();
         let (fx, fy) = self.origin.raw();
         let gpu = self.frame.gpu();
@@ -278,7 +280,7 @@ impl RetouchedFrame {
             Size::exact(wide, deep),
         );
         if let Some((original, under)) =
-            original.and_then(|original| Some((original, intersection(original.rect, rect)?)))
+            original.and_then(|original| Some((original, original.rect.overlap(rect)?)))
         {
             let (ux, uy, uw, ud) = under.raw();
             let (ox, oy, _, _) = original.rect.raw();
@@ -308,16 +310,9 @@ impl RetouchedFrame {
         let [left, right] = [left, right].map(|x| clamp(x, wide));
         let [top, bottom] = [top, bottom].map(|y| clamp(y, deep));
         let rect = Rect::exact(left, top, right - left, bottom - top);
-        intersection(rect, self.held()).unwrap_or(Rect::exact(left, top, 0, 0))
+        rect.overlap(self.held())
+            .unwrap_or(Rect::exact(left, top, 0, 0))
     }
-}
-
-fn intersection(a: Rect<Drawn>, b: Rect<Drawn>) -> Option<Rect<Drawn>> {
-    let (ax, ay, aw, ad) = a.raw();
-    let (bx, by, bw, bd) = b.raw();
-    let (left, top) = (ax.max(bx), ay.max(by));
-    let (right, bottom) = ((ax + aw).min(bx + bw), (ay + ad).min(by + bd));
-    (left < right && top < bottom).then(|| Rect::exact(left, top, right - left, bottom - top))
 }
 
 /// `Params` in `copy_rect.slang`.

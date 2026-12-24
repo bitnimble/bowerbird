@@ -41,7 +41,7 @@ pub struct Layer {
 
 impl Layer {
     /// Ten bytes an output pixel, given back the moment the blend has read them.
-    fn reclaim(self) {
+    pub(crate) fn reclaim(self) {
         let Layer { rgb, weight } = self;
         drop(weight);
         rgb.reclaim();
@@ -246,7 +246,7 @@ pub(crate) fn params_block() -> usize {
     .len()
 }
 
-/// The three tables the gather reads for a source, or a stub where it reads none.
+/// The two tables the gather reads for a source.
 fn tables(recording: &mut gpu::Recording<'_>, from: &Gathered<'_>) -> (gpu::Buffer, gpu::Buffer) {
     let lens = match from.through {
         Through::Corrected => geometry::lens::Lens::none(),
@@ -809,18 +809,12 @@ pub fn combined(measured: &[colour::tone::Levels]) -> Option<colour::tone::Ancho
     }
     let mut whites: Vec<f64> = measured.iter().map(|l| l.white.raw()).collect();
     whites.sort_by(f64::total_cmp);
-    let share = std::env::var("PANO_ANCHOR_Q")
-        .ok()
-        .and_then(|v| v.parse::<f64>().ok())
-        .unwrap_or(ANCHOR_AMONG);
+    let share = crate::knob("PANO_ANCHOR_Q", ANCHOR_AMONG);
     let at = ((whites.len() - 1) as f64 * share.clamp(0.0, 1.0)).round() as usize;
     let white = whites[at];
     let mut peaks: Vec<f64> = measured.iter().map(|l| l.peak.raw()).collect();
     peaks.sort_by(f64::total_cmp);
-    let peak_share = std::env::var("PANO_PEAK_Q")
-        .ok()
-        .and_then(|v| v.parse::<f64>().ok())
-        .unwrap_or(PEAK_AMONG);
+    let peak_share = crate::knob("PANO_PEAK_Q", PEAK_AMONG);
     let peak = peaks[((peaks.len() - 1) as f64 * peak_share.clamp(0.0, 1.0)).round() as usize];
     Some(
         colour::tone::Levels {

@@ -18,16 +18,10 @@ import type { RepairPresenter } from '../repair/repair_presenter';
 import type { RawEditPresenter } from '../stage/raw_edit_presenter';
 import type { EditStore, SaveStatus } from './edit_store';
 
-/**
- * Whether the server refused a write because these edits moved under it.
- *
- * Asked of the status rather than of the message. `describe` returns the server's
- * prose, which says what happened and never says `409`, so matching on the text was
- * reporting every conflict as a generic failure - and telling the reader to retry
- * the one thing that cannot work.
- */
-function conflicted(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 409;
+/** `conflict` where the server refused a write because these edits moved under it. */
+function refusalOf(error: unknown): SaveStatus {
+  // The status, not the message: `describe` returns prose that never says `409`.
+  return error instanceof ApiError && error.status === 409 ? 'conflict' : 'failed';
 }
 
 export class EditPresenter {
@@ -223,7 +217,7 @@ export class EditPresenter {
         this.opened(matched);
         this.stored(matched, this.locallyEdited);
       } catch (error) {
-        this.saveStatus(conflicted(error) ? 'conflict' : 'failed');
+        this.saveStatus(refusalOf(error));
       }
     });
   }
@@ -264,7 +258,7 @@ export class EditPresenter {
         // A refused revision is not a failure to retry as-is: something else moved
         // these edits, so the client has to take what is there now. Reported rather
         // than resolved - silently reloading would discard what the reader just did.
-        this.saveStatus(conflicted(error) ? 'conflict' : 'failed');
+        this.saveStatus(refusalOf(error));
       }
     });
   }
@@ -289,7 +283,7 @@ export class EditPresenter {
         this.stored(await photoEditsApi.restore(photoId, this.store.rev, openedAt, this.session));
         restored = true;
       } catch (error) {
-        this.saveStatus(conflicted(error) ? 'conflict' : 'failed');
+        this.saveStatus(refusalOf(error));
       }
     });
     return restored;
@@ -320,7 +314,7 @@ export class EditPresenter {
         this.locallyEdited = false;
         this.stage.draw();
       } catch (error) {
-        this.saveStatus(conflicted(error) ? 'conflict' : 'failed');
+        this.saveStatus(refusalOf(error));
       }
     });
   }

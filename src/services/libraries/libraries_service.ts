@@ -274,8 +274,7 @@ export class LibrariesService {
   // touch existing photos - it is the default for what gets built next, and for
   // an explicit rebuild (§10.2).
   async update(libraryId: string, updates: UpdateLibraryRequest): Promise<Library> {
-    const current = this.repo.getById(libraryId);
-    if (current == null) throw new AppError('NOT_FOUND', `library not found: ${libraryId}`);
+    const current = this.get(libraryId);
     // Before anything is written. `read_only` and `bin_name` are applied in that
     // order, so a request asking to set the flag *and* rename would commit the
     // flag and then refuse the rename against it - a 403 saying nothing happened,

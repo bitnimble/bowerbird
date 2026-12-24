@@ -24,7 +24,7 @@ const EVERY_SLOT: u32 = 0xffff_ffff;
 pub struct Weights {
     /// One f32 an output pixel a slot, slot-minor: the signed distance in render pixels to the
     /// boundary of the union of tiles that slot's source picked, positive inside. Read by
-    /// `composite_gather` through `CompositeRequest::mask`.
+    /// `composite_gather` through `CompositeRequest::weight`.
     pub signed: gpu::Buffer,
     /// One f32 an output pixel: §5.2's `W(x)`, the half-width the low band feathers over, the
     /// same for every source at a pixel and so the same on both sides of every seam.
@@ -58,7 +58,7 @@ pub struct TileWarp {
     pub pad: f32,
 }
 
-/// `NO_TILE` in `assembly_weight.slang`, pinned by `the_no_tile_sentinel_matches_the_shader`.
+/// `NO_TILE` in `assembly_weight.slang`.
 pub const NO_TILE: u32 = 0xffff_ffff;
 
 /// Every tile's §3.7a correction, in the frame the gather asks for it in.

@@ -131,12 +131,7 @@ pub fn solve(sizes: &[[usize; 2]], pairs: &[Pair], focal0: f64, leash: Leash) ->
 
     let held = match leash {
         // `PANO_FOCAL_HELD` moves the leash, for measuring whether it is the thing binding.
-        Leash::Told => Some(
-            std::env::var("PANO_FOCAL_HELD")
-                .ok()
-                .and_then(|v| v.parse().ok())
-                .unwrap_or(FOCAL_HELD),
-        ),
+        Leash::Told => Some(crate::knob("PANO_FOCAL_HELD", FOCAL_HELD)),
         Leash::Assumed => Some(FOCAL_ASSUMED),
         Leash::Free => None,
     };
@@ -166,10 +161,7 @@ pub fn solve(sizes: &[[usize; 2]], pairs: &[Pair], focal0: f64, leash: Leash) ->
     let mut kept: Vec<Pair> = grew.iter().map(|&at| offered[at].clone()).collect();
 
     // `PANO_ATTEST` moves the bar, for sweeping how wide the band is that still answers correctly.
-    let attesting: usize = std::env::var("PANO_ATTEST")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(ATTESTING);
+    let attesting: usize = crate::knob("PANO_ATTEST", ATTESTING);
     let outlier = across(OUTLIER, sizes);
     for _ in 0..3 {
         let before: usize = kept.iter().map(|p| p.matches.len()).sum();
@@ -376,9 +368,8 @@ const COVER_GRID: usize = 400;
 ///
 /// **A panorama's outer bounds are ragged and nobody wants to look at them.** Frames of a
 /// hand-held pan tilt against each other by a degree or two, so the union of them is a staircase
-/// with wedges of nothing at every corner. What a reader wants on screen is the picture inside
-/// that - and what an export hands another tool is the whole canvas, wedges included, which is why
-/// this is a crop to apply rather than a canvas to cut.
+/// with wedges of nothing at every corner. What a reader wants is the picture inside that, so this
+/// is a crop to apply rather than a canvas to cut.
 fn inner_crop(outer: &Framing, solved: &Solved, sizes: &[[usize; 2]], kept: &[usize]) -> [f64; 4] {
     let (across, down) = (COVER_GRID, COVER_GRID.max(1));
     let mut covered = vec![false; across * down];
@@ -735,10 +726,7 @@ fn grown(
         // coincidence took a frame from a 1710-correspondence overlap on one, and a 39 from a 721 on
         // the other, each because nothing happened to argue with it.
         let strongest = reaching.first().map_or(0, |&at| whole[at].found) as f64;
-        let comparable = std::env::var("PANO_COMPARABLE")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(COMPARABLE_WITHIN);
+        let comparable = crate::knob("PANO_COMPARABLE", COMPARABLE_WITHIN);
         let mut best: Option<((usize, std::cmp::Reverse<usize>), usize, usize, usize)> = None;
         for &at in &reaching {
             if (whole[at].found as f64) * comparable < strongest {

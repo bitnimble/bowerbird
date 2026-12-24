@@ -1,24 +1,14 @@
 // What the catalogue needs from a RAW without decoding a pixel: dimensions,
 // orientation, capture time, GPS, exposure, and the camera and lens names.
-//
-// In Rust because it was six tables of hardcoded byte offsets in TypeScript,
-// reaching into five C structs, one of which was reached by assuming where another
-// sat inside a sixth. That is the same guess that motivated moving the decode here
-// (DESIGN 10.4): the offsets were right, and were checked against real files from
-// several bodies, but nothing made them stay right. rawler hands back named fields,
-// so a layout change is now a compile error rather than a photo dated 1970 at the
-// wrong coordinates.
-//
-// The struct handed back is `#[repr(C)]` and ours, which is the distinction that
-// matters: TypeScript still reads it at fixed offsets, but this one cannot change
-// under us the way an upstream C struct can, and its size is checked at the first
-// call.
 
 /// Unknown, for a field the camera did not record. A 0 that reached the catalogue would print as
 /// f/0 or 1970.
 const UNKNOWN: f32 = 0.0;
 
 /// Flat header fields, in one struct so reading them is one call.
+///
+/// TypeScript reads them at fixed offsets and checks only the total size, so a reorder that
+/// keeps the size misreads silently.
 #[repr(C)]
 pub struct BbHeader {
     /// Display orientation, with the masked-border crop already applied.
@@ -203,8 +193,7 @@ fn head(path: &str, bytes: usize) -> Option<Vec<u8>> {
 
 /// The tags a delivered picture carries, into the fields the catalogue reads.
 ///
-/// Through rawler's own TIFF reader rather than a second walk of hardcoded offsets, which is what
-/// this module exists to have stopped doing.
+/// Through rawler's own TIFF reader.
 fn read_exif_into(tiff: &[u8], out: &mut BbHeader) {
     use rawler::formats::tiff::reader::TiffReader;
     const EXIF_IFD: u16 = 0x8769;
@@ -244,9 +233,7 @@ fn read_exif_into(tiff: &[u8], out: &mut BbHeader) {
         .and_then(|entry| entry.as_string())
         .and_then(|stamp| seconds_since_epoch(stamp));
     if let Some(taken) = taken {
-        if taken > 631_152_000 && taken < 4_102_444_800 {
-            out.timestamp = taken;
-        }
+        set_timestamp(out, taken);
     }
 
     if let Some(gps) = root.get_sub_ifd(GPS_IFD) {
@@ -270,16 +257,7 @@ fn read_exif_into(tiff: &[u8], out: &mut BbHeader) {
         };
         let latitude = triple(0x0002).unwrap_or(0.0) * sign(0x0001, "S");
         let longitude = triple(0x0004).unwrap_or(0.0) * sign(0x0003, "W");
-        // The same 0,0 rule as a RAW's: a body saying nothing rather than a photograph taken in
-        // the Gulf of Guinea.
-        if latitude != 0.0 || longitude != 0.0 {
-            if latitude.is_finite() && latitude.abs() <= 90.0 {
-                out.latitude = latitude;
-            }
-            if longitude.is_finite() && longitude.abs() <= 180.0 {
-                out.longitude = longitude;
-            }
-        }
+        set_position(out, latitude, longitude);
     }
 
     let string = |ifd: Option<&rawler::formats::tiff::ifd::IFD>, tag: u16| -> String {
@@ -292,6 +270,25 @@ fn read_exif_into(tiff: &[u8], out: &mut BbHeader) {
     write_name(&mut out.camera_make, &make);
     write_name(&mut out.camera_model, &model);
     write_name(&mut out.lens_model, &string(exif, 0xA434));
+}
+
+fn set_timestamp(out: &mut BbHeader, taken: i64) {
+    // 1990 to 2100: a timestamp outside that is a misparse, not a photograph.
+    if taken > 631_152_000 && taken < 4_102_444_800 {
+        out.timestamp = taken;
+    }
+}
+
+fn set_position(out: &mut BbHeader, latitude: f64, longitude: f64) {
+    // An exact 0,0 is a body saying nothing rather than a photograph taken in the Gulf of Guinea.
+    if latitude != 0.0 || longitude != 0.0 {
+        if latitude.is_finite() && latitude.abs() <= 90.0 {
+            out.latitude = latitude;
+        }
+        if longitude.is_finite() && longitude.abs() <= 180.0 {
+            out.longitude = longitude;
+        }
+    }
 }
 
 /// A body's make and model as a RAW's header names it, from the strings its EXIF spells them as.
@@ -373,15 +370,10 @@ pub fn read_with(
         .as_deref()
         .and_then(seconds_since_epoch)
     {
-        // 1990 to 2100: a timestamp outside that is a misparse, not a photograph.
-        if taken > 631_152_000 && taken < 4_102_444_800 {
-            out.timestamp = taken;
-        }
+        set_timestamp(&mut out, taken);
     }
 
     if let Some(gps) = exif.gps.as_ref() {
-        // An exact 0,0 is a body saying nothing rather than a photograph taken in the Gulf of
-        // Guinea, which is why this reads the triples rather than trusting their presence.
         let latitude = gps.gps_latitude.map(|t| degrees_of(&t)).unwrap_or(0.0)
             * if gps.gps_latitude_ref.as_deref() == Some("S") {
                 -1.0
@@ -394,14 +386,7 @@ pub fn read_with(
             } else {
                 1.0
             };
-        if latitude != 0.0 || longitude != 0.0 {
-            if latitude.is_finite() && latitude.abs() <= 90.0 {
-                out.latitude = latitude;
-            }
-            if longitude.is_finite() && longitude.abs() <= 180.0 {
-                out.longitude = longitude;
-            }
-        }
+        set_position(&mut out, latitude, longitude);
     }
 
     write_name(&mut out.camera_make, &metadata.make);

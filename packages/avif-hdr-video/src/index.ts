@@ -117,7 +117,7 @@ export function install(options: InstallOptions = {}): () => void {
       }
     }
   });
-  observer.observe(root instanceof Document ? root.documentElement : (root as Node), {
+  observer.observe(root instanceof Document ? root.documentElement : root, {
     childList: true,
     subtree: true,
     attributes: true,
@@ -169,13 +169,10 @@ export function avifToMp4(avif: Uint8Array): Uint8Array {
 }
 
 export function orientationOfAvif(avif: Uint8Array): 0 | 90 | 180 | 270 {
-  const view = new DataView(avif.buffer, avif.byteOffset, avif.byteLength);
-  const meta = findBox(view, 0, avif.byteLength, 'meta');
-  if (meta == null) throw new Error('not an AVIF: no meta box');
-  const children = meta.body + 4;
+  const { view, children, end } = metaOf(avif);
   return orientationOfProperties(
     view,
-    itemProperties(view, children, meta.end, primaryItem(view, children, meta.end)),
+    itemProperties(view, children, end, primaryItem(view, children, end)),
   );
 }
 
@@ -184,16 +181,8 @@ export function orientationOfAvif(avif: Uint8Array): 0 | 90 | 180 | 270 {
  * where the file states none, or states zero, which is the box's own word for unknown.
  */
 export function contentLightOfAvif(avif: Uint8Array): { maxCll: number; maxFall: number } | null {
-  const view = new DataView(avif.buffer, avif.byteOffset, avif.byteLength);
-  const meta = findBox(view, 0, avif.byteLength, 'meta');
-  if (meta == null) throw new Error('not an AVIF: no meta box');
-  const children = meta.body + 4;
-  const properties = itemProperties(
-    view,
-    children,
-    meta.end,
-    primaryItem(view, children, meta.end),
-  );
+  const { view, children, end } = metaOf(avif);
+  const properties = itemProperties(view, children, end, primaryItem(view, children, end));
   const clli = properties.find((property) => property.type === 'clli');
   if (clli == null || clli.end - clli.body < 4) return null;
   const maxCll = view.getUint16(clli.body);
@@ -280,28 +269,32 @@ function restore(image: HTMLImageElement, video: HTMLVideoElement): void {
   URL.revokeObjectURL(video.src);
 }
 
-function describe(avif: Uint8Array): Still {
+function metaOf(avif: Uint8Array): { view: DataView; children: number; end: number } {
   const view = new DataView(avif.buffer, avif.byteOffset, avif.byteLength);
   const meta = findBox(view, 0, avif.byteLength, 'meta');
   if (meta == null) throw new Error('not an AVIF: no meta box');
   // `meta` is a FullBox, so its children start after the version and flags.
-  const children = meta.body + 4;
-  const primary = primaryItem(view, children, meta.end);
+  return { view, children: meta.body + 4, end: meta.end };
+}
+
+function describe(avif: Uint8Array): Still {
+  const { view, children, end } = metaOf(avif);
+  const primary = primaryItem(view, children, end);
 
   // Chiefly to reject `grid`, which is several coded frames the container assembles and
   // a one-sample video cannot express. Encoders write one for images past their tiling
   // threshold, so it is a size away rather than an exotic case.
-  const kind = itemType(view, children, meta.end, primary);
+  const kind = itemType(view, children, end, primary);
   if (kind !== 'av01') throw new Error(`the primary item is '${kind}', not a single av01 frame`);
 
-  const properties = itemProperties(view, children, meta.end, primary);
+  const properties = itemProperties(view, children, end, primary);
   const av1c = properties.find((property) => property.type === 'av1C');
   if (av1c == null) throw new Error('no av1C: the primary item is not an AV1 frame');
   const ispe = properties.find((property) => property.type === 'ispe');
   if (ispe == null) throw new Error('no ispe: the primary item declares no size');
   const colour = properties.find((property) => property.type === 'colr');
 
-  const frame = itemData(view, children, meta.end, primary, avif);
+  const frame = itemData(view, children, end, primary, avif);
   const units = obus(frame);
   const header = units.find((obu) => obu.type === SEQUENCE_HEADER);
   if (header == null) throw new Error('no sequence header in the frame');

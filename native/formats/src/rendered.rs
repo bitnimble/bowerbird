@@ -426,7 +426,7 @@ pub fn coding_of(picture: &heif::Picture, depth: u32) -> Coding {
 ///
 /// Either spelling: ISO 21496-1 out of the `tmap` item's own payload, or - for the iPhones that
 /// wrote gain maps before iOS 18 - Apple's, whose headroom is the maker note pair `apple_gain`
-/// reads and whose reconstruction is a different curve (`linearise::Reconstruction`).
+/// reads and whose reconstruction is a different curve (`gain_map::Reconstruction`).
 ///
 /// **An AVIF's is libavif's to find, not this module's.** libavif decodes a file rather than an
 /// item, so a gain map item handed to it comes back as the primary picture - several stops of gain
@@ -494,12 +494,12 @@ pub(crate) fn heif_terms(
 
 #[cfg(feature = "renditions")]
 fn avif_gain_map(file: &[u8], base_width: usize, base_height: usize) -> Option<GainMap> {
-    let (samples, width, height, depth, terms) = crate::avif::gain_map(file)?;
+    let (samples, width, height, terms) = crate::avif::gain_map(file)?;
     if base_width == 0 || base_height == 0 || width == 0 || height == 0 {
         return None;
     }
     Some(GainMap {
-        last: f32::from(u16::MAX >> (16 - depth.clamp(8, 16))),
+        last: f32::from(u16::MAX),
         samples,
         width,
         height,

@@ -157,9 +157,7 @@ const STRIP_BUDGET_BYTES: f64 = 512.0 * 1024.0 * 1024.0;
 /// weight beside them - and the blend's accumulator, its alpha and the strip it resolves into.
 ///
 /// **Not per source.** `composite::tile::Blending` adds each layer and gives it back, so what a tile
-/// costs is its own pixels however many photographs reach it. Multiplied by the source count, as
-/// it was while a blend was handed every layer at once, a twenty-six frame pan took 180 rows a
-/// strip where 910 fit - and every one of those strips decodes every source that reaches it.
+/// costs is its own pixels however many photographs reach it.
 const STRIP_BYTES_PER_PIXEL: f64 = 10.0 + 16.0 + 4.0 + 6.0;
 
 fn strip_bytes_per_pixel(recipe: &CompositeRecipe) -> f64 {
@@ -172,22 +170,6 @@ fn strip_bytes_per_pixel(recipe: &CompositeRecipe) -> f64 {
 
 /// How many points of a source's border are projected to find the shape it covers.
 const SHAPE_STEPS: usize = 8;
-
-/// Where a tile's pixels land in the canvas: `(from, to, bytes)` runs of the two buffers.
-///
-/// One run where the tile spans the whole width, its rows being consecutive in the canvas as well
-/// as in itself; a run per row otherwise. **Every offset and length is a whole number of words by
-/// construction** - six bytes a pixel, and both the canvas's width and the tile's are even - which
-/// is what `copy_buffer_to_buffer` requires and does not check.
-fn tile_runs(
-    width: usize,
-    left: usize,
-    top: usize,
-    wide: usize,
-    deep: usize,
-) -> Vec<(u64, u64, u64)> {
-    colour::resident::runs(width, left, top, wide, deep)
-}
 
 /// The shape one source covers on the canvas, as its width over its height.
 ///
@@ -270,12 +252,7 @@ pub(crate) fn headers_of(pano: &CompositeJob) -> (Vec<Option<formats::header::Bb
     let headers: Vec<Option<formats::header::BbHeader>> = pano
         .sources
         .iter()
-        .map(
-            |source| match formats::rendered::is_rendered(&source.raw_file_path) {
-                true => formats::header::read_rendered(&source.raw_file_path),
-                false => formats::header::read_path(&source.raw_file_path),
-            },
-        )
+        .map(|source| formats::header::read_path(&source.raw_file_path))
         .collect();
     let named = |field: &[u8]| {
         let text = formats::header::name(field);
@@ -789,21 +766,6 @@ pub fn focal_in_pixels(header: &formats::header::BbHeader, model: &str) -> Optio
     Some(f64::from(header.focal) * crop * diagonal / denoise::dust::FULL_FRAME_DIAGONAL_MM.raw())
 }
 
-/// The rectangle two of them share, or None where they share none.
-fn overlap(
-    a: units::px::Rect<units::px::Composite>,
-    b: units::px::Rect<units::px::Composite>,
-) -> Option<units::px::Rect<units::px::Composite>> {
-    let (al, at, aw, ah) = a.raw();
-    let (bl, bt, bw, bh) = b.raw();
-    let left = al.max(bl);
-    let top = at.max(bt);
-    let right = (al + aw).min(bl + bw);
-    let bottom = (at + ah).min(bt + bh);
-    (right > left && bottom > top)
-        .then(|| units::px::Rect::exact(left, top, right - left, bottom - top))
-}
-
 /// How a strip of a recipe is drawn.
 enum Drawn {
     Blended,
@@ -850,9 +812,10 @@ pub(crate) fn base(
         ));
     }
     // **Even across, and it is the buffer that needs it rather than the picture.** A tile narrower
-    // than the window is copied into it a row at a time (`tile_runs`) and a frame is two samples to
-    // a word, so six bytes a pixel stands on a word boundary only for an even count - an odd stride
-    // starts every second row half a word along and shears the picture's colour.
+    // than the window is copied into it a row at a time (`colour::resident::runs`) and a frame is
+    // two samples to a word, so six bytes a pixel stands on a word boundary only for an even
+    // count - an odd stride starts every second row half a word along and shears the picture's
+    // colour.
     if width % 2 != 0 || window_left % 2 != 0 {
         return Err(format!(
             "a window is asked for in even columns, and this one is {width} wide at {window_left}",
@@ -1044,9 +1007,9 @@ pub(crate) fn base(
         while left < width {
             trace::progress::stop_if_cancelled()?;
             let wide = across.min(width - left);
-            // The canvas's own coordinate, where `tile_runs` below stays in the buffer's: a
-            // window's tile is somewhere else in the picture than it is in the buffer, and the
-            // gather has to be told the first.
+            // The canvas's own coordinate, where `colour::resident::runs` below stays in the
+            // buffer's: a window's tile is somewhere else in the picture than it is in the buffer,
+            // and the gather has to be told the first.
             let strip = units::px::Rect::exact(window_left + left, window_top + top, wide, deep);
             // **The caller's parts clipped to this strip**, so a source is decoded for the parts
             // of it that are actually here. This assembly walks the window in strips of its own
@@ -1054,7 +1017,7 @@ pub(crate) fn base(
             // strip holding none of the parts is one nothing asked for.
             let here: Vec<units::px::Rect<units::px::Composite>> = parts
                 .iter()
-                .filter_map(|part| overlap(*part, strip))
+                .filter_map(|part| part.overlap(strip))
                 .collect();
             if !parts.is_empty() && here.is_empty() {
                 left += wide;
@@ -1102,7 +1065,7 @@ pub(crate) fn base(
                 }
             };
             let mut recording = gpu.record();
-            for (from, to, bytes) in tile_runs(width, left, top, wide, deep) {
+            for (from, to, bytes) in colour::resident::runs(width, left, top, wide, deep) {
                 recording.copy_buffer_to_buffer(tile.buffer(), from, whole.buffer(), to, bytes);
             }
             recording.submit();
@@ -1625,7 +1588,7 @@ mod tests {
             for top in (0..height).step_by(down) {
                 for left in (0..width).step_by(across) {
                     let (wide, deep) = (across.min(width - left), down.min(height - top));
-                    for (from, to, bytes) in tile_runs(width, left, top, wide, deep) {
+                    for (from, to, bytes) in colour::resident::runs(width, left, top, wide, deep) {
                         assert_eq!(from % 4, 0, "{across}x{down}: a source offset off a word");
                         assert_eq!(to % 4, 0, "{across}x{down}: a canvas offset off a word");
                         assert_eq!(bytes % 4, 0, "{across}x{down}: a length off a word");

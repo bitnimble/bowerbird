@@ -138,8 +138,7 @@ pub struct PreparedHeader {
     /// temperature and tint move away from. None where the camera recorded no usable
     /// multipliers, and then the pair has nothing to mean and the panel says so.
     ///
-    /// For the *panel*, which shows the reader where the sliders start. The grade reads it out
-    /// of `tick` below rather than from here, so no arithmetic depends on this field.
+    /// For the *panel*, which shows the reader where the sliders start.
     pub as_shot: Option<colour::white_balance::Illuminant>,
     /// The two Detail positions this frame was actually filtered at, 0 to 100.
     ///
@@ -416,7 +415,7 @@ pub async fn from_frame(
         let as_shot = frame.as_shot;
         let stated_white = frame.white_to_anchor(request.stated_white)?;
         let (width, height) = (frame.width, frame.height);
-        // The sigma above is in sensor pixels, and this frame's may not be: a decode that
+        // The capture sigma is in sensor pixels, and this frame's may not be: a decode that
         // halved hands the window machinery a frame at half the sensor's density.
         let sensor_long = width.max(height) * frame.reduced.max(1);
 
@@ -570,9 +569,6 @@ pub async fn from_frame(
                 // one was on file, and otherwise the chain's to read for itself.
                 defocus: defringe,
                 photo_analysis: Some(handed),
-                // Handed down with it: `handed` carries the field as whatever this build could
-                // write, and where that is a picture this build cannot read back, the cells the
-                // host decoded are the only copy of it there is.
                 // The editor is handed the photograph at the size it asked the decode for, and the
                 // decode has already halved it if it was going to.
                 scale: decode::view::Scale::Full,

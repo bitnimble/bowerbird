@@ -7,10 +7,8 @@
 // in the centre. Plain TIFF parsing reaches all of it; none of Sony's enciphered
 // 0x94xx blocks are involved.
 //
-// Ported from TypeScript so the fit takes a path rather than a file: reading the
-// spline meant handing JavaScript the entire RAW, 60-120MB per photo, for one tag.
-// The caller now reads a bounded head of the file instead (`ffi.rs`), which is not
-// as small as it sounds: the tag is early but its data is not.
+// The caller reads a bounded head of the file (`rawshim`'s `lens_geometry.rs`), which
+// is not as small as it sounds: the tag is early but its data is not.
 //
 // Only Sony is implemented, and a CR3 is not a TIFF at all, so Canon falls through
 // to `None` and the caller fits the geometry instead. That is the same path 14 of
@@ -45,17 +43,6 @@ const LATERAL_KNOTS: usize = 16;
 /// `cor_rgb[0][i] *= ca_r[i] * 2^-21 + 1` on knots read as `posc[i + 1]` and
 /// `posc[nc + i + 1]` - two blocks of sixteen, red first. The knots are evenly spaced in
 /// radius from the centre to the corner, which is what `spline_at` assumes.
-///
-/// **Two earlier readings were wrong and are worth not repeating.** A correlation of the
-/// tag's raw corner value against the aberration measured off the same frames once stood
-/// at +0.85 and +0.78 and justified nothing: consecutive frames of one shoot carry
-/// byte-identical tags while the measured aberration on them varies, so a near-constant
-/// regressor was being credited with tracking a varying target. Then the blocks were
-/// rebased against their own first knot, on the reasoning that a lateral aberration
-/// vanishes on axis. It does, but these are not displacements - they are the knots of a
-/// magnification, and a channel imaged larger is larger everywhere. Rebasing threw away
-/// the uniform term and left the curve a factor of the radius out, which measured as a
-/// displacement that was flat with radius where the model wanted one growing with it.
 const LATERAL_UNIT: f64 = 128.0;
 const SUBIFD_TAG: u16 = 0x014a;
 const TYPE_SHORT: u16 = 3;
@@ -237,9 +224,8 @@ fn find_lateral(
         // **Absolute, not rebased.** These are the knots of a multiplicative radial factor
         // and the first one is not meant to be zero: a channel imaged larger is larger
         // everywhere, so a non-zero value on axis is a genuine uniform magnification
-        // difference rather than an offset to remove. Subtracting it, which an earlier
-        // version did on the reasoning that a lateral aberration vanishes on axis, throws
-        // away that term and leaves the curve a factor of the radius out.
+        // difference rather than an offset to remove. Subtracting it throws away that term
+        // and leaves the curve a factor of the radius out.
         let read = |from: usize| -> Option<Vec<f64>> {
             (0..LATERAL_KNOTS)
                 .map(|i| {
@@ -370,15 +356,13 @@ pub fn read_distortion(bytes: &[u8]) -> Distortion {
     out
 }
 
-/// The spline alone, whatever the correction flag says. For the tests, which check
-/// the parser rather than the decision made from it.
-pub fn read_distortion_spline(bytes: &[u8]) -> Option<Vec<f64>> {
-    read_distortion(bytes).spline
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn read_distortion_spline(bytes: &[u8]) -> Option<Vec<f64>> {
+        read_distortion(bytes).spline
+    }
 
     /// A little-endian TIFF with one SubIFD holding a distortion tag.
     fn synthetic(knots: &[i16]) -> Vec<u8> {
@@ -538,9 +522,7 @@ mod tests {
     fn a_constant_pair_is_a_uniform_magnification_difference() {
         // Not "no correction". These are the knots of a multiplicative factor, so a block
         // that does not vary with radius says the channel is imaged larger by the same
-        // amount everywhere - which is a real aberration and a correctable one. An
-        // earlier version rebased each block against its own first knot and turned
-        // exactly this case into nothing at all.
+        // amount everywhere - which is a real aberration and a correctable one.
         let [red, blue] = read_distortion(&with_lateral(&[1152; 16], &[-256; 16]))
             .lateral
             .expect("a pair");

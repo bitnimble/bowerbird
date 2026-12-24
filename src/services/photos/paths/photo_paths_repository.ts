@@ -6,6 +6,8 @@ import type { StackMembership } from '../../stacks/stack_membership';
 import { IN_CHUNK, inChunks } from '../photo_batches';
 import { refreshStackOf } from './photo_stack_state';
 
+// Where a row's one file is, read out of the recipe. Only meaningful under `IS_A_FILE`; a
+// composite answers NULL, which is what keeps it out of every range this is compared in.
 export const PATH_OF = `json_extract(photos.recipe, '$.path')`;
 
 export interface BasicPhoto {
@@ -95,9 +97,6 @@ export function withLinkedPhotos(db: Database, ids: readonly string[]): string[]
 // names other photographs, so a folder does not contain it and a rename does not move it.
 export const IS_A_FILE = `json_extract(recipe, '$.kind') = 'file'`;
 
-// Where a row's one file is, read out of the recipe. Only meaningful under `IS_A_FILE`; a
-// composite answers NULL, which is what keeps it out of every range this is compared in.
-//
 /**
  * Whether every file this row is composed from sits under a folder, given its bounds as `?, ?`.
  *
@@ -161,13 +160,6 @@ export class PhotoPathsRepository {
   }
   withLinkedPhotos(ids: readonly string[]): string[] {
     return withLinkedPhotos(this.db, ids);
-  }
-  /** Which library a stack is in, for the paths a panorama's own files sit under. */
-  libraryOfStack(stackId: string): string | null {
-    const row = this.db.query('SELECT library_id FROM stacks WHERE id = ?').get(stackId) as {
-      library_id: string;
-    } | null;
-    return row?.library_id ?? null;
   }
   // Excludes binned photos. Callers are shoot/album membership ops and banner
   // validation, and the shoot ones are what the exclusion is really about: a
@@ -296,13 +288,13 @@ export class PhotoPathsRepository {
      * from was renamed - and deliberately UNSTAMPED. §3.1: a folder rename
      * rewrites member placement units and only them; it never touches bin units.
      *
-     * Stamping `stamp_bin` here is the bug this replaced. `deleted_from_path` is a
+     * Stamping `stamp_bin` here would be wrong: `deleted_from_path` is a
      * bin-unit column, so it puts the whole bin unit - `is_deleted` above all - at
      * the rename's stamp, asserting that the binning was decided now. A peer that
      * restored the photograph while apart loses that restore to a rename which
      * knew nothing about it, and the photograph is back in the bin everywhere.
      *
-     * Moving the column to `placement` instead is worse, and was tried: a peer
+     * Moving the column to `placement` instead is worse: a peer
      * that still thinks the row is live holds NULL for it, so its ordinary path
      * writes null the origin of a binning it never heard of, and the restore then
      * puts the RAW in the library root.
@@ -411,14 +403,6 @@ export class PhotoPathsRepository {
         )
         .all(...ids) as DeletedPhoto[]
     ).map(withRecipe);
-  }
-  // The path this photo was at when it was binned, or null if it predates the
-  // column (restore then falls back to the library root).
-  getDeletedFromPath(id: string): string | null {
-    const row = this.db.query('SELECT deleted_from_path FROM photos WHERE id = ?').get(id) as {
-      deleted_from_path: string | null;
-    } | null;
-    return row?.deleted_from_path ?? null;
   }
   // Nothing to re-queue: a binned photograph keeps whatever its rendition rows
   // said, and the queue skips it on `is_deleted` rather than on those - so one that

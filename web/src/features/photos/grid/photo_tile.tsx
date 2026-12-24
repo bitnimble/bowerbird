@@ -36,17 +36,12 @@ import { PanoramaIcon } from './panorama_icon';
 import { PhotoDetailStrings } from '../viewer/photo_detail_page.strings';
 import { PhotoStageStrings } from '../viewer/photo_stage.strings';
 import { editPath } from '../viewer/detail_mode';
-import { isComposite, isStack, photoPath, renditionVersion } from '../photos_store';
+import { filename, isComposite, isStack, photoPath, renditionVersion } from '../photos_store';
 import { PhotoGridStrings } from './photo_grid.strings';
 import { PhotoTileMarks } from './photo_tile_marks';
 import { PhotoTilePick } from './photo_tile_pick';
 import { BADGE_ICON, bandColourOf, foot, layoutOf, tile, type Layout } from './photo_grid_styles';
 import { useTileMenu } from './tile_menu_context';
-
-// The id for a row with no file behind it, which has no filename to be named by.
-function filename(filePath: string | null, id: string): string {
-  return filePath?.split('/').pop() ?? id;
-}
 
 // A composite has no file to be named after, so it is named by what it is.
 function rowName(photo: PhotoSummary): string {
@@ -102,11 +97,6 @@ export function useOpenPhoto(): {
   return { pathOf, open: (photoId) => navigate(pathOf(photoId), { replace: opensEditor }) };
 }
 
-// The tick box that starts a selection, and the only way into one with a mouse
-// (a touch screen has the long press): the frame itself opens the photo (§18.3.1).
-// Drawn only while the tile is hovered or holds focus, or on a touch screen while
-// anything is selected, so a grid nobody is choosing from is photographs and
-// nothing else.
 // isFocused arrives as a prop rather than being read from the store here. Every
 // tile reading store.focusIndex meant one shared scalar changing re-rendered the
 // whole grid on every arrow key; as a prop, observer's memo lets through only the
@@ -135,15 +125,15 @@ export const PhotoTile = observer(function PhotoTile({
   const layout = layoutOf(listing.mode, inStrip);
   const frame = useRef<HTMLDivElement>(null);
   // A rendition 404s while processing is still writing it, and the announcement
-  // is what brings it back: the version is this row's own `date_reprocessed`,
+  // is what brings it back: the version is this row's own `tile_built_at`,
   // which the announcement for this photo writes into it, so a new URL is one
   // tile asking again for itself the moment there is something to fetch. No
   // other tile in the grid observes that field.
   //
   // Nothing polls behind that. A tile whose announcement never arrives stays
   // blank until the user rebuilds it or reloads, which is the cheap failure; a
-  // backoff here meant a library whose tiles were all 404ing - one bad path, one
-  // cleared data directory - re-requested every tile on screen forever.
+  // backoff here would have a library whose tiles were all 404ing - one bad path, one
+  // cleared data directory - re-request every tile on screen forever.
   const version = renditionVersion(photo, 'grid');
   const composed = isComposite(photo);
   const src = renditionsApi.url(photo.id, 'grid', version);

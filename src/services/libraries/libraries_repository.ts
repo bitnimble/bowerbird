@@ -148,12 +148,10 @@ export class LibrariesRepository {
     return rows.map(mapRow);
   }
 
-  setName(id: string, name: string): boolean {
-    return (
-      this.db
-        .query('UPDATE libraries SET name = ?, stamp = ? WHERE id = ?')
-        .run(name, stamp(this.db), id).changes > 0
-    );
+  setName(id: string, name: string): void {
+    this.db
+      .query('UPDATE libraries SET name = ?, stamp = ? WHERE id = ?')
+      .run(name, stamp(this.db), id);
   }
 
   // The folder identities recorded under the old root are another filesystem's, or folders this
@@ -174,84 +172,56 @@ export class LibrariesRepository {
     })();
   }
 
-  setOrdering(id: string, ordering: Ordering): boolean {
-    return (
-      this.db
-        .query('UPDATE libraries SET ordering = ?, stamp = ? WHERE id = ?')
-        .run(ordering, stamp(this.db), id).changes > 0
-    );
+  setOrdering(id: string, ordering: Ordering): void {
+    this.db
+      .query('UPDATE libraries SET ordering = ?, stamp = ? WHERE id = ?')
+      .run(ordering, stamp(this.db), id);
   }
 
-  setRenditionSource(id: string, source: RenditionSource): boolean {
-    return (
-      this.db.query('UPDATE libraries SET rendition_source = ? WHERE id = ?').run(source, id)
-        .changes > 0
-    );
+  setRenditionSource(id: string, source: RenditionSource): void {
+    this.db.query('UPDATE libraries SET rendition_source = ? WHERE id = ?').run(source, id);
   }
 
-  setRenditionHdr(id: string, hdr: boolean): boolean {
-    return (
-      this.db.query('UPDATE libraries SET rendition_hdr = ? WHERE id = ?').run(hdr ? 1 : 0, id)
-        .changes > 0
-    );
+  setRenditionHdr(id: string, hdr: boolean): void {
+    this.db.query('UPDATE libraries SET rendition_hdr = ? WHERE id = ?').run(hdr ? 1 : 0, id);
   }
 
-  setRenderSkip(
-    id: string,
-    rendition: RenderedRendition,
-    stages: readonly OptionalStage[],
-  ): boolean {
+  setRenderSkip(id: string, rendition: RenderedRendition, stages: readonly OptionalStage[]): void {
     // Chosen between the two spelled here rather than built out of anything a caller sent.
     const column = rendition === 'full' ? 'render_skip_full' : 'render_skip_max';
-    return (
-      this.db.query(`UPDATE libraries SET ${column} = ? WHERE id = ?`).run(writeStages(stages), id)
-        .changes > 0
-    );
+    this.db.query(`UPDATE libraries SET ${column} = ? WHERE id = ?`).run(writeStages(stages), id);
   }
 
-  setDenoiser(id: string, denoiser: Denoiser): boolean {
-    return (
-      this.db.query('UPDATE libraries SET denoiser = ? WHERE id = ?').run(denoiser, id).changes > 0
-    );
+  setDenoiser(id: string, denoiser: Denoiser): void {
+    this.db.query('UPDATE libraries SET denoiser = ? WHERE id = ?').run(denoiser, id);
   }
 
-  setIncludeSubfolders(id: string, include: boolean): boolean {
-    return (
-      this.db
-        .query('UPDATE libraries SET include_subfolders = ?, stamp = ? WHERE id = ?')
-        .run(include ? 1 : 0, stamp(this.db), id).changes > 0
-    );
+  setIncludeSubfolders(id: string, include: boolean): void {
+    this.db
+      .query('UPDATE libraries SET include_subfolders = ?, stamp = ? WHERE id = ?')
+      .run(include ? 1 : 0, stamp(this.db), id);
   }
 
-  setIncludeNonRaw(id: string, include: boolean): boolean {
-    return (
-      this.db
-        .query('UPDATE libraries SET include_non_raw = ?, stamp = ? WHERE id = ?')
-        .run(include ? 1 : 0, stamp(this.db), id).changes > 0
-    );
+  setIncludeNonRaw(id: string, include: boolean): void {
+    this.db
+      .query('UPDATE libraries SET include_non_raw = ?, stamp = ? WHERE id = ?')
+      .run(include ? 1 : 0, stamp(this.db), id);
   }
 
-  setAutoStack(id: string, enabled: boolean): boolean {
-    return (
-      this.db
-        .query('UPDATE libraries SET auto_stack = ?, stamp = ? WHERE id = ?')
-        .run(enabled ? 1 : 0, stamp(this.db), id).changes > 0
-    );
+  setAutoStack(id: string, enabled: boolean): void {
+    this.db
+      .query('UPDATE libraries SET auto_stack = ?, stamp = ? WHERE id = ?')
+      .run(enabled ? 1 : 0, stamp(this.db), id);
   }
 
-  setReadOnly(id: string, readOnly: boolean): boolean {
-    return (
-      this.db.query('UPDATE libraries SET read_only = ? WHERE id = ?').run(readOnly ? 1 : 0, id)
-        .changes > 0
-    );
+  setReadOnly(id: string, readOnly: boolean): void {
+    this.db.query('UPDATE libraries SET read_only = ? WHERE id = ?').run(readOnly ? 1 : 0, id);
   }
 
-  setBinName(id: string, binName: string | null): boolean {
-    return (
-      this.db
-        .query('UPDATE libraries SET bin_name = ?, stamp = ? WHERE id = ?')
-        .run(binName, stamp(this.db), id).changes > 0
-    );
+  setBinName(id: string, binName: string | null): void {
+    this.db
+      .query('UPDATE libraries SET bin_name = ?, stamp = ? WHERE id = ?')
+      .run(binName, stamp(this.db), id);
   }
 
   // Read and written apart from `Library`, mirroring the shoots' folder identity

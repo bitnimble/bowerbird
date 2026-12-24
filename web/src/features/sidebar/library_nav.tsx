@@ -11,7 +11,6 @@ import {
 } from '../../app/stores_context';
 import { isSyncedCopy } from '../../app/thin_shell';
 import { Text } from '../../ui/text';
-import { libraryLabel } from '../libraries/library_label';
 import { BinPageStrings } from '../photos/grid/bin_page.strings';
 import { SettingsStrings } from '../settings/settings_page.strings';
 import { ShootsPageStrings } from '../shoots/shoots_page.strings';
@@ -53,13 +52,13 @@ export const LibraryNav = observer(function LibraryNav(): JSX.Element {
     <SidebarSection>
       <SectionLabel>{SettingsStrings.libraries()}</SectionLabel>
       {libraries.libraries.map((library) => (
-        <div key={library.id} role="group" aria-label={libraryLabel(library)}>
+        <div key={library.id} role="group" aria-label={library.name}>
           <SidebarRow
             end
             to={route(PathSegment.libraries(), library.id)}
             tooltip={isSyncedCopy(library, devicePhotos) ? undefined : library.root_path}
             icon={Library}
-            name={libraryLabel(library)}
+            name={library.name}
             count={library.photo_count}
             readOnly={library.read_only}
             originalsElsewhere={replication.originalsElsewhere(library.id)}

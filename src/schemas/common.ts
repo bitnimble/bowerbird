@@ -36,13 +36,10 @@ export const ProcessingStageSchema = z.enum(PROCESSING_STAGES);
 export type ProcessingStage = z.infer<typeof ProcessingStageSchema>;
 
 export const UpdatedCountSchema = z.object({ updated: z.number().int() });
-export type UpdatedCount = z.infer<typeof UpdatedCountSchema>;
 
 export const DeletedCountSchema = z.object({ deleted: z.number().int() });
-export type DeletedCount = z.infer<typeof DeletedCountSchema>;
 
 export const QueuedCountSchema = z.object({ queued: z.number().int() });
-export type QueuedCount = z.infer<typeof QueuedCountSchema>;
 
 // Every list endpoint accepts this filter. Default excludes soft-deleted rows.
 // stringbool(), not coerce.boolean(): Boolean("false") is true, so

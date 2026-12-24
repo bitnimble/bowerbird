@@ -224,8 +224,8 @@ export class MergePresenter {
       this.store.status = this.store.readOnly ? 'read-only' : 'ready';
       this.store.progress = 1;
     });
-    // The reaction below only fires on a change, and what a page opens showing is a pick set like
-    // any other - a reopened assembly's own, or a draft's restored picks.
+    // The constructor's drawing reaction only fires on a change, and what a page opens showing is
+    // a pick set like any other - a reopened assembly's own, or a draft's restored picks.
     this.settleLater();
   }
 

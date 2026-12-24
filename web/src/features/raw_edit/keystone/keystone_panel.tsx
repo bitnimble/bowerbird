@@ -34,9 +34,7 @@ const GUIDE_KINDS: Option<GuideKind>[] = [
  *
  * **The two pairs are independent and the panel says so.** A pair of lines down edges that are
  * upright in life fixes the vertical; a pair across edges that are level fixes the horizontal;
- * neither needs the other and either may be drawn first. That was invisible when the tool was
- * four anonymous lines and a sentence about "the first two", and a reader who drew two
- * horizontals first was told they had done it wrong.
+ * neither needs the other and either may be drawn first.
  *
  * The pair a line belongs to is the line's own direction (`isUpright`), so this picker chooses
  * what is about to be drawn rather than labelling anything - and a line that comes out the

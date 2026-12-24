@@ -112,7 +112,7 @@ class Prepared implements Statement {
     // `null` rather than libSQL's `undefined` for a query that matched nothing: the row types are
     // written `T | null` and the assertions over them say `toBeNull`.
     const row = this.inner.get(bindings(params));
-    return row === undefined ? null : asRow(row, true);
+    return row == null ? null : asRow(row, true);
   }
 
   all(...params: Params): unknown[] {

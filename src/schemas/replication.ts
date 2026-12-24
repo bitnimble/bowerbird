@@ -98,16 +98,13 @@ const CellSchema = z.union([z.null(), z.boolean(), z.number(), z.string().max(MA
 export type Cell = z.infer<typeof CellSchema>;
 const RowSchema = z.record(z.string().max(128), CellSchema);
 
-// The columns that end up on disk or in a row id, per entity kind; everything else
-// in a row is checked for shape and passed through, which is what lets an older
-// build relay a newer one's columns (§8.5).
 /**
  * A photograph's recipe as it arrives: JSON, and holding the path that will be joined onto the
  * library root and opened.
  *
- * **This is where `file_path`'s check went when the path moved into the recipe.** The value is a
- * string on the wire and is stored byte-verbatim, so this reads it to check it and hands back
- * what it was given: a refinement, never a transform, for the reason at the top of this file.
+ * The value is a string on the wire and is stored byte-verbatim, so this reads it to check it and
+ * hands back what it was given: a refinement, never a transform, for the reason at the top of this
+ * file.
  * A kind this build does not know passes - a later peer may compose in ways this one cannot, and
  * relaying its rows is the point - but anything calling itself a file is held to the path rules.
  */
@@ -138,6 +135,9 @@ const RecipeCellSchema = z
     },
   );
 
+// The columns that end up on disk or in a row id, per entity kind; everything else
+// in a row is checked for shape and passed through, which is what lets an older
+// build relay a newer one's columns (§8.5).
 const ROW_GUARDS: Partial<Record<string, z.ZodType>> = {
   photo: z.object({
     recipe: RecipeCellSchema,
@@ -162,7 +162,7 @@ const ROW_GUARDS: Partial<Record<string, z.ZodType>> = {
 const KINDS = new Set<string>(REPLICATED_ENTITIES.map((entity) => entity.kind));
 
 // Narrowed, not merely checked: this is the boundary the wire crosses, so past it a
-// kind is one of the ten and every per-kind decision can be made exhaustively
+// kind is a `ReplicatedKind` and every per-kind decision can be made exhaustively
 // rather than defensively.
 const KindSchema = z.custom<ReplicatedKind>((kind) => typeof kind === 'string' && KINDS.has(kind), {
   message: 'unknown replicated entity',
@@ -355,7 +355,6 @@ export type DeviceName = z.infer<typeof DeviceNameSchema>;
 export const SyncOriginalsRequestSchema = z.object({ sync_originals: z.boolean() });
 
 export const SyncOriginalsResponseSchema = z.object({ cancelled: z.number().int() });
-export type SyncOriginalsResponse = z.infer<typeof SyncOriginalsResponseSchema>;
 
 // What the other side of a pairing is (docs/replication.md §14.1): a device running Bowerbird, or
 // a folder on a drive or a share that holds originals and answers nothing.
@@ -407,13 +406,11 @@ export const ReplicateResultSchema = z.object({
 export type ReplicateResult = z.infer<typeof ReplicateResultSchema>;
 
 export const SoleHoldingsResponseSchema = z.object({ photos: z.array(z.string()) });
-export type SoleHoldingsResponse = z.infer<typeof SoleHoldingsResponseSchema>;
 
 /** Asking a peer what it has, which changes nothing on either side (§9.1). */
 export const BrowseRemoteRequestSchema = z.object({
   address: z.string().trim().min(1).max(2048),
 });
-export type BrowseRemoteRequest = z.infer<typeof BrowseRemoteRequestSchema>;
 
 export const AddReplicaRequestSchema = z.object({
   address: z.string().trim().min(1).max(2048),

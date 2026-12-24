@@ -25,7 +25,7 @@ fn hashed(ix: i64, iy: i64) -> f64 {
     (h & 0xffff) as f64 / 65535.0
 }
 
-fn noise(x: f64, y: f64, cell: f64) -> f64 {
+pub(crate) fn noise(x: f64, y: f64, cell: f64) -> f64 {
     let (u, v) = (x / cell, y / cell);
     let (ix, iy) = (u.floor(), v.floor());
     let ease = |t: f64| t * t * (3.0 - 2.0 * t);

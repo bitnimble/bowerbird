@@ -58,8 +58,8 @@ export class ListingPresenter {
   private queuedRefresh: Promise<void> | null = null;
   private queuedRefreshActivity: RequestActivity = 'background';
   private zoomSettle: ReturnType<typeof setTimeout> | undefined;
-  // The photo the run in hand was asked for. Observable, because the reaction
-  // above compares against it.
+  // The photo the run in hand was asked for. Observable, because a reaction in
+  // `PhotosPresenter` compares against it.
   @observable accessor neighboursFor: string | null = null;
 
   constructor(
@@ -292,8 +292,7 @@ export class ListingPresenter {
     // all, so there is nothing to re-express and no ground to claim the reader's
     // photographs have gone. It happens whenever a refresh starts with the rows
     // cleared, which since the collapse can be switched off under the reader
-    // (§19.5.4) includes the gap right after that switch - where a sync poll used
-    // to wipe the selection it had just carried across.
+    // (§19.5.4) includes the gap right after that switch.
     if (before.size === 0 || landed.length === 0) return;
     // The old positions this re-read can actually speak for: the blocks it both
     // held rows for and read back. Everywhere else, a gap in the samples is
@@ -534,7 +533,7 @@ export class ListingPresenter {
     this.selection.resetCollection(); // a different collection, so the cursor has nothing to keep its place in
     this.listing.filters = openingFilters(source);
     // The last collection's bodies and lenses, which are not this one's. Cleared
-    // rather than left for `loadModels` to replace, or the menu offers a body this
+    // rather than left for `loadFilterFacets` to replace, or the menu offers a body this
     // collection was never shot on until it answers.
     this.listing.modelPairs = [];
     this.listing.formatOptions = [];

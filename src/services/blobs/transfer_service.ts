@@ -445,21 +445,7 @@ export class TransferService {
           WHERE library_id = ? AND direction = 'pull' AND state IN ('queued', 'active', 'paused')`,
       )
       .all(libraryId) as { id: string }[];
-    // Each on its own: the state is already written when the stage file is removed,
-    // and removing one can fail for reasons that say nothing about the rest - a
-    // handle the download still holds is refused on Windows. Letting the first one
-    // decide would leave the remainder of the queue delivering exactly what the
-    // setting was turned off to stop.
-    let cancelled = 0;
-    for (const item of pending) {
-      try {
-        await this.cancel(item.id);
-        cancelled += 1;
-      } catch (err) {
-        log.warn('could not cancel an incoming transfer', { transfer: item.id, err: String(err) });
-      }
-    }
-    return cancelled;
+    return this.cancelEach(pending, 'could not cancel an incoming transfer');
   }
 
   /** Drops what is still queued for one peer, for a backup folder somebody has unpaired (§14.1). */
@@ -470,13 +456,22 @@ export class TransferService {
           WHERE library_id = ? AND peer_id = ? AND state IN ('queued', 'active', 'paused')`,
       )
       .all(libraryId, peerId) as { id: string }[];
+    return this.cancelEach(pending, 'could not cancel a transfer');
+  }
+
+  // Each on its own: the state is already written when the stage file is removed,
+  // and removing one can fail for reasons that say nothing about the rest - a
+  // handle the download still holds is refused on Windows. Letting the first one
+  // decide would leave the remainder of the queue delivering exactly what the
+  // setting was turned off to stop.
+  private async cancelEach(items: readonly { id: string }[], failure: string): Promise<number> {
     let cancelled = 0;
-    for (const item of pending) {
+    for (const item of items) {
       try {
         await this.cancel(item.id);
         cancelled += 1;
       } catch (err) {
-        log.warn('could not cancel a transfer', { transfer: item.id, err: String(err) });
+        log.warn(failure, { transfer: item.id, err: String(err) });
       }
     }
     return cancelled;
@@ -703,7 +698,7 @@ export class TransferService {
         // asked about *its* copy, so it says yes and this unlinks the occupant. That
         // is the photographer's own file, never imported, deleted to free space for a
         // photograph whose original is somewhere else entirely.
-        if (unsettled(this.db, library.id).some((entry) => entry.photoId === photoId)) {
+        if (this.isUnsettled(library.id, photoId)) {
           return 'this photograph has a move or a collision outstanding, so what is at its path may not be its own';
         }
         const at = soleInputOf(photo.recipe);

@@ -102,10 +102,10 @@ impl SharpenSigma {
 /// in *output* pixels and vanishes as `k` reaches one. In quadrature, with the resample
 /// term scaled by `(k^2 - 1) / k^2` so the composition is exact at both ends:
 /// `k = 1` gives the capture sigma alone, a deep downscale gives [`DECONVOLVE_SIGMA`],
-/// which is the tuned value this pipeline always sharpened deep downscales with.
+/// which is the value tuned for deep downscales.
 ///
 /// Clamped to the range the 5-tap kernel is honest for; a missing measurement falls back
-/// to the fixed sigma, which is yesterday's behaviour exactly.
+/// to the fixed sigma.
 pub fn deconvolve_split(capture: Option<f32>, sensor_long: usize, out_long: usize) -> SharpenSigma {
     let Some(capture) = capture else {
         return SharpenSigma::fixed(DECONVOLVE_SIGMA);
@@ -405,19 +405,6 @@ pub(crate) const DEFOCUS_MIN_PER_BIN: usize = 200;
 /// points fit a line exactly and prove nothing about whether the profile is one.
 pub(crate) const DEFOCUS_MIN_BINS: usize = 3;
 
-/// **Longitudinal chromatic aberration, which no warp can fix.**
-///
-/// Lateral aberration is a magnification difference and comes out in the resample. This is
-/// the other one: the lens focuses red, green and blue at different distances, so at a
-/// hard edge one channel is sharp and another is not, and the difference reads as a purple
-/// or green rim. There is no geometry to undo - the channels are registered, one is simply
-/// blurrier.
-///
-/// So the correction is to subtract the part of the colour that *is* that blur difference,
-/// which `measure_defocus` has already measured for the whole frame. Linear, with no mask,
-/// no threshold and no notion of "enough": where the frame carries no focus difference the
-/// coefficient is zero and every pixel is left exactly as it was.
-
 /// How hard each stage works, 0 for a stage that does not run.
 ///
 /// The denoise is not here: it runs on the mosaic (`denoise::galosh`), before anything has
@@ -645,10 +632,10 @@ mod tests {
     /// The two ends are what the quadrature is written to get exactly right, so they are asserted
     /// as identities rather than as numbers: at `k = 1` there is no resample and the answer is the
     /// capture's own blur; as `k` grows the capture narrows away and the answer approaches the
-    /// fixed sigma this pipeline sharpened every deep downscale with before anything was measured.
+    /// fixed sigma, which is tuned for deep downscales.
     #[test]
     fn the_sigma_composes_from_the_capture_and_the_resample() {
-        // No measurement is yesterday's behaviour, whatever the scale.
+        // No measurement is the fixed sigma, whatever the scale.
         assert_eq!(
             deconvolve_split(None, 6000, 1200).composed,
             DECONVOLVE_SIGMA
@@ -840,9 +827,7 @@ mod tests {
     ///
     /// `v + s.lap(v)` is one step of the heat equation, so it blurs - and it leaves the
     /// channel carrying exactly `s.lap(luma)` of extra colour, which is the model
-    /// `measure_defocus` fits. The old fixture painted a magenta rim on by hand, which is
-    /// a fringe-*coloured* frame rather than a defocused one: nothing about its shape
-    /// obliged an estimator to be right about the defect.
+    /// `measure_defocus` fits.
     fn defocus_channels(
         frame: &[u8],
         width: usize,
@@ -871,26 +856,11 @@ mod tests {
         out
     }
 
-    /// **Noise alone must measure nothing.**
-    ///
-    /// The regressor and the response are built from the same pixels - the stencil's `-4c`
-    /// term and the response's `-luma(c)` share one - so their noise is correlated by
-    /// construction. Green's enters the two with opposite signs, which made the residue
-    /// *positive for both channels*: it cleared the sign veto, which exists to catch things
-    /// that flip sign, and being a ratio of variances it did not shrink as the noise did.
-    /// A flat frame with independent per-channel grain fitted (0.124, 0.175) - the blue
-    /// figure larger than the 0.148 measured on the worst real frame in the library.
-    ///
-    /// `measure_defocus` now subtracts both sums' noise terms analytically, and this is the
-    /// test that says so. **Independent per-channel noise is the whole point**: every other
-    /// noisy fixture here adds the *same* grain to all three channels, which cancels in
-    /// `R - luma` identically and is exactly why this shipped unseen.
     /// The defocus fit, on the device, over an 8-bit fixture widened to what the shader reads.
     ///
     /// **The estimator's properties are asserted against the implementation that ships.** These
-    /// fixtures are 8-bit because they were written against a CPU copy that has gone; the widening
-    /// is `* 257`, which is exact and leaves every threshold in the normalised scale it is written
-    /// against.
+    /// fixtures are 8-bit; the widening is `* 257`, which is exact and leaves every threshold in
+    /// the normalised scale it is written against.
     fn fitted(frame: &[u8], width: usize, height: usize) -> Option<(f32, f32)> {
         let gpu = gpu::device()?;
         let base = crate::base::device(gpu)?;
@@ -906,6 +876,20 @@ mod tests {
         gpu::device().and_then(crate::base::device).is_some()
     }
 
+    /// **Noise alone must measure nothing.**
+    ///
+    /// The regressor and the response are built from the same pixels - the stencil's `-4c`
+    /// term and the response's `-luma(c)` share one - so their noise is correlated by
+    /// construction. Green's enters the two with opposite signs, which makes the residue
+    /// *positive for both channels*: it clears the sign veto, which exists to catch things
+    /// that flip sign, and being a ratio of variances it does not shrink as the noise does.
+    /// Left in, a flat frame with independent per-channel grain fits (0.124, 0.175) - the blue
+    /// figure larger than the 0.148 measured on the worst real frame in the library.
+    ///
+    /// `measure_defocus` subtracts both sums' noise terms analytically, and this is the
+    /// test that says so. **Independent per-channel noise is the whole point**: every other
+    /// noisy fixture here adds the *same* grain to all three channels, which cancels in
+    /// `R - luma` identically.
     #[test]
     fn independent_channel_noise_alone_is_not_a_focus_difference() {
         if !fits() {

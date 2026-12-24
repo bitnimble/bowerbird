@@ -13,7 +13,7 @@ import type { ShootsRepository } from '../../shoots/shoots_repository';
 import type { ScanReconciler } from './scan_reconciler';
 import { ScanCancelled, type ScanFileReader } from './scan_file_reader';
 import type { ScanLeases } from './scan_leases';
-import type { ProcessingTrigger, ScanRebuilds } from './scan_rebuilds';
+import type { ScanRebuilds } from './scan_rebuilds';
 import { idleScanStatus, type ScanStatus } from './scan_status';
 import { ScanBatch, type EditImporter } from './scan_batch';
 import { collectEvidence, type ScanScope } from './scan_evidence';
@@ -37,7 +37,6 @@ export class ScanRunner {
     private readonly albums: AlbumsRepository,
     private readonly shoots: ShootsRepository,
     private readonly folderRules: FolderRulesRepository,
-    private readonly processing: ProcessingTrigger,
     private readonly edits: EditImporter,
     private readonly materialise: (libraryId: string) => Promise<number>,
     private readonly pendingMoves: (

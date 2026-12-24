@@ -13,19 +13,18 @@
 //! as the base being SDR: this format is picked when the file is going somewhere unknown, and a
 //! one-channel map is what every reader of either spelling handles.
 
+use crate::avif::AVIF_RESULT_OK;
 use crate::avif_gain_write::{
-    AVIF_RESULT_OK, GainMap, HDR_CICP, SDR_CICP, UNSPECIFIED, decode, orientation_tag, said,
+    GainMap, HDR_CICP, SDR_CICP, UNSPECIFIED, decode, orientation_tag, said,
 };
+use crate::jpeg_gain::{APP2, ISO_URN, MPF_TAG};
 use crate::raw;
 
 const AVIF_PIXEL_FORMAT_YUV400: raw::avifPixelFormat =
     raw::avifPixelFormat::AVIF_PIXEL_FORMAT_YUV400;
 
 const APP1: u8 = 0xE1;
-const APP2: u8 = 0xE2;
 const XMP_URI: &[u8] = b"http://ns.adobe.com/xap/1.0/\0";
-const ISO_URN: &[u8] = b"urn:iso:std:iso:ts:21496:-1\0";
-const MPF_TAG: &[u8] = b"MPF\0";
 
 /// The reconstruction terms, copied out of libavif's struct before it is freed.
 ///

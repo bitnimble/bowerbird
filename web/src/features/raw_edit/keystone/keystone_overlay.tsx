@@ -327,10 +327,8 @@ export const KeystoneOverlay = observer(function KeystoneOverlay({
           ))}
         </Fragment>
       ))}
-      {/* Removing a guide is the panel's, not the picture's. A × at the midpoint sat under both
-          end handles on a short guide - so it took the presses meant for them and never got the
-          ones meant for it - and it was a text node in the middle of a drag surface, which a
-          drag selected rather than moved. */}
+      {/* Removing a guide is the panel's: a button at the midpoint would sit under both end
+          handles on a short guide and take their presses. */}
     </div>
   );
 });

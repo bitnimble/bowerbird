@@ -109,7 +109,7 @@ class StageCanvases {
 
   /**
    * Draws a base layer, then a set of masked layers over it, onto one canvas - the merge page's
-   * hover preview. False where the GPU thread declined it.
+   * hover preview.
    */
   async paintMasked(
     canvas: HTMLCanvasElement,
@@ -117,11 +117,11 @@ class StageCanvases {
     base: LayerPicture,
     layers: readonly MaskedLayer[],
     devicePeakNits: number | null,
-  ): Promise<boolean> {
+  ): Promise<void> {
     const headroom = headroomOf(devicePeakNits, false);
     const masks = await Promise.all(layers.map((layer) => createImageBitmap(layer.mask)));
     try {
-      if (this.released.has(canvas)) return false;
+      if (this.released.has(canvas)) return;
       // Always transferred: RGB9E5 carries no alpha for the layers to be composited with.
       const { id, handed } = this.handOver(canvas, size, false);
       const painted = await gpuThread().ask(
@@ -147,7 +147,6 @@ class StageCanvases {
         [...masks, ...(handed == null ? [] : [handed])],
       );
       lostIf(painted);
-      return painted === 'drawn';
     } finally {
       // Transferred where the paint was sent, which leaves these detached and the close a no-op.
       for (const mask of masks) mask.close();

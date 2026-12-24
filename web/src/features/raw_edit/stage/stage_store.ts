@@ -96,11 +96,10 @@ export class StageStore {
   /**
    * The sensor's noise as the open measured it off the mosaic, for the loupe to hand back.
    *
-   * Nothing here reads the numbers: the tick's own denoise works on the warped frame and has
-   * `noise` for that. This is the tile renderer's, and it travels back rather than being
-   * measured again because a tile is a crop of the photograph and a crop's own fit is not the
-   * photograph's. Null for a frame decoded without an adapter, and for a sensor whose pattern the
-   * denoise has no colour to separate - see [`denoises`].
+   * Nothing here reads the numbers: it is the tile renderer's, and it travels back rather than
+   * being measured again because a tile is a crop of the photograph and a crop's own fit is not
+   * the photograph's. Null where the open measured none, as for a sensor whose pattern
+   * the denoise has no colour to separate (`galosh::filters`).
    */
   @observable accessor noiseFit: NoiseFit | null = null;
 
@@ -180,7 +179,7 @@ export class StageStore {
    */
   @observable accessor levels: JobLevels | null = null;
 
-  /** The adapter behind the tick, for the readout: this is a GPU pipeline now. */
+  /** The adapter behind the tick, for the readout. */
   @observable accessor adapter = '';
 
   @computed get live(): boolean {

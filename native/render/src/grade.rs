@@ -1058,8 +1058,7 @@ impl Grader {
     }
 }
 
-/// What `encodeLayout` names on the client, in one list so the layout and the bind group
-/// cannot drift apart.
+/// The encode's bindings, in one list so the layout and the bind group cannot drift apart.
 const ENCODE_BINDINGS: [(u32, Binding); 18] = [
     (0, Binding::Uniform),
     (1, Binding::Storage { read_only: true }),
@@ -1081,8 +1080,8 @@ const ENCODE_BINDINGS: [(u32, Binding); 18] = [
     (21, Binding::Detail),
 ];
 
-/// `drawLayout` on the client: `ENCODE_BINDINGS` without the buffer the encode writes, and seen by
-/// the fragment stage rather than by a compute one.
+/// `ENCODE_BINDINGS` without the buffer the encode writes, and seen by the fragment stage rather
+/// than by a compute one.
 const DRAW_BINDINGS: [(u32, Binding); 17] = [
     (0, Binding::Uniform),
     (1, Binding::Storage { read_only: true }),

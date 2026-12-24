@@ -152,9 +152,7 @@ export class PhotoMetadataRepository {
     // loses a restore made on another peer while this one was apart. So
     // `deleted_from_path` is corrected here and does not travel, and a peer holds
     // the old origin against the new path until something decides the bin unit
-    // again. Nothing reads the pair as a *classifier* any more, which is what made
-    // that disagreement matter; it costs only the restore's tidiness, as a rename
-    // does.
+    // again.
     this.db
       .query(
         `UPDATE photos SET recipe = json_set(recipe, '$.path', ?), deleted_from_path = ?, is_missing = 0,

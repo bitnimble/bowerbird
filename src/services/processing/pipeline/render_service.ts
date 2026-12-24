@@ -1,4 +1,5 @@
 import type { AssemblyRecipe } from '../../../schemas/assembly';
+import type { RenditionSource } from '../../../schemas/common';
 import type { ExportOptions } from '../../../schemas/export';
 import type { AlignShape, Job } from '../../../schemas/jobs';
 import type { LibraryConfiguration as Library } from '../../../schemas/libraries';
@@ -14,11 +15,7 @@ import type { Rendition } from '../renditions/renditions';
 import type { CompositeWorker } from '../workers/composite_worker';
 import type { Missing, Shown } from '../workers/prepare_pool';
 import { RenderBudget } from '../workers/render_budget';
-import type {
-  CompositeJobSource,
-  RenditionSource,
-  RenditionWritten,
-} from '../workers/processing_types';
+import type { CompositeJobSource, RenditionWritten } from '../workers/processing_types';
 import type { RenderTiming, RenderedRendition } from '../../../schemas/render_stages';
 import type { RenderTimingsFile } from '../renditions/render_timings_file';
 import { RenderTargets } from './render_targets';
@@ -294,13 +291,11 @@ export abstract class RenderService {
     photoId: string,
     library: Library,
     /**
-     * The worker to fit on, where the caller is holding one open.
-     *
-     * A merge is: the fit, the align, and a rendition - and each job that opens a device of its
-     * own pays half a second compiling the shader modules before it starts (`openComposite`).
-     * Absent, this takes a worker of its own, which is what a caller with only the one job wants.
+     * The worker to fit on, which a merge holds open for the fit, the align and a rendition: each
+     * job that opens a device of its own pays half a second compiling the shader modules before it
+     * starts (`openComposite`).
      */
-    on?: CompositeWorker,
+    on: CompositeWorker,
   ): Promise<void> {
     return this.singlePhoto.measureCameraMatch(rawFilePath, photoId, library, on);
   }

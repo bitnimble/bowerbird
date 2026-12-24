@@ -905,9 +905,5 @@ fn analysis_for(path: &str) -> Option<Vec<u8>> {
 
 /// The photograph's own size, as the catalogue would have it.
 fn size_of(path: &str) -> [usize; 2] {
-    let header = match formats::rendered::is_rendered(path) {
-        true => formats::header::read_rendered(path),
-        false => formats::header::read_path(path),
-    };
-    header.map_or([0, 0], |h| [h.width as usize, h.height as usize])
+    formats::header::read_path(path).map_or([0, 0], |h| [h.width as usize, h.height as usize])
 }

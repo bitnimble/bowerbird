@@ -131,17 +131,15 @@ export function Panel({
 }
 
 export function PanelTitle({
-  id,
   style,
   children,
 }: {
-  id?: string;
   style?: stylex.StyleXStyles;
   children: ReactNode;
 }): JSX.Element {
   const bare = useContext(PanelsInPopup);
   return (
-    <Text variant="label" as="div" id={id} style={[styles.title, bare && styles.titleBare, style]}>
+    <Text variant="label" as="div" style={[styles.title, bare && styles.titleBare, style]}>
       {children}
     </Text>
   );

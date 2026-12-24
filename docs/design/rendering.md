@@ -29,7 +29,7 @@ Mutation exposed a coverage gap: changing BT.2390's knee passed because `eetf` r
 
 **Encode: libaom all-intra**, 12-bit, default 4:2:0 with optional full chroma. The former video medium fixed chroma because nothing decoded 4:4:4 AV1 video; removing it removed that constraint.
 
-**Apply PQ once** (`tone::encode_pq`). Separate still conversion and ffmpeg `zscale` computed the same curve twice and left frames in different domains between grade and encode, preventing shared stages such as output sharpen (§10.9).
+**Apply PQ once.** Applying it again in a still conversion or in ffmpeg's `zscale` leaves frames in different domains between grade and encode, and prevents shared stages such as output sharpen (§10.9).
 
 **The still is encoded in this process, by libavif** (`avif.rs`). What that library puts on the file is the nclx `colr` box - what Chrome reads to decide a still is HDR, and what ffmpeg's avif muxer does not write. Linked rather than spawned, the graded frame reaches it as a pointer instead of being written out, converted and read back: 56MB at 3840 and ~366MB at native resolution, moved three times for a picture no process wanted kept.
 
@@ -104,7 +104,7 @@ There was a third row here, `full` plus the video twin at 510MB. **That 55MB was
 
 So the encoder is given **both ends of the pair**, and every quantizer default is halved to match - `hdr_crf` 20 to 10, the two rendition quantizers 26 to 13, the two lossless ones 16 and 8 to 8 and 4. That is a rescale rather than a quality change: libavif derives the same quality from `0/2N` as from `N/N`. It is not the same file, since libaom also bounds each block's quantizer by the pair and so varies it across a frame given a range, where equal ends hold every block at the quantizer the setting names. The halved numbers are the defaults the schema declares, so a catalogue is built at them; there is no install holding the unscaled ones to bring forward.
 
-The quantizers in the tables above are measurements taken before that rescale, so halve them to get the quantizer the encoder is handed today. The _settings_ no longer name a quantizer at all: they are perceived quality, and `processing/quality.ts` is the one place that becomes libaom's number - the anchors there are what keep this rescale's conclusions attached to a setting a reader can still turn.
+The quantizers in the tables above are measurements taken before that rescale, so halve them to get the quantizer the encoder is handed today. The _settings_ name no quantizer: they are perceived quality, and `processing/analysis/quality.ts` is the one place that becomes libaom's number - the anchors there are what keep this rescale's conclusions attached to a setting a reader can still turn.
 
 Shared libaom did not imply shared setting semantics: that was **inferred, not measured**. The APIs differed and caused the error.
 
@@ -128,10 +128,10 @@ The decode is scene-referred, and scene-referred data carries no exposure: the d
 
 Two ITU standards do the work, so no look had to be invented:
 
-- **ITU-R BT.2408** puts diffuse white at **203 nits** (`HDR_REFERENCE_WHITE_NITS`), the value that makes HDR read at the same brightness as the SDR beside it.
+- **ITU-R BT.2408** puts diffuse white at **203 nits** (`hdr_reference_white_nits`), the value that makes HDR read at the same brightness as the SDR beside it.
 - **ITU-R BT.2390** §5.4.1 supplies the **EETF**'s knee, a roll-off applied in PQ space that compresses everything above the display's peak into it rather than clipping. The knee is held no lower than a third of a stop under diffuse white, or under the target's peak where that is lower (`KNEE_UNDER_WHITE`), so under the perceptual intent diffuse white and below read the same in an SDR rendition as in the HDR one (the default SDR intent, to white, holds its knee lower and trades some of that away, §21); into an SDR white BT.2390's own knee falls as far as a third of white on a frame with a sun in it, which bends a camera-matched render's shoulder a second time. Above the knee the shoulder is rational rather than BT.2390's Hermite, which is monotone only from a knee at or below its own.
 
-Neither standard says _which_ sample is diffuse white, because a camera takes that from the metered exposure and a raw file has no rendering intent. `HDR_WHITE_QUANTILE` (default 0.90) picks it from a histogram - the same heuristic dcraw's auto-bright uses - and is the knob to reach for if a library renders consistently dark or hot.
+Neither standard says _which_ sample is diffuse white, because a camera takes that from the metered exposure and a raw file has no rendering intent. `hdr_white_quantile` (default 0.90) picks it from a histogram - the same heuristic dcraw's auto-bright uses - and is the knob to reach for if a library renders consistently dark or hot.
 
 **A lower quantile renders brighter**, which is the opposite of the obvious reading: it places diffuse white further down the histogram, so everything above it scales up. The default was 0.99 and it was too high for landscape work. On a daylight frame that is half sky, the brightest 1% _is_ sky and specular cloud edges rather than a lit white surface, so the anchor sat where the headroom should have started: peak 470 nits, greenery at 40. Measured on that frame, only **0.002% of pixels** are within a whisker of sensor saturation - a genuine specular tail of ~4,600 out of 60M - while p99 sits a full 1.21 stops below it. At 0.90 the same frame peaks at 823 with its greenery at 70.
 
@@ -445,7 +445,7 @@ The lever if that ever matters is caching geometry by (lens, focal length) rathe
 
 **The colour is fitted here, once, in the domain the grade works in**: Rec.2020 linear normalised so diffuse white is 1.0, which SDR and HDR renditions and the editor all wear. A colour indexed by an 8-bit render level and answering with an 8-bit JPEG level would have its **domain stop at display white** - which is the whole of what HDR adds - and 8 bits of output is coarser than the shadows of a PQ signal, so applying it would band. **The geometry** is a property of the lens and not of a colour space, and it is the expensive half: §10.8 fits it and it is reused as fitted. That normalisation is what makes the curve extrapolable, which is what lets the camera's rendering stop at diffuse white and BT.2390 take over above it (§10.7.1).
 
-**Reuse fitted falloff.** Radius-dependent linear gain preserves §10.8's `(a, b)` in the grade's domain. `apply_lens` warps, then applies falloff to the 16-bit decode before grading.
+**Reuse fitted falloff.** Radius-dependent linear gain preserves §10.8's `(a, b)` in the grade's domain. The lens gather warps, then applies falloff to the 16-bit decode before grading.
 
 Apply falloff _after_ warp because its radius was measured in corrected coordinates, and _before_ fitting colour so curves see the lifted corner levels they will grade.
 

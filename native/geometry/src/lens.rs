@@ -42,7 +42,7 @@ pub fn registered() -> Channels {
     [Vec::new(), Vec::new(), Vec::new()]
 }
 
-/// Whether any channel asks to be read at its own radius.
+/// Whether no channel asks to be read at its own radius.
 pub fn is_registered(channels: &Channels) -> bool {
     channels
         .iter()
@@ -161,8 +161,7 @@ pub fn polynomial_knots(k1: f64, k2: f64, count: usize) -> Vec<f64> {
 /// where a pixel sits rather than what colour it is.
 ///
 /// One struct because §10.8.1 lifts all of it into the HDR grade together and nothing
-/// may lift a subset. Passed as three loose arguments first, and `fit_all` promptly
-/// forgot the falloff on one of the two routes with every test still green.
+/// may lift a subset.
 #[derive(Clone, PartialEq)]
 pub struct Lens {
     /// Radial knots in `SPLINE_UNIT`s, or None where no correction is needed.

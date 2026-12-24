@@ -101,12 +101,7 @@ export class PhotoStateRepository {
       for (const batch of inChunks(ids)) {
         const placeholders = batch.map(() => '?').join(', ');
         if (fields.triage != null) {
-          const rows = this.db
-            .query(
-              `SELECT DISTINCT stack_id FROM photos WHERE id IN (${placeholders}) AND stack_id IS NOT NULL`,
-            )
-            .all(...batch) as { stack_id: string }[];
-          for (const row of rows) stacks.add(row.stack_id);
+          for (const stackId of this.stackIdsIn(batch)) stacks.add(stackId);
         }
         changed += this.db
           .query(`UPDATE photos SET ${sets.join(', ')} WHERE id IN (${placeholders})`)
@@ -138,12 +133,7 @@ export class PhotoStateRepository {
       let changed = 0;
       for (const batch of inChunks(ids)) {
         const placeholders = batch.map(() => '?').join(', ');
-        const rows = this.db
-          .query(
-            `SELECT DISTINCT stack_id FROM photos WHERE id IN (${placeholders}) AND stack_id IS NOT NULL`,
-          )
-          .all(...batch) as { stack_id: string }[];
-        for (const row of rows) stacks.add(row.stack_id);
+        for (const stackId of this.stackIdsIn(batch)) stacks.add(stackId);
         changed += this.db
           .query(`UPDATE photos SET is_hidden = ?, stamp_hidden = ? WHERE id IN (${placeholders})`)
           .run(hidden ? 1 : 0, at, ...batch).changes;
@@ -173,5 +163,15 @@ export class PhotoStateRepository {
       )
       .all(shootId, shootId, shootId, shootId) as { stack_id: string }[];
     for (const row of rows) this.stacks.refreshRepresentative(row.stack_id);
+  }
+
+  private stackIdsIn(batch: readonly string[]): string[] {
+    const placeholders = batch.map(() => '?').join(', ');
+    const rows = this.db
+      .query(
+        `SELECT DISTINCT stack_id FROM photos WHERE id IN (${placeholders}) AND stack_id IS NOT NULL`,
+      )
+      .all(...batch) as { stack_id: string }[];
+    return rows.map((row) => row.stack_id);
   }
 }

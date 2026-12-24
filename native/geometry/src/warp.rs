@@ -129,9 +129,7 @@ impl Plan {
 
     /// The plan an output grid of `out` needs to show `geometry` of a frame of `full`.
     ///
-    /// The one place the crop fractions become an origin and a stride. It was written out twice -
-    /// once in the gather, once in what the shader is checked against - and two copies of the
-    /// rule the whole probe exists to pin is the drift it was meant to catch.
+    /// The one place the crop fractions become an origin and a stride.
     fn for_geometry(full: (f64, f64), out: (usize, usize), geometry: Geometry) -> Plan {
         let radians = geometry.angle_degrees.to_radians();
         let mut plan = Plan {

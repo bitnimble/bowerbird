@@ -116,11 +116,6 @@ export class ScanPresenter {
     this.timer = null;
   }
 
-  @action.bound
-  clearError(): void {
-    this.store.error = null;
-  }
-
   private async poll(): Promise<void> {
     const libraryId = this.store.libraryId;
     if (libraryId == null) return;

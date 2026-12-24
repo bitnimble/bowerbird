@@ -1,9 +1,9 @@
 // Fit, zoom and pan, apart from what is being zoomed.
 //
-// Two surfaces show a photograph now and both have to feel the same: the viewer's `<img>`,
-// which applies this as a CSS transform, and the editor's WebGPU canvas, which redraws at a
-// region instead (`raw_edit_stage.tsx`). The gesture is the same gesture either way, so it
-// lives here and each surface says what to do with the result.
+// Every surface showing a photograph has to feel the same: the viewer's and the merge
+// page's frames, which apply this as a CSS transform, and the editor's WebGPU canvas, which
+// redraws at a region instead (`raw_edit_stage.tsx`). The gesture is the same gesture either
+// way, so it lives here and each surface says what to do with the result.
 //
 // The maths is pure and takes the viewport box as an argument rather than measuring it, so
 // it is safe to run inside a React state updater - which is where it has to run, since
@@ -157,7 +157,7 @@ export function zoomAbout(
 /**
  * The part of the frame a view is showing, in source pixels.
  *
- * What the `<img>` gets for free by being transformed, the canvas has to be told: it draws
+ * What the viewer's frames get for free by being transformed, the canvas has to be told: it draws
  * whatever rectangle it is given at whatever size it is given, so the gesture has to become
  * a rectangle before it means anything there.
  *

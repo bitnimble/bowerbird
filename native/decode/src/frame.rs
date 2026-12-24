@@ -87,13 +87,14 @@ pub struct Frame {
     ///
     /// Read here rather than recomputed downstream because the samples that come out
     /// carry no trace of what was divided out of them. None where the file recorded
-    /// nothing usable, which is the same case `camera_multipliers` declines.
+    /// nothing usable.
     pub as_shot: Option<colour::white_balance::Illuminant>,
     /// The sensor's noise, as the denoise fitted it off this frame's mosaic.
     ///
-    /// None where the decode had no adapter or a filter array that does not tile into 2x2
-    /// sites. It is the only physical description of this photograph's noise anything
-    /// downstream has, and unlike the ISO it can tell a pushed exposure from a clean one.
+    /// None where the decode measured none, as for a filter array the denoise has no colour to
+    /// separate (`galosh::filters`). It is the only physical description of this photograph's
+    /// noise anything downstream has, and unlike the ISO it can tell a pushed exposure from a
+    /// clean one.
     pub noise: Option<denoise::galosh::NoiseFit>,
     /// The share of that noise's variance the denoise left in these samples, 1 where none ran.
     pub noise_left: f32,

@@ -93,11 +93,9 @@ const FORMAT_LABELS: Record<ExportFormat, string> = {
   tiff: ExportStrings.formatTiff(),
 };
 
-// Only what this build can write. A format offered here and refused by the route would be a
-// dialog that fails after the reader has waited for a render.
-const FORMATS: Option<ExportFormat>[] = (Object.keys(FORMAT_LABELS) as ExportFormat[])
-  .filter((format) => EXPORT_FORMATS[format].encoder)
-  .map((format) => ({ value: format, label: FORMAT_LABELS[format] }));
+const FORMATS: Option<ExportFormat>[] = (Object.keys(FORMAT_LABELS) as ExportFormat[]).map(
+  (format) => ({ value: format, label: FORMAT_LABELS[format] }),
+);
 
 // The sizes a reader actually asks for, plus the frame as shot. Long edges rather than
 // dimensions, since a portrait and a landscape frame want the same longest side.

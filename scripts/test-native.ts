@@ -124,7 +124,7 @@ function targetsFor(args: string[]): string[] {
   const matches = (source: string): boolean => filters.some((filter) => holds(source, filter));
 
   const selectors: string[] = [];
-  if (MEMBERS.some((crate) => matches(read(resolve(crate, 'src'), true)))) selectors.push('--lib');
+  if (MEMBERS.some((crate) => matches(read(resolve(crate, 'src'))))) selectors.push('--lib');
   for (const crate of MEMBERS) {
     if (!existsSync(resolve(crate, 'tests'))) continue;
     for (const file of readdirSync(resolve(crate, 'tests'), { withFileTypes: true })) {
@@ -163,11 +163,11 @@ function names(args: string[]): string[] {
 }
 
 /** Every `.rs` under a directory, concatenated - the identifiers are all this reads. */
-function read(from: string, recurse: boolean): string {
+function read(from: string): string {
   let all = '';
   for (const entry of readdirSync(from, { withFileTypes: true })) {
     const path = resolve(from, entry.name);
-    if (entry.isDirectory() && recurse) all += read(path, true);
+    if (entry.isDirectory()) all += read(path);
     else if (entry.isFile() && entry.name.endsWith('.rs')) all += readFileSync(path, 'utf8');
   }
   return all;

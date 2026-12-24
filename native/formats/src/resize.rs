@@ -9,11 +9,7 @@ use units::rgb::{Rgb, RgbRef};
 /// tier on IMG_5360 than one built on a real reduce. Two taps are right where a warp *warps*
 /// - small displacements on prefiltered pixels - and wrong the moment the grid shrinks.
 ///
-/// Lanczos3 because that is what libvips gave the renditions before this replaced it, and
-/// it lands within 1 of 255 of it. Also 17x cheaper in CPU: 15ms against 255ms on that
-/// same reduction, since this is a SIMD integer kernel rather than a general tiled
-/// float pipeline. Single-threaded: already milliseconds, and the callers are inside their
-/// own parallelism.
+/// Single-threaded: already milliseconds, and the callers are inside their own parallelism.
 pub fn resize(source: RgbRef<'_>, width: usize, height: usize) -> Rgb {
     if width == 0 || height == 0 || source.width == 0 || source.height == 0 {
         return Rgb {

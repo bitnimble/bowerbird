@@ -86,10 +86,9 @@ export function pendingMaterialisations(db: Database, libraryId: string): number
  * - a transfer that found somebody else's file at its target and refused to
  *   overwrite it (§7.7), where the file there belongs to the photographer.
  *
- * The second was the scan's blind spot. A flag carries no queue row, so the scan
- * hashed the occupant, found it different, and read the photograph as *modified* -
- * writing the occupant's dimensions, dates, camera and lens onto it, minting a
- * fresh `imported` stamp, and replicating another frame's identity to every peer.
+ * Missing the second, the scan would hash the occupant, read the photograph as
+ * *modified*, and replicate another frame's dimensions, dates, camera and lens to
+ * every peer.
  */
 export function unsettled(db: Database, libraryId: string): { photoId: string; wasAt: string }[] {
   return (

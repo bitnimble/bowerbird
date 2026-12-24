@@ -254,7 +254,6 @@ fn the_page_imports_the_entry_points_this_declares() {
             "setSearched",
             "dropTiles",
             "takeTiles",
-            "takePicture",
             "prepare",
             "attachStage",
             "takeStage",

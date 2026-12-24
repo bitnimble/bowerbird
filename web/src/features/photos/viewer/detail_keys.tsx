@@ -15,6 +15,10 @@ const RENDITION_KEYS: Partial<Record<string, ViewerRendition>> = {
   p: 'max',
 };
 
+// The viewer's keyboard layer. Stepping through frames and judging them is the
+// whole point of a detail view during a cull, so the verdict keys work here
+// exactly as they do in the grid. Separate component so that a keystroke
+// re-renders whichever panel owns what it changed, and nothing else.
 export const DetailKeys = observer(function DetailKeys({
   photoId,
   mode,

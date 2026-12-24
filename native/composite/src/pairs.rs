@@ -651,30 +651,10 @@ fn median(offsets: &[[f64; 2]]) -> Option<[f64; 2]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::scene::noise;
 
     fn searching() -> &'static gpu::Gpu {
         gpu::device().expect("an adapter for the panorama search")
-    }
-
-    /// A lattice of values, deterministic and with nothing periodic about it.
-    fn hashed(ix: i64, iy: i64) -> f64 {
-        let mut h = (ix.wrapping_mul(374_761_393) ^ iy.wrapping_mul(668_265_263)) as u64;
-        h ^= h >> 13;
-        h = h.wrapping_mul(1_274_126_177);
-        h ^= h >> 16;
-        (h & 0xffff) as f64 / 65535.0
-    }
-
-    /// Value noise at one scale, smooth across the lattice so a correlation peak has a curve to
-    /// read rather than a kink.
-    fn noise(x: f64, y: f64, cell: f64) -> f64 {
-        let (u, v) = (x / cell, y / cell);
-        let (ix, iy) = (u.floor(), v.floor());
-        let ease = |t: f64| t * t * (3.0 - 2.0 * t);
-        let (fx, fy) = (ease(u - ix), ease(v - iy));
-        let (ix, iy) = (ix as i64, iy as i64);
-        let across = |dy: i64| hashed(ix, iy + dy) * (1.0 - fx) + hashed(ix + 1, iy + dy) * fx;
-        across(0) * (1.0 - fy) + across(1) * fy
     }
 
     /// A scene with structure at every scale and no period to it, so a translation matches at one

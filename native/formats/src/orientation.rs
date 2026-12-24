@@ -21,22 +21,6 @@ pub struct Tile {
     pub height: usize,
 }
 
-impl Tile {
-    /// The window grown by `halo` on every side, which is what a tile needs.
-    ///
-    /// The denoise is local with a bounded reach, so a tile denoised on its own disagrees with its
-    /// neighbour along the seam unless both were computed with the context that reaches across
-    /// it. The halo is trimmed off by the demosaic's own crop.
-    pub fn with_halo(self, halo: usize) -> Tile {
-        Tile {
-            left: self.left.saturating_sub(halo),
-            top: self.top.saturating_sub(halo),
-            width: self.width + halo * 2,
-            height: self.height + halo * 2,
-        }
-    }
-}
-
 /// The number `assemble.slang` and `linearise.slang` both switch on.
 pub fn code(orientation: rawler::decoders::Orientation) -> u32 {
     match orientation {

@@ -74,7 +74,6 @@ const opens = new Map<number, Open>();
 /** An ask waiting out the warmth resumes after a close posted behind it, and would open it again. */
 const closed = new Set<number>();
 const weights = new Map<string, Promise<void>>();
-const environments = new Map<Environment, Promise<void>>();
 let lost: string | null = null;
 /** What each message still being answered asked for, and the open step it last reported. */
 const asking = new Map<number, { ask: string; step?: string }>();
@@ -303,9 +302,6 @@ class Open {
         return {
           value: await this.renditionAt(ask.file, ask.request, ask.adoptStage, report),
         };
-      case 'takePicture':
-        // The same open, a different picture of it: the stage stays where it was transferred.
-        return { value: this.drawing().takePicture(ask.framed) };
       case 'takeTiles':
         return { value: this.drawing().takeTiles(ask.framed, ask.asked) };
       case 'showTiles':
@@ -758,19 +754,9 @@ async function downloadedModel(
 
 /** A print environment's map, fetched once for the tab the first time a scene names it. */
 async function printEnvironment(environment: Environment): Promise<void> {
-  const fetching =
-    environments.get(environment) ??
-    fetch(printEnvironmentUrls[environment])
-      .then(async (answer) => {
-        if (!answer.ok) throw new Error(`${answer.status} ${answer.statusText}`);
-        holdPrintEnvironment(environment, new Uint8Array(await answer.arrayBuffer()));
-      })
-      .catch((why: unknown) => {
-        environments.delete(environment);
-        throw why;
-      });
-  environments.set(environment, fetching);
-  await fetching;
+  await held(`print:${environment}`, async () =>
+    holdPrintEnvironment(environment, await bytesAt(printEnvironmentUrls[environment])),
+  );
 }
 
 async function heldRendition(

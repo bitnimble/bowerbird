@@ -111,7 +111,7 @@ export const SettingsSchema = z.object({
   // same reason and has no setting: a tile is a thumbnail either way, and one number for
   // the wall of them is what keeps them a wall.
   panorama_full_rendition_size: z.number().int().min(1).default(16384),
-  // Perceived quality, 0-100 and higher is better, which `processing/quality.ts` turns
+  // Perceived quality, 0-100 and higher is better, which `processing/analysis/quality.ts` turns
   // into whatever the encoder for this rendition counts in. One number per rendition
   // rather than an SDR one and an HDR one: the same picture needs a far tighter
   // quantizer in PQ than in sRGB (§10.7), and which is which is the mapping's business

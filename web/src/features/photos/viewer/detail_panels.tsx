@@ -214,7 +214,7 @@ export const CameraPanel = observer(function CameraPanel({
   );
 });
 
-// Which setting wrote the file on screen. `processing_service.target` splits these by
+// Which setting wrote the file on screen. `RenderTargets.target` splits these by
 // rendition, so reading one of them for every rendition reports a number that never touched
 // the other file.
 function qualityLabel(settings: Settings, showing: 'full' | 'max'): string {
@@ -522,8 +522,3 @@ export const RemoteOriginal = observer(function RemoteOriginal({
     </>
   );
 });
-
-// The viewer's keyboard layer. Stepping through frames and judging them is the
-// whole point of a detail view during a cull, so the verdict keys work here
-// exactly as they do in the grid. Separate component so that a keystroke
-// re-renders whichever panel owns what it changed, and nothing else.

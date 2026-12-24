@@ -115,12 +115,7 @@ export class ViewerPresenter {
     // Neither camera picture carries the edits just made.
     const override = this.store.overrideFor(photoId);
     if (override === 'embedded' || override === 'camera') this.clearRendition();
-    if (orientationChanged) {
-      this.store.orientationVersions.set(
-        photoId,
-        (this.store.orientationVersions.get(photoId) ?? 0) + 1,
-      );
-    }
+    if (orientationChanged) this.bumpOrientation(photoId);
     this.store.details.delete(photoId);
   }
 
@@ -132,11 +127,15 @@ export class ViewerPresenter {
     chooseRendition: boolean,
   ): void {
     keep(this.store.editDocs, photoId, doc);
+    this.bumpOrientation(photoId);
+    if (chooseRendition && this.store.rendition == null) this.store.rendition = rendition;
+  }
+
+  private bumpOrientation(photoId: string): void {
     this.store.orientationVersions.set(
       photoId,
       (this.store.orientationVersions.get(photoId) ?? 0) + 1,
     );
-    if (chooseRendition && this.store.rendition == null) this.store.rendition = rendition;
   }
 
   @action.bound

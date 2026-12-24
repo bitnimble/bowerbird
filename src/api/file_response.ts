@@ -1,4 +1,18 @@
 import type { BunFile } from 'bun';
+import { soleInputOf } from '../schemas/recipes';
+import type { BasicPhoto } from '../services/photos/paths/photo_paths_repository';
+import { isRendered, originalMediaType } from '../utils/scan';
+
+// Quotes and backslashes would end the header's quoted-string early, and a file
+// on disk is free to contain either.
+export function attachment(filename: string): string {
+  return `attachment; filename="${filename.replace(/["\\]/g, '')}"`;
+}
+
+export function embeddedMediaType(photo: BasicPhoto): string {
+  const file = soleInputOf(photo.recipe) ?? '';
+  return isRendered(file) ? originalMediaType(file) : 'image/jpeg';
+}
 
 export function fileResponse(
   file: BunFile,

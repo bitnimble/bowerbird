@@ -97,8 +97,8 @@ export class Clock {
    * transaction as the work it describes, so it cannot be ahead of what was
    * committed, and a restore that rewinds the catalogue rewinds this with it.
    */
-  static fromDatabase(db: Database, peerId: string, skewMs: number = DEFAULT_SKEW_MS): Clock {
-    const clock = new Clock(peerId, skewMs);
+  static fromDatabase(db: Database, peerId: string): Clock {
+    const clock = new Clock(peerId);
     const row = db.query('SELECT MAX(stamp) AS newest FROM replication_log').get() as {
       newest: string | null;
     };

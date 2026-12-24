@@ -83,17 +83,13 @@ export const compositesApi = {
       ),
     ),
   /** The frames a panorama is composed from, in the order its recipe names them. */
-  listFrames: (
-    id: string,
-    signal?: AbortSignal,
-    activity?: RequestActivity,
-  ): Promise<PhotoSummary[]> =>
+  listFrames: (id: string, activity?: RequestActivity): Promise<PhotoSummary[]> =>
     request(
       PhotoSummaryListSchema,
       'GET',
       route(PathSegment.api(), PathSegment.photos(), id, PathSegment.frames()),
       undefined,
-      { signal, activity },
+      { activity },
     ),
   /** Starts analysing a set of frames into an assembly, answering the job at once. */
   startAssembly: (photoIds: string[]): Promise<AssemblyJobStarted> =>

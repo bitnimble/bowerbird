@@ -297,33 +297,8 @@ pub mod tests {
     fn a_seed_on_something_that_moved_takes_it_from_where_it_went() {
         // A face at `from` in the base and at `to` in the other frame, over ground the two share:
         // read in place, the other frame shows ground where the base shows the face.
-        let (w, h) = SIZE;
         let (from, to) = ([60isize, 60isize], [75isize, 52isize]);
-        let texture = |x: isize, y: isize| {
-            let hashed = ((x as usize).wrapping_mul(73_856_093)
-                ^ (y as usize).wrapping_mul(19_349_663))
-            .wrapping_mul(2_654_435_761);
-            (hashed >> 16) as u8 as f32 / 255.0 * 0.3
-        };
-        let mut level = Vec::new();
-        let mut tint = Vec::new();
-        for p in 0..w * h {
-            let (x, y) = ((p % w) as isize, (p / w) as isize);
-            level.push(0.0);
-            for at in [from, to] {
-                let (dx, dy) = (x - at[0], y - at[1]);
-                let inside = dx * dx + dy * dy < 64;
-                level.push(match inside {
-                    true => 2.0 + texture(dx + 1000, dy + 1000),
-                    false => texture(x, y),
-                });
-                tint.extend([if inside { 0.5 } else { 0.0 }, 0.0]);
-            }
-        }
-        let mut volume = burst([0, 0, 0, 0]);
-        volume.field.level = level;
-        volume.field.tint = tint;
-        let seed = [59, 59, 62, 62];
+        let (volume, seed) = a_disc_that_moved(from, to);
 
         let seams = solve(&drawn(untiled(), seed, 1), &volume).expect("seams");
 

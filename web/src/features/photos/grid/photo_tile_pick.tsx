@@ -65,6 +65,11 @@ const styles = stylex.create({
   },
 });
 
+// The tick box that starts a selection, and the only way into one with a mouse
+// (a touch screen has the long press): the frame itself opens the photo (§18.3.1).
+// Drawn only while the tile is hovered or holds focus, or on a touch screen while
+// anything is selected, so a grid nobody is choosing from is photographs and
+// nothing else.
 export function PhotoTilePick({
   checked,
   selecting,
