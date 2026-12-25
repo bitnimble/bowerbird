@@ -134,7 +134,7 @@ so an SDR AVIF - a library with HDR renditions off, a composite's camera view - 
 browser to RGBA, which is all an SDR picture is, and handed over with the file for its colour
 (`decode::rendered::hold_pixels`, which refuses an HDR file that got that far rather than clip it).
 The open is a finished picture's, unedited, with no analysis read or filed, and anchored at the
-white its file states (`EditRequest::stated_white`) rather than at a quantile, and the page draws it
+white its file states (§7.1), and the page draws it
 at neutral without reading the saved edits. A neutral grade of that frame is the file's own light,
 so the print starts from the picture the viewer shows, and what crosses the network is the file
 rather than the samples it decodes to - 3MB against 59MB for a 10MP rendition.

@@ -121,6 +121,7 @@ impl<'a> Open<'a> {
             matrix: frame.matrix,
             as_shot: frame.as_shot,
             neutral_ceiling: frame.neutral_ceiling,
+            stated_white: frame.stated_white,
         };
         let measured = pollster::block_on(rawshim::open::measure(frame.resident()?, &opening))
             .inspect_err(|why| eprintln!("{}: {why}", self.path))

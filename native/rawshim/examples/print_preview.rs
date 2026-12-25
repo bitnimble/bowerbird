@@ -107,7 +107,6 @@ fn main() -> Result<(), String> {
             repairs: Vec::new(),
             reflection: Default::default(),
             found: None,
-            stated_white: false,
         },
         support::STRENGTHS.sharpen,
     )?;

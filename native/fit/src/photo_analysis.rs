@@ -183,7 +183,8 @@ impl SetStamp {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MeasuredLevels {
     pub levels: Levels,
-    /// The quantile `levels.white` was taken at, which is a library setting rather than a constant.
+    /// The quantile asked for, a library setting: `levels.white` is taken at it, except a finished
+    /// picture's, which is the white its file states.
     pub white_quantile: f64,
 }
 

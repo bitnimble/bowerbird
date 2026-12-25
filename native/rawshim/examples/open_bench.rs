@@ -153,7 +153,6 @@ fn request(photo_analysis: Option<Vec<u8>>) -> rawshim::edit::EditRequest {
         repairs: Vec::new(),
         reflection: Default::default(),
         found: None,
-        stated_white: false,
         // The document's defaults, so the open being timed is the one a reader waits for.
         denoise_luminance: None,
         denoise_colour: None,

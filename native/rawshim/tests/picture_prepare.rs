@@ -90,10 +90,10 @@ fn check_photo(width: usize, height: usize, half_height: usize) {
     std::fs::remove_file(path).expect("fixture removed");
 }
 
-/// The print mockup's claim about a rendition the page opens: graded neutral, it shows the light it
-/// was encoded with.
+/// A JPEG in the editor or a rendition, and a rendition in the print mockup: graded neutral, each
+/// shows the light it was encoded with.
 #[test]
-fn a_rendition_opened_at_its_stated_white_grades_neutral_to_itself() {
+fn a_finished_picture_grades_neutral_to_itself() {
     let (width, height) = (64usize, 48usize);
     // Dim and coloured, which a quantile would lift to reference white.
     let pixels: Vec<u8> = (0..width * height)
@@ -112,23 +112,64 @@ fn a_rendition_opened_at_its_stated_white_grades_neutral_to_itself() {
         .write_image_data(&pixels)
         .expect("PNG pixels");
 
-    let request = |stated_white: bool| -> rawshim::edit::EditRequest {
-        serde_json::from_value(serde_json::json!({
+    let open = |analysis: Option<Vec<u8>>| {
+        let request: rawshim::edit::EditRequest = serde_json::from_value(serde_json::json!({
             "longEdge": 0,
             "grade": { "referenceWhiteNits": 203.0, "whiteQuantile": 0.99 },
             "defringe": 0.0,
-            "statedWhite": stated_white,
+            "photoAnalysis": analysis,
         }))
-        .expect("an open request")
+        .expect("an open request");
+        rawshim::edit::prepare_bytes(&file, &request, 0.0).expect("the picture opens")
     };
-    let measured =
-        rawshim::edit::prepare_bytes(&file, &request(false), 0.0).expect("the picture opens");
+    let opened = open(None);
     assert!(
-        !measured.header.mosaic,
+        !opened.header.mosaic,
         "a finished picture has nothing to denoise"
     );
-    let stated =
-        rawshim::edit::prepare_bytes(&file, &request(true), 0.0).expect("the rendition opens");
+
+    // Catalogues hold levels whose white is a quantile of the picture.
+    let filed = opened
+        .header
+        .photo_analysis
+        .as_deref()
+        .expect("levels to file");
+    let mut filed = fit::photo_analysis::decode(filed).expect("the analysis reads back");
+    let levels = &mut filed
+        .from_render
+        .levels
+        .as_mut()
+        .expect("the levels")
+        .levels;
+    levels.white = units::light::Light::measured(levels.white.raw() / 4.0);
+    let filed = fit::photo_analysis::encode(&filed);
+    let reopened = open(Some(filed.clone()));
+
+    for analysis in [None, Some(filed)] {
+        let request: rawshim::tile::TileRequest = serde_json::from_value(serde_json::json!({
+            "tile": [0, 0, 32, 32],
+            "frame": [width, height],
+            "grade": { "referenceWhiteNits": 203.0, "whiteQuantile": 0.99 },
+            "strengths": { "sharpen": 0.0, "defringe": 0.0 },
+            "photoAnalysis": analysis,
+        }))
+        .expect("a tile request");
+        let tile = rawshim::tile::prepared(rawshim::tile::Source::Bytes(&file), &request)
+            .expect("a tile prepares");
+        assert_eq!(tile.levels.white.raw(), colour::transfer::FULL_SCALE);
+    }
+
+    let path = std::env::temp_dir().join(format!(
+        "bowerbird-finished-white-{}.png",
+        std::process::id()
+    ));
+    std::fs::write(&path, &file).expect("fixture file");
+    let mut job = job(path.to_str().expect("fixture path"));
+    job.sharpen = 0.0;
+    job.defringe = 0.0;
+    let rendered = rawshim::picture::prepared(&job, 0, None, &[]);
+    std::fs::remove_file(path).expect("fixture removed");
+    let rendered = rendered.expect("the rendition's frame prepares");
 
     let shown = |prepared: &rawshim::edit::Prepared| -> Vec<u8> {
         let gpu = gpu::device().expect("an adapter");
@@ -163,14 +204,14 @@ fn a_rendition_opened_at_its_stated_white_grades_neutral_to_itself() {
             .max()
             .unwrap_or(0)
     };
-    assert!(
-        worst(&shown(&measured)) > 20,
-        "a quantile anchor re-exposes the picture"
-    );
-    assert!(
-        worst(&shown(&stated)) <= 2,
-        "the rendition comes back as it was encoded"
-    );
+    for (how, prepared) in [
+        ("opened", &opened),
+        ("opened with a quantile's white on file", &reopened),
+        ("rendered", &rendered),
+    ] {
+        let off = worst(&shown(prepared));
+        assert!(off <= 2, "{how}, it is {off} codes from its file");
+    }
 }
 
 #[cfg(feature = "fixtures")]

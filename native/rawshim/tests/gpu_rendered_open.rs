@@ -75,13 +75,7 @@ fn a_png_opens_through_the_chain_a_raw_opens_through() {
         "and there is no mosaic to have fitted one off"
     );
 
-    // The levels are the photograph's, measured off the frame the chain coded: an sRGB picture
-    // whose brightest pixels are white puts diffuse white at the top of the scale.
-    assert!(
-        header.white.raw() > 40000.0,
-        "diffuse white came back at {}",
-        header.white.raw()
-    );
+    assert_eq!(header.white.raw(), colour::transfer::FULL_SCALE);
     assert!(header.peak >= header.white);
     // And the frame is a picture rather than a flat buffer, which is what a decode that lost its
     // pixels somewhere in the chain would leave. These are normalised PQ, not the linear samples

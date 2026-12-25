@@ -1089,7 +1089,6 @@ mod decode_geometry {
             repairs: Vec::new(),
             reflection: Default::default(),
             found: None,
-            stated_white: false,
         };
 
         let held = pollster::block_on(decode::hold_bytes(&bytes)).expect("held");
@@ -4342,7 +4341,6 @@ mod pictures {
                 repairs: Vec::new(),
                 reflection: Default::default(),
                 found: None,
-                stated_white: false,
             },
             40.0,
         )
@@ -4497,7 +4495,6 @@ mod one_open_at_a_time {
             repairs: Vec::new(),
             reflection: Default::default(),
             found: None,
-            stated_white: false,
             // The document's own defaults, so the open this times is the one a reader gets
             // rather than a cheaper one that skips the denoise.
             denoise_luminance: Some(20.0),

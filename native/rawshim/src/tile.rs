@@ -276,6 +276,7 @@ pub async fn prepared_on_device(
     // photograph's and not the crop's however small the crop is.
     let wb_gains = frame.wb_gains;
     let noise_left = frame.noise_left;
+    let stated_white = frame.stated_white;
     // Where the decode left it, which is on the device: the coding, the defringe and the gather are
     // all shaders, so a window that came out of `decode_tile_source` never crosses the bus at all.
     let resident = match frame.pixels {
@@ -309,6 +310,7 @@ pub async fn prepared_on_device(
             .await
             .ok_or("the frame's levels could not be measured")?,
     }
+    .at_stated_white(stated_white)
     .anchored();
     // Coded against those levels and defringed, as `job::Base::build` codes a whole frame: no lens
     // here, because a window's warp is the photograph's own over that window and happens below.

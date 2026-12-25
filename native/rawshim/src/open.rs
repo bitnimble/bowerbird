@@ -56,6 +56,8 @@ pub struct Opening<'a> {
     pub as_shot: Option<colour::white_balance::Illuminant>,
     /// `decode::frame::Frame::neutral_ceiling`, the clip a DNG's own rendering anchors its white to.
     pub neutral_ceiling: f32,
+    /// `decode::frame::Frame::stated_white`, which a finished picture is anchored at.
+    pub stated_white: Option<units::light::Light<units::light::Level>>,
 }
 
 /// Everything an open measured, in the units the stages below it read.
@@ -220,7 +222,8 @@ pub async fn measure(frame: &Resident, how: &Opening<'_>) -> Result<Measured, St
                 .await
                 .ok_or("the frame's levels could not be measured")?
         }
-    };
+    }
+    .at_stated_white(how.stated_white);
     lap("levels");
 
     let matched = match matched {

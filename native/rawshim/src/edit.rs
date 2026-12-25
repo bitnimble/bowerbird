@@ -73,10 +73,6 @@ pub struct EditRequest {
     /// The layer an earlier open found for these same strokes, taken out rather than found again.
     #[serde(skip)]
     pub found: Option<std::sync::Arc<dereflect::Layer>>,
-    /// Diffuse white where a finished picture states it rather than where its histogram puts it:
-    /// a rendition shown as it was encoded.
-    #[serde(default)]
-    pub stated_white: bool,
 }
 
 fn lens_and_colour() -> fit::hdr::CameraMatch {
@@ -423,7 +419,6 @@ pub async fn from_frame(
         let noise_fit = frame.noise;
         let stored = request.stored();
         let as_shot = frame.as_shot;
-        let stated_white = frame.white_to_anchor(request.stated_white)?;
         let (width, height) = (frame.width, frame.height);
         // The capture sigma is in sensor pixels, and this frame's may not be: a decode that
         // halved hands the window machinery a frame at half the sensor's density.
@@ -467,6 +462,7 @@ pub async fn from_frame(
             matrix: frame.matrix,
             as_shot,
             neutral_ceiling: frame.neutral_ceiling,
+            stated_white: frame.stated_white,
         };
         if mosaic {
             report(decode::open_stage::Stage::Matching);
@@ -489,10 +485,6 @@ pub async fn from_frame(
                 dereflect::removal(gpu, &looked, full, reflection, matched.as_ref())
             }),
             (None, None) => None,
-        };
-        let levels = match stated_white {
-            Some(white) => levels.at_stated_white(white),
-            None => levels,
         };
         // The frame's own where nothing was on file, in the sensor's pixels rather than this
         // decode's: the same scaling `sensor_long` above carries, for the same halving.

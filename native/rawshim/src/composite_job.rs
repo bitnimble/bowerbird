@@ -399,7 +399,8 @@ pub fn align(gpu: &'static gpu::Gpu, pano: &CompositeJob, shape: Shape) -> Resul
 /// tinted, the sky simply had its modelling squeezed out at the top.
 ///
 /// **A composite of the cameras' own pictures is not measured at all**, which is the whole of
-/// [`camera_levels`]: those frames arrive with a white already in them.
+/// [`camera_levels`]: those frames arrive with a white already in them. So do JPEGs and HEICs, whose
+/// composite [`base`] anchors at that white, taking only the peak and the floor from here.
 ///
 /// A composite of the photographs themselves is measured, off what the catalogue kept about each or
 /// off a bounded decode - a thousand pixels on the long edge, which is a quantile over a million
@@ -444,6 +445,8 @@ fn whole_levels(
         };
         if let Some(levels) = file
             .analysis
+            // A finished picture's filed white is its file's, which is no quantile to combine.
+            .filter(|_| !formats::rendered::is_rendered(file.path))
             .and_then(|a| a.from_render.levels)
             .and_then(|m| m.levels_at(job.grade.white_quantile))
         {
@@ -881,10 +884,8 @@ pub(crate) fn base(
         from,
         weight: composite::tile::Weight::Feather,
     };
-    let averaged_over = match from == composite::tile::From::Original
-        && wanted.stack() == Some(burst::Stack::HAND_HELD)
-        && decode::all_finished(&paths)
-    {
+    let finished = from == composite::tile::From::Original && decode::all_finished(&paths);
+    let averaged_over = match finished && wanted.stack() == Some(burst::Stack::HAND_HELD) {
         true => Some(composite::tile::averaged_over(spec, &everything)?),
         false => None,
     };
@@ -1035,6 +1036,8 @@ pub(crate) fn base(
         stacked.reclaim();
     }
     let (levels, matched) = measured?;
+    let stated = finished.then(|| units::light::Light::measured(colour::transfer::FULL_SCALE));
+    let levels = levels.map(|levels| levels.at_stated_white(stated).anchored());
     if std::env::var_os("PANO_TRACE").is_some() {
         println!(
             "  levels {:?}, colour {}",
@@ -2219,10 +2222,10 @@ mod tests {
 
     /// Nothing a render of a RAW measured reaches a composite of the cameras' own pictures.
     ///
-    /// **The arm decides three things at once, and each of them would be a whole tile out.** The
-    /// levels the strips are coded against, the colour the canvas is graded through, and the
-    /// analysis the sharpen and the roll-off read - all of them are the reference photograph's for
-    /// a composite of the photographs, and none of them describes what a body printed. Held here
+    /// **The arm decides two things at once, and each of them would be a whole tile out.** The
+    /// colour the canvas is graded through, and the analysis the sharpen and the roll-off read -
+    /// both are the reference photograph's for a composite of the photographs, and neither
+    /// describes what a body printed. Held here
     /// rather than at `composite::tile::prepared`, because this is where the choice is made and a render
     /// job is what crosses it.
     #[test]
@@ -2277,7 +2280,7 @@ mod tests {
         assert_eq!(camera.levels.white.raw(), colour::transfer::FULL_SCALE);
         assert_eq!(camera.levels.peak.raw(), colour::transfer::FULL_SCALE);
 
-        // The same job off the photographs takes all three, which is what makes the three
+        // The same job off the photographs takes the match and the blur, which is what makes the
         // assertions above a decision rather than an absence.
         let ours = base(
             &rendering,
@@ -2294,11 +2297,6 @@ mod tests {
             "a render of a RAW is graded through a body's colour"
         );
         assert_eq!(ours.capture_sigma, Some(1.25));
-        assert!(
-            ours.levels.white.raw() < colour::transfer::FULL_SCALE,
-            "the sources' own white is measured, and came back {}",
-            ours.levels.white.raw(),
-        );
         for mode in [fit::hdr::CameraMatch::Lens, fit::hdr::CameraMatch::None] {
             rendering.camera_match = mode;
             let composite = rendering.composite.as_ref().expect("composite");
@@ -2355,6 +2353,86 @@ mod tests {
                 composite::scene::written(&directory, &format!("held{at}.png"), &grained)
             })
             .collect()
+    }
+
+    /// A merge or a panorama of JPEGs is as bright as the JPEGs, which no quantile of them is.
+    #[test]
+    fn a_composite_of_finished_pictures_is_as_bright_as_they_are() {
+        use composite::tile::From;
+        let paths = hand_held("as-bright", 3, 0.0);
+        let mut aligning = job(&paths, serde_json::json!({}), "align");
+        aligning.composite.as_mut().expect("a composite").want = Want::Align {
+            shape: Shape::Burst,
+        };
+        let recipe: composition::Composition =
+            serde_json::from_value(recipe_of(&aligning)).expect("a recipe parses");
+        let of = |paths: &[String], wanted: &CompositeRecipe, from| {
+            let asked = job(paths, serde_json::json!({}), "align");
+            let sources = &asked.composite.as_ref().expect("a composite").sources;
+            let made = base(&asked, sources, wanted, 0, from, None, &[]).expect("a render");
+            let white = made.levels.white.raw();
+            let Cutting::OnDevice(frame) = made.frame else {
+                panic!("a frame on the device")
+            };
+            let coded = pollster::block_on(frame.into_host()).expect("the frame reads back");
+            let sum: f64 = coded.iter().map(|code| f64::from(*code)).sum();
+            (white, sum / coded.len() as f64)
+        };
+        let (white, encoded) = of(&paths[..1], &alone(), From::Camera);
+        assert_eq!(white, colour::transfer::FULL_SCALE);
+        for wanted in [
+            CompositeRecipe::Burst(recipe.clone()),
+            CompositeRecipe::Panorama(recipe),
+        ] {
+            let (white, drawn) = of(&paths, &wanted, From::Original);
+            println!("coded {drawn:.0} where the picture is {encoded:.0}");
+            assert_eq!(white, colour::transfer::FULL_SCALE);
+            assert!(
+                (drawn - encoded).abs() < 0.02 * encoded,
+                "coded {drawn:.0} where the picture is {encoded:.0}"
+            );
+        }
+    }
+
+    /// Beside a RAW a finished picture is measured, whatever white an open of it filed.
+    #[test]
+    fn a_filed_white_does_not_set_a_mixed_panoramas_exposure() {
+        let paths = views("filed-white");
+        let recipe = recipe_of(&job(&paths, serde_json::json!({}), "align"));
+        let spec: composition::Composition =
+            serde_json::from_value(recipe).expect("a recipe parses");
+        let asked = job(&paths, serde_json::json!({}), "align");
+        let white = units::light::Light::measured(colour::transfer::FULL_SCALE);
+        let filed = fit::photo_analysis::PhotoAnalysis {
+            from_render: fit::photo_analysis::FromRender {
+                levels: Some(fit::photo_analysis::MeasuredLevels {
+                    levels: colour::tone::Levels {
+                        white,
+                        peak: white,
+                        floor: None,
+                    },
+                    white_quantile: asked.grade.white_quantile,
+                }),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let gpu = gpu::device().expect("an adapter");
+        let measured = |analysis| {
+            let files: Vec<_> = paths
+                .iter()
+                .map(|path| composite::tile::SourceFile { path, analysis })
+                .collect();
+            let from = composite::tile::From::Original;
+            whole_levels(gpu, &asked, &spec, &files, from, None)
+                .expect("the levels measure")
+                .expect("levels")
+                .white
+                .raw()
+        };
+        let unfiled = measured(None);
+        assert!(unfiled < colour::transfer::FULL_SCALE, "white is {unfiled}");
+        assert_eq!(measured(Some(&filed)), unfiled);
     }
 
     /// Take best parts off finished pictures, which no lens fit ever existed for.

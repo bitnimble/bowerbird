@@ -189,11 +189,7 @@ async function renditionHere(
     settingsApi.get(),
     renditionFile(photoId, rendition, onStep),
   ]);
-  const open: LocalOpen = {
-    longEdge: 0,
-    grade: gradeOf(settings),
-    statedWhite: true,
-  };
+  const open: LocalOpen = { longEdge: 0, grade: gradeOf(settings) };
   return {
     decoder,
     open,

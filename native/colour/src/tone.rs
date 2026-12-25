@@ -247,9 +247,10 @@ impl Levels {
         floor_share(self.floor, self.white)
     }
 
-    /// These levels with diffuse white where the file says it is, for a picture shown as it was
-    /// encoded rather than graded again.
-    pub fn at_stated_white(self, white: Light<Level>) -> Levels {
+    /// These levels with diffuse white where the file says it is, where it says: a finished picture
+    /// is shown as it was encoded rather than exposed again.
+    pub fn at_stated_white(self, stated: Option<Light<Level>>) -> Levels {
+        let Some(white) = stated else { return self };
         Levels {
             white,
             peak: self.peak.max(white),

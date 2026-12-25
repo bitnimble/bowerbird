@@ -794,6 +794,7 @@ impl Base {
         let as_shot = frame.as_shot;
         let wb_gains = frame.wb_gains;
         let neutral_ceiling = frame.neutral_ceiling;
+        let stated_white = frame.stated_white;
         let dust = frame.dust.clone();
         let decode::frame::Pixels::Resident(resident) = frame.pixels else {
             return Err("the render needs a 16-bit scene-linear decode on the device".to_string());
@@ -823,6 +824,7 @@ impl Base {
             matrix,
             as_shot,
             neutral_ceiling,
+            stated_white,
         };
         let crate::open::Measured {
             matched,
@@ -1127,7 +1129,7 @@ impl Base {
                 window.width,
                 window.height,
             )),
-            levels: levels.anchored(),
+            levels: window.levels,
             photograph: drawn.raw(),
             window: Some(render::grade::Window {
                 photograph: drawn,

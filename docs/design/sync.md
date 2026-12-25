@@ -73,6 +73,11 @@ through.
 JPEG _is_ that render, so there is no second rendering of the frame to compare it to and the grade
 takes its neutral arm exactly as a rendition with lens correction off does.
 
+**A white to look for.** A file somebody already exposed says where diffuse white is
+(`Frame::stated_white`), so `Levels::at_stated_white` anchors it there in the editor, a tile, a
+rendition and a merge alike. Opened and not edited, it is as bright as the file; a quantile
+(§10.7.1) would expose it a second time.
+
 **An embedded preview, and any need of one.** The viewer's `embedded` rendition of a JPEG, a PNG, a
 HEIC or an AVIF is the file itself, streamed as it is (`scan::isRendered`), and it is what the viewer
 shows until the photo is edited, whatever the library pre-renders: there is no RAW render to choose,

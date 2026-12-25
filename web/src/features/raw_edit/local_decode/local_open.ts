@@ -34,8 +34,6 @@ export type LocalOpen = {
    */
   photoAnalysis?: number[];
   grade: JobGrade;
-  /** Diffuse white where a rendition states it, so the picture is shown as it was encoded. */
-  statedWhite?: boolean;
 };
 
 /**
