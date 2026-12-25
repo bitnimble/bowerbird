@@ -192,46 +192,14 @@ impl Uploaded<'_> {
             .collect::<Vec<_>>(),
             usage: wgpu::BufferUsages::UNIFORM,
         });
-        let albedo = self.print_albedo_for(scene.refractive_index as f32);
-        let environment = self.print_environment_for(scene.environment);
-        let calibration = self.print_light_for(scene, &environment);
-        recording.holding(&albedo);
-        recording.holding_texture(&environment);
-        recording.holding(&calibration);
-        let (parameters, proof) = self.print_scene_binding(recording, scene, display_peak);
         let pipelines = self.grader.print_surface();
-        let scene_group = self.grader.gpu.bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("print surface scene"),
-            layout: &pipelines.scene_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: parameters.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: albedo.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: calibration.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: proof.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: wgpu::BindingResource::TextureView(&environment.view()),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: wgpu::BindingResource::Sampler(
-                        &self.grader.print_environment_pipelines().sampler,
-                    ),
-                },
-            ],
-        });
+        let scene_group = self.print_scene_group(
+            recording,
+            scene,
+            display_peak,
+            &pipelines.scene_layout,
+            "print surface scene",
+        );
         let lighting = self.print_lighting(recording, scene, shape, &view, &scene_group);
         let group = self.grader.gpu.bind_group(&wgpu::BindGroupDescriptor {
             label: Some("print surface"),

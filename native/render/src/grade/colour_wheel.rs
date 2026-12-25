@@ -366,67 +366,21 @@ impl Uploaded<'static> {
         let fielded = answers(&mut recording, places.len());
         let built = grader.colour_wheel();
         let group = |out: &Buffer| {
+            let mut entries = self.colour_entries(edits, balance, &smoothed);
+            entries.extend([
+                wgpu::BindGroupEntry {
+                    binding: 23,
+                    resource: given.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 24,
+                    resource: out.as_entire_binding(),
+                },
+            ]);
             gpu.bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("colour probe"),
                 layout: &built.probe_layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: edits.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: self.samples.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 2,
-                        resource: wgpu::BindingResource::TextureView(&self.curves),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 3,
-                        resource: wgpu::BindingResource::TextureView(&self.chroma),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 4,
-                        resource: self.matrix.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 7,
-                        resource: wgpu::BindingResource::Sampler(&grader.sampler),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 10,
-                        resource: wgpu::BindingResource::TextureView(&self.chroma_luma),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 12,
-                        resource: grader.nits_of_code.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 14,
-                        resource: balance.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 17,
-                        resource: wgpu::BindingResource::TextureView(&self.neighbourhood),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 19,
-                        resource: wgpu::BindingResource::TextureView(&self.mean),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 21,
-                        resource: wgpu::BindingResource::TextureView(&smoothed),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 23,
-                        resource: given.as_entire_binding(),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 24,
-                        resource: out.as_entire_binding(),
-                    },
-                ],
+                entries: &entries,
             })
         };
         let (scatter_group, field_group) = (group(&scattered.0), group(&fielded.0));

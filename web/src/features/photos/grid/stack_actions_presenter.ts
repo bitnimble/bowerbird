@@ -598,8 +598,7 @@ export class StackActionsPresenter {
    *
    * The bands close themselves: the re-read below is what notices a stack has
    * gone from the collection, and it does it holding the row the reader was on
-   * (`replaceBands`). Emptying them here instead took the bands of stacks that
-   * were never touched with it, and jumped the scroll by their height.
+   * (`replaceBands`).
    */
   async unstackSelection(): Promise<void> {
     const target = this.selectionTarget();

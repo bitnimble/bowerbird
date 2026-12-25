@@ -82,7 +82,7 @@ describe('a slider reaching the picture', () => {
   test('carries the exposure in stops, and asks for a frame', async () => {
     const before = await drawn();
 
-    presenter.settleExposure(1.25);
+    presenter.settle({ exposure: 1.25 });
     expect(await drawn()).toBeGreaterThan(before);
 
     // Stops rather than a gain: `colour.slang` is what raises it, so a host that converted here
@@ -625,7 +625,7 @@ describe('a slider reaching the picture', () => {
 
   test('sends the geometry the reader chose, not the one the tool is showing', async () => {
     presenter.settleStraighten(6);
-    presenter.settleCrop({ left: 0.2, top: 0.1, right: 0.8, bottom: 0.9 });
+    presenter.crop.settleCrop({ left: 0.2, top: 0.1, right: 0.8, bottom: 0.9 });
     await drawn();
 
     // `geometry::warp::Geometry`'s own order, which is what `serde` reads it back as: left, top, right,
@@ -798,7 +798,7 @@ describe('the window each frame is drawn at', () => {
         stage: { canvas: {}, width: 1, height: 1, video: true },
       });
       decoder.handsBack = true;
-      presenter.previewExposure(1);
+      presenter.preview({ exposure: 1 });
       await drawn();
       expect(encoded).toEqual(['stage']);
       expect(stage.videoFrame).toBe(mp4);
@@ -810,7 +810,7 @@ describe('the window each frame is drawn at', () => {
 
   test('keeps the region the canvas shows until the draw of the next one has landed', async () => {
     const whole = { x: 0, y: 0, width: 4000, height: 3000 };
-    presenter.previewExposure(1);
+    presenter.preview({ exposure: 1 });
     await drawn();
     expect(stage.drawn).toEqual({ region: whole, picture: { width: 4000, height: 3000 } });
 
@@ -872,7 +872,7 @@ describe('the window each frame is drawn at', () => {
       expect(drawnOverviews()).toHaveLength(1);
       expect(shown).toHaveLength(1);
 
-      presenter.previewExposure(1);
+      presenter.preview({ exposure: 1 });
       await drawn();
       expect(drawnOverviews()).toHaveLength(1);
       await settled();
@@ -883,7 +883,7 @@ describe('the window each frame is drawn at', () => {
     test('reads nothing back while a slider moves', async () => {
       presenter.attachOverview(overviewCanvas);
       for (const ev of [0.2, 0.4, 0.6, 0.8]) {
-        presenter.previewExposure(ev);
+        presenter.preview({ exposure: ev });
         await drawn();
       }
       expect(drawnOverviews()).toEqual([]);
@@ -920,7 +920,7 @@ describe('the window each frame is drawn at', () => {
       expect(stage.status).toBe('live');
       expect(stage.overviewShown).toBe(false);
 
-      presenter.previewExposure(1);
+      presenter.preview({ exposure: 1 });
       await settled();
       expect(drawnOverviews()).toHaveLength(1);
     });
@@ -931,7 +931,7 @@ describe('the window each frame is drawn at', () => {
     await drawn();
 
     // A slider that leaves the picture the size it was must not throw the reader's zoom away.
-    presenter.previewExposure(1);
+    presenter.preview({ exposure: 1 });
     await drawn();
     expect(stage.region).toEqual({ x: 100, y: 100, width: 1000, height: 750 });
 
@@ -954,12 +954,12 @@ describe('the window each frame is drawn at', () => {
         landed = resolve;
       });
 
-    presenter.previewExposure(0.5);
+    presenter.preview({ exposure: 0.5 });
     runFrames();
     expect(decoder.draws).toBe(1);
 
     // A whole drag's worth of positions while the first one is still drawing.
-    for (const ev of [0.6, 0.7, 0.8, 0.9]) presenter.previewExposure(ev);
+    for (const ev of [0.6, 0.7, 0.8, 0.9]) presenter.preview({ exposure: ev });
     runFrames();
     expect(decoder.draws).toBe(1);
 
@@ -983,7 +983,7 @@ describe('the window each frame is drawn at', () => {
         woken.contrast += 1;
       }),
     ];
-    for (const ev of [0.6, 0.7, 0.8, 0.9]) presenter.previewExposure(ev);
+    for (const ev of [0.6, 0.7, 0.8, 0.9]) presenter.preview({ exposure: ev });
     for (const stop of stops) stop();
     expect(woken).toEqual({ exposure: 5, contrast: 1 });
   });
@@ -1000,7 +1000,7 @@ describe('the window each frame is drawn at', () => {
   test('reports a tick the module refused', async () => {
     decoder.landed = () => Promise.reject(new Error('rawshim gpu: the browser refused a command'));
 
-    presenter.previewExposure(0.5);
+    presenter.preview({ exposure: 0.5 });
     runFrames();
     for (let turn = 0; turn < 4; turn++) await Promise.resolve();
 
@@ -1019,7 +1019,7 @@ describe('the window each frame is drawn at', () => {
   test('says nothing about a tick that was in flight when the editor closed', async () => {
     decoder.landed = () => Promise.reject(new Error('this decoder was closed'));
 
-    presenter.previewExposure(0.5);
+    presenter.preview({ exposure: 0.5 });
     runFrames();
     presenter.close();
     for (let turn = 0; turn < 4; turn++) await Promise.resolve();
@@ -1046,7 +1046,7 @@ describe('the shape the picture takes', () => {
   });
 
   test('follows the crop, and the crop is of the straightened frame', () => {
-    presenter.settleCrop({ left: 0.25, top: 0, right: 0.75, bottom: 1 });
+    presenter.crop.settleCrop({ left: 0.25, top: 0, right: 0.75, bottom: 1 });
     expect(keystone.output.width).toBe(2000);
     expect(keystone.output.height).toBe(3000);
   });
@@ -1065,7 +1065,7 @@ describe('the shape the picture takes', () => {
   });
 
   test('shows the whole frame while the crop tool is open, cropped when it closes', async () => {
-    presenter.settleCrop({ left: 0.25, top: 0, right: 0.75, bottom: 1 });
+    presenter.crop.settleCrop({ left: 0.25, top: 0, right: 0.75, bottom: 1 });
 
     presenter.setCropping(true);
     await drawn();
@@ -1166,7 +1166,7 @@ describe('a picture prepared on the server', () => {
 
     // The whole point of handing over a coded frame: every slider the reader drags is a uniform
     // and a draw on their own device, whatever prepared the picture.
-    presenter.settleExposure(1.25);
+    presenter.settle({ exposure: 1.25 });
     await drawn();
     expect(decoder.exposure).toBeCloseTo(1.25);
 
@@ -1547,7 +1547,7 @@ describe('the level a zoom is served at', () => {
     // Before any window arrives: the page says the picture is 8000 across and the samples are
     // 4000, so a region naming the whole picture has to reach the module as the whole *level*.
     // Handed the page's own numbers, the draw would index twice the buffer it holds.
-    presenter.settleExposure(0.5);
+    presenter.settle({ exposure: 0.5 });
     await drawn();
     const last = decoder.frames.at(-1);
     expect(last?.region.width).toBeCloseTo(PAN_ROW.width / 2, 0);
@@ -1718,7 +1718,7 @@ describe('leaving the editor', () => {
   });
 
   test('asks for the render the reader ended up with', async () => {
-    presenter.settleExposure(1.25);
+    presenter.settle({ exposure: 1.25 });
     await Bun.sleep(0);
 
     presenter.close();
@@ -1740,8 +1740,8 @@ describe('leaving the editor', () => {
         land = () => resolve({ doc, rev: rev + 1, canUndo: true, canRedo: false });
       });
     };
-    presenter.settleExposure(1);
-    presenter.settleExposure(2);
+    presenter.settle({ exposure: 1 });
+    presenter.settle({ exposure: 2 });
     presenter.close();
     land();
     await Bun.sleep(0);
@@ -1763,8 +1763,8 @@ describe('leaving the editor', () => {
         land = () => resolve({ doc, rev: rev + 1, canUndo: true, canRedo: false });
       });
     };
-    presenter.settleExposure(1);
-    presenter.previewExposure(2);
+    presenter.settle({ exposure: 1 });
+    presenter.preview({ exposure: 2 });
     let done = false;
     const flushed = presenter.edit.flush().then(() => {
       done = true;
@@ -1834,7 +1834,7 @@ describe('leaving the editor', () => {
   });
 
   test('asks for nothing when nothing was written', async () => {
-    presenter.previewExposure(1.25);
+    presenter.preview({ exposure: 1.25 });
 
     presenter.close();
     await Bun.sleep(0);
@@ -1844,7 +1844,7 @@ describe('leaving the editor', () => {
   // The server compares, and vouches for the copies on disk where the document came home.
   test('hands the close what the editor opened on', async () => {
     const openedDoc = neutralEdits();
-    presenter.settleExposure(1.25);
+    presenter.settle({ exposure: 1.25 });
     await Bun.sleep(0);
 
     presenter.close();
@@ -1860,7 +1860,7 @@ describe('leaving the editor', () => {
       new Promise((resolve) => {
         land = () => resolve({ doc, rev: 2, canUndo: true, canRedo: false });
       });
-    presenter.settleExposure(1.25);
+    presenter.settle({ exposure: 1.25 });
 
     presenter.close();
     await Bun.sleep(0);
@@ -1877,7 +1877,7 @@ describe('leaving the editor', () => {
       new Promise((resolve) => {
         land = () => resolve({ doc: checkpoint.doc, rev: rev + 1, canUndo: true, canRedo: false });
       });
-    presenter.settleExposure(1.25);
+    presenter.settle({ exposure: 1.25 });
     await Bun.sleep(0);
 
     const cancelled = presenter.cancel();
@@ -1894,8 +1894,8 @@ describe('leaving the editor', () => {
 
   test('a cancel puts back the document and history it opened on', async () => {
     const openedDoc = neutralEdits();
-    presenter.previewExposure(0.5);
-    presenter.settleExposure(1.25);
+    presenter.preview({ exposure: 0.5 });
+    presenter.settle({ exposure: 1.25 });
     await Bun.sleep(0);
 
     expect(await presenter.cancel()).toBe(true);
@@ -1920,8 +1920,8 @@ describe('leaving the editor', () => {
         land = () => resolve({ doc, rev: ++edit.rev, canUndo: true, canRedo: false });
       });
     };
-    presenter.settleExposure(1.25);
-    presenter.settleExposure(2);
+    presenter.settle({ exposure: 1.25 });
+    presenter.settle({ exposure: 2 });
 
     const cancelled = presenter.cancel();
     land();
@@ -1931,7 +1931,7 @@ describe('leaving the editor', () => {
   });
 
   test('a cancel with nothing written writes nothing', async () => {
-    presenter.previewExposure(1.25);
+    presenter.preview({ exposure: 1.25 });
 
     expect(await presenter.cancel()).toBe(true);
     expect(restored).toEqual([]);
@@ -1939,7 +1939,7 @@ describe('leaving the editor', () => {
 
   test('a cancel the server refuses keeps the editor open', async () => {
     photoEditsApi.restore = (): Promise<EditState> => Promise.reject(new Error('offline'));
-    presenter.settleExposure(1.25);
+    presenter.settle({ exposure: 1.25 });
     await Bun.sleep(0);
 
     expect(await presenter.cancel()).toBe(false);
@@ -1949,7 +1949,7 @@ describe('leaving the editor', () => {
   test('a cancel refused because the edits moved elsewhere reports a conflict', async () => {
     photoEditsApi.restore = (): Promise<EditState> =>
       Promise.reject(new ApiError('CONFLICT', 'these edits have moved on', 409));
-    presenter.settleExposure(1.25);
+    presenter.settle({ exposure: 1.25 });
     await Bun.sleep(0);
 
     expect(await presenter.cancel()).toBe(false);

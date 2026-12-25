@@ -73,7 +73,7 @@ const painter: Promise<StagePainter> = device.then((opened) => new StagePainter(
 const opens = new Map<number, Open>();
 /** An ask waiting out the warmth resumes after a close posted behind it, and would open it again. */
 const closed = new Set<number>();
-const weights = new Map<string, Promise<void>>();
+const fetches = new Map<string, Promise<void>>();
 let lost: string | null = null;
 /** What each message still being answered asked for, and the open step it last reported. */
 const asking = new Map<number, { ask: string; step?: string }>();
@@ -693,21 +693,21 @@ async function reflectionModel(reflection: string): Promise<void> {
 
 /** The module holds one of each model; a key cached earlier no longer says what it holds. */
 function forgetOthers(model: string, key: string): void {
-  for (const cached of weights.keys()) {
-    if (cached.startsWith(model) && cached !== key) weights.delete(cached);
+  for (const cached of fetches.keys()) {
+    if (cached.startsWith(model) && cached !== key) fetches.delete(cached);
   }
 }
 
 /** Fetches what `key` names once for the tab, unless a fetch of it failed. */
 async function held(key: string, fetching: () => Promise<void>): Promise<void> {
   const holding =
-    weights.get(key) ??
+    fetches.get(key) ??
     fetching().catch((why: unknown) => {
       // Cleared, or the tab is stuck on one failed fetch for the rest of its life.
-      weights.delete(key);
+      fetches.delete(key);
       throw why;
     });
-  weights.set(key, holding);
+  fetches.set(key, holding);
   await holding;
 }
 

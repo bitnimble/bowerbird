@@ -111,11 +111,27 @@ pub fn no_warp() -> [f64; 6] {
 ///
 /// **The host's statement of what `composite_gather.slang` does between the canvas and the ray**,
 /// and pinned against it by `the_gather_places_a_pixel_where_the_recipe_does`.
-pub fn warped_canvas(source: &SourceSpec, canvas: [f64; 2]) -> [f64; 2] {
-    let [a, b, c, d, tx, ty] = source.warp;
+pub fn warped_canvas(warp: [f64; 6], canvas: [f64; 2]) -> [f64; 2] {
+    let [a, b, c, d, tx, ty] = warp;
     [
         a * canvas[0] + b * canvas[1] + tx,
         c * canvas[0] + d * canvas[1] + ty,
+    ]
+}
+
+/// `warp` restated for a canvas coordinate relative to `centre`: with `q = p - centre`,
+/// `M*p + b - centre` is `M*q + (M*centre + b - centre)`, so the shader needs no centre of its
+/// own. The identity's translation comes out exactly zero.
+pub fn about_centre(warp: [f64; 6], centre: [f64; 2]) -> [f64; 6] {
+    let [a, b, c, d, tx, ty] = warp;
+    let [cx, cy] = centre;
+    [
+        a,
+        b,
+        c,
+        d,
+        a * cx + b * cy + tx - cx,
+        c * cx + d * cy + ty - cy,
     ]
 }
 

@@ -14,6 +14,9 @@ export const color = stylex.defineVars({
   rose: '#e2685f',
   moss: '#5fb87a',
   field: '#0f1319',
+  inkOnSatin: '#08111f',
+  inkOnMoss: '#04180b',
+  inkOnRose: '#200807',
 });
 
 export const font = stylex.defineVars({

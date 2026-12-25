@@ -9,7 +9,7 @@ import { ShowSidebarButton } from '../../../ui/page';
 import { DRAGS_WINDOW } from '../../../ui/title_bar';
 import { Row } from '../../../ui/row';
 import { SegmentedControl } from '../../../ui/segmented_control';
-import { filename } from '../photos_store';
+import { fileNameOf } from '../photos_store';
 import { PhotoDetailStrings } from '../viewer/photo_detail_page.strings';
 import { sideKeys, type Placed, type Verdict } from './stack_triage';
 import { StackTriageStrings } from './stack_triage_page.strings';
@@ -56,7 +56,7 @@ export function drawnAxis(store: { mode: TriageMode; placement: Placed | null })
 }
 
 export function nameOf(photo: PhotoSummary): string {
-  return filename(photo.file_path, photo.id);
+  return fileNameOf(photo.file_path, photo.id);
 }
 
 const Verdicts = observer(function Verdicts({ ready }: { ready: boolean }): JSX.Element {

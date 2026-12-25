@@ -58,7 +58,7 @@ export const PhotoRating = observer(function PhotoRating({
   );
 });
 
-export const StaleRendition = observer(function StaleRendition({
+const StaleRendition = observer(function StaleRendition({
   photoId,
 }: {
   photoId: string;
@@ -474,7 +474,7 @@ export const RawPanel = observer(function RawPanel({
 // The RAW is on another device (§7.5). The pictures here came from a peer's
 // renditions, which is enough to look at and to judge; the editor is what needs
 // the file, so fetching it is offered rather than done.
-export const RemoteOriginal = observer(function RemoteOriginal({
+const RemoteOriginal = observer(function RemoteOriginal({
   photoId,
   libraryId,
   unreachable,

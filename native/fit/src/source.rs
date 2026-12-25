@@ -315,36 +315,6 @@ async fn run(
     })
 }
 
-/// A resident plane on the host, which only a test wants: everything else reads the buffer.
-#[cfg(test)]
-async fn read_plane(
-    gpu: &'static gpu::Gpu,
-    plane: &crate::hdr::Source,
-) -> Option<crate::hdr::Plane> {
-    let bytes = (plane.width * plane.height * 3 * 4) as u64;
-    let mut recording = gpu.record();
-    let out = recording.buffer(&wgpu::BufferDescriptor {
-        label: Some("fit plane out"),
-        size: bytes,
-        usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-    recording.copy_buffer_to_buffer(&plane.buffer, 0, &out, 0, bytes);
-    recording.submit();
-    let data = gpu::read_back(gpu, &out, |mapped| {
-        mapped
-            .par_chunks_exact(4)
-            .map(|word| f64::from(f32::from_ne_bytes([word[0], word[1], word[2], word[3]])))
-            .collect::<Vec<f64>>()
-    })
-    .await?;
-    Some(crate::hdr::Plane {
-        width: plane.width,
-        height: plane.height,
-        data,
-    })
-}
-
 /// A render assembled from codes, for the tests that measure one rather than produce one.
 #[cfg(test)]
 pub(crate) fn uploaded_render(gpu: &'static gpu::Gpu, image: units::rgb::RgbRef<'_>) -> Rendered {
@@ -515,8 +485,8 @@ mod tests {
         let prepared = pollster::block_on(super::prepared(gpu, &resident, width, 0.9))
             .expect("the device prepared the frame");
 
-        let plane =
-            pollster::block_on(super::read_plane(gpu, &prepared.plane)).expect("the plane back");
+        let plane = pollster::block_on(crate::hdr::read_plane(gpu, &prepared.plane))
+            .expect("the plane back");
         let want = crate::hdr::render_srgb8(&plane, prepared.levels.white);
         let got =
             pollster::block_on(super::read_render(gpu, &prepared.rendered)).expect("the render");

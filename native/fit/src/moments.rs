@@ -126,13 +126,7 @@ pub async fn partials(
     recording.copy_buffer_to_buffer(&partial, 0, &staging, 0, (words * 4) as u64);
     recording.submit();
 
-    let read = gpu::read_back(gpu, &staging, |mapped| {
-        mapped
-            .chunks_exact(4)
-            .map(|word| f64::from(f32::from_ne_bytes([word[0], word[1], word[2], word[3]])))
-            .collect::<Vec<f64>>()
-    })
-    .await?;
+    let read = crate::hdr::read_floats(gpu, &staging).await?;
     Some(
         read.chunks_exact(blocks * MOMENT_WORDS)
             .take(matrices.len())

@@ -252,12 +252,7 @@ pub async fn select(
     };
 
     let mut recording = gpu.record();
-    let idle = recording.buffer(&wgpu::BufferDescriptor {
-        label: Some("unused"),
-        size: 4,
-        usage: storage,
-        mapped_at_creation: false,
-    });
+    let idle = crate::hdr::unused_buffer(&mut recording);
     let selecting = group(&idle);
     let over_pixels = ((width as u32).div_ceil(16), (height as u32).div_ceil(16), 1);
     let over_blocks = (blocks as u32, 1, 1);

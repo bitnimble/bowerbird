@@ -54,8 +54,7 @@ export function osxcrossEnv(): Record<string, string> {
     ...(sdk != null && {
       [`CARGO_TARGET_${upper}_RUSTFLAGS`]: `-L native=${join(sdk, 'usr', 'lib')}`,
     }),
-    // Kept for the linker rather than for bindgen: an editor build parses no C headers at all
-    // now, so there is nothing for bindgen's own clang to be pointed at.
+    // For the linker: an editor build parses no C headers, so bindgen needs no SDK.
     ...(sdk != null && { SDKROOT: sdk }),
   };
 }

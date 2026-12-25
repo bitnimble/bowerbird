@@ -432,8 +432,8 @@ export class PhotoReadService {
   rangeOf(request: PhotoRangeRequest): PhotoSummary[] {
     const { scope, filters, from, to } = request;
     const listFilters = fromSelectionFilters(filters);
-    const bounds = { from, to };
     const ordering = this.orderingOf(scope);
+    const bounds = { from, to };
     switch (scope.kind) {
       case 'library':
         return this.withShownRendition(

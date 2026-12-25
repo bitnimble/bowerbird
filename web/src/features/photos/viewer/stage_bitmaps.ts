@@ -216,11 +216,7 @@ async function decodePicture(
       //
       // So a caller that is going to crop gets a bitmap instead, whose pixels are the turned
       // ones and whose rects therefore mean what they say.
-      const turned =
-        rotation !== 0 ||
-        image.codedWidth !== image.displayWidth ||
-        image.codedHeight !== image.displayHeight;
-      if (!cropped || !turned || planarLayout(image, rotation) != null) {
+      if (!cropped || !cropsMisread(image, rotation)) {
         return {
           picture: image,
           close: () => image.close(),
@@ -295,6 +291,14 @@ async function decodePicture(
   };
 }
 
+function cropsMisread(frame: VideoFrame, rotation: Decoded['rotation']): boolean {
+  const turned =
+    rotation !== 0 ||
+    frame.codedWidth !== frame.displayWidth ||
+    frame.codedHeight !== frame.displayHeight;
+  return turned && planarLayout(frame, rotation) == null;
+}
+
 async function refusePlanes(natural: { width: number; height: number }): Promise<string | null> {
   if (!canDecodeAvifPlanes()) {
     return `no shared memory (crossOriginIsolated ${globalThis.crossOriginIsolated})`;
@@ -334,14 +338,11 @@ export async function decodeFrame(
 /** Every pixel of the file, in rects that mean what they say (`decodePicture`'s `cropped`). */
 function holdsEveryPixel(frame: Decoded): boolean {
   const { picture } = frame;
-  const turned =
+  const misread =
     typeof VideoFrame === 'function' &&
     picture instanceof VideoFrame &&
-    (frame.rotation !== 0 ||
-      picture.codedWidth !== picture.displayWidth ||
-      picture.codedHeight !== picture.displayHeight) &&
-    planarLayout(picture, frame.rotation) == null;
-  return !turned && frame.width === frame.naturalWidth && frame.height === frame.naturalHeight;
+    cropsMisread(picture, frame.rotation);
+  return !misread && frame.width === frame.naturalWidth && frame.height === frame.naturalHeight;
 }
 
 /**
@@ -380,7 +381,7 @@ export async function decodeDetail(source: string): Promise<Decoded> {
 export function releaseDetail(source: string): void {
   const held = detailHeld.get(source);
   if (held != null) {
-    closeFrame(held);
+    closeDecoded(held);
     detailHeld.delete(source);
   }
   const running = detailInFlight.get(source);
@@ -390,11 +391,10 @@ export function releaseDetail(source: string): void {
   }
 }
 
-// Marked before it is closed: a draw that started before this and
-// resolves after it reads the flag, and drawing a closed frame is an invalid texture rather
-// than an exception - so without it the failure is a blank canvas and a console full of GPU
-// validation errors.
-function closeFrame(decoded: Decoded): void {
+// Marked before it is closed: a draw that started before this and resolves after it reads the
+// flag, and drawing a closed frame is an invalid texture rather than an exception - so without
+// it the failure is a blank canvas and a console full of GPU validation errors.
+function closeDecoded(decoded: Decoded): void {
   decoded.closed = true;
   decoded.close();
 }
@@ -508,7 +508,7 @@ function decodedAt(
     // reachable (below), and overwriting silently would leave the first unreachable and open -
     // which is the whole file, held until the tab does.
     const stale = store.get(source);
-    if (stale != null) closeFrame(stale);
+    if (stale != null && stale !== decoded) closeDecoded(stale);
     store.set(source, decoded);
     forget(running, source, abort);
     return decoded;
@@ -563,7 +563,7 @@ export function keepOnly(
   }
   for (const [source, decoded] of held) {
     if (live.has(source)) continue;
-    closeFrame(decoded);
+    closeDecoded(decoded);
     held.delete(source);
   }
   for (const [source, running] of inFlight) {

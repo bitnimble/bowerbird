@@ -1006,11 +1006,7 @@ mod tests {
         assert_eq!(
             parsed,
             Invocation::Update {
-                plan: Plan {
-                    home: plan.home.clone(),
-                    install: plan.install.clone(),
-                    renames: plan.renames.clone()
-                },
+                plan,
                 wait: 42,
                 relaunch,
             }

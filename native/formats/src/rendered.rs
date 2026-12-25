@@ -613,31 +613,13 @@ fn interleave(bytes: &[u8], pixels: usize, channels: usize, wide: bool) -> Vec<u
 
 /// The turn an EXIF block asks for, which is where a PNG's and a JPEG's orientation lives.
 fn exif_turn(exif: Option<&[u8]>) -> Orientation {
-    match exif.and_then(crate::header::exif_orientation).unwrap_or(1) {
-        2 => Orientation::HorizontalFlip,
-        3 => Orientation::Rotate180,
-        4 => Orientation::VerticalFlip,
-        5 => Orientation::Transpose,
-        6 => Orientation::Rotate90,
-        7 => Orientation::Transverse,
-        8 => Orientation::Rotate270,
-        _ => Orientation::Normal,
-    }
+    Orientation::from_u16(exif.and_then(crate::header::exif_orientation).unwrap_or(1))
 }
 
 /// Back the other way, since a HEIF's turn comes out of its boxes and the catalogue's column is
 /// the EXIF tag whatever the container was.
 fn exif_tag(turn: Orientation) -> u16 {
-    match turn {
-        Orientation::Normal | Orientation::Unknown => 1,
-        Orientation::HorizontalFlip => 2,
-        Orientation::Rotate180 => 3,
-        Orientation::VerticalFlip => 4,
-        Orientation::Transpose => 5,
-        Orientation::Rotate90 => 6,
-        Orientation::Transverse => 7,
-        Orientation::Rotate270 => 8,
-    }
+    turn.to_u16().max(1)
 }
 
 #[cfg(test)]

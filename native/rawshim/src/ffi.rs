@@ -361,11 +361,7 @@ struct PrepareFailure {
 /// A header and a body in one buffer: the length, the header, padding to a word, then the samples.
 #[cfg(feature = "renditions")]
 fn frame(header: &[u8], samples: &[u16]) -> Vec<u8> {
-    let at = crate::edit::samples_at(header.len());
-    let mut out = Vec::with_capacity(at + samples.len() * 2);
-    out.extend_from_slice(&(header.len() as u32).to_le_bytes());
-    out.extend_from_slice(header);
-    out.resize(at, 0);
+    let mut out = crate::edit::framed_header(header, samples.len() * 2);
     out.extend_from_slice(bytemuck::cast_slice(samples));
     out
 }

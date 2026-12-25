@@ -1,6 +1,6 @@
 import type { Database } from '../../../db/driver';
 import type { Ordering } from '../../../schemas/common';
-import { EditDocSchema } from '../../../schemas/photo_edits';
+import { storedEditDoc } from '../../../schemas/photo_edits';
 import type {
   PhotoDaysResponse,
   PhotoDetail,
@@ -120,12 +120,7 @@ export class PhotoListingRepository {
       doc: string;
     } | null;
     if (row == null) return 0;
-    try {
-      const doc = EditDocSchema.safeParse(JSON.parse(row.doc));
-      return doc.success ? doc.data.rotate : 0;
-    } catch {
-      return 0;
-    }
+    return storedEditDoc(row.doc)?.rotate ?? 0;
   }
   getById(id: string): UnresolvedDetail | null {
     const row = this.db

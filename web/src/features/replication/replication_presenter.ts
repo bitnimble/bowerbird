@@ -21,7 +21,7 @@ import type { LibrariesStore } from '../libraries/libraries_store';
 import type { PhotosPresenter } from '../photos/photos_presenter';
 import type { ToastsPresenter } from '../toasts/toasts_presenter';
 import { ReplicationPresenterStrings } from './replication_presenter.strings';
-import type { ReplicationStore } from './replication_store';
+import { isInFlight, type ReplicationStore } from './replication_store';
 
 const POLL_MS = 1000;
 
@@ -418,7 +418,7 @@ export class ReplicationPresenter {
     });
     if (landed) await this.photos.reload('background');
 
-    if (transfers.some((t) => t.state === 'queued' || t.state === 'active')) {
+    if (transfers.some(isInFlight)) {
       this.timer = setTimeout(() => void this.refreshTransfers(), POLL_MS);
     }
   }

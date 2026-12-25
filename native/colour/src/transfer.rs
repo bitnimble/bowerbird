@@ -96,7 +96,7 @@ fn hlg_scene(signal: f64) -> f64 {
 
 /// The primaries a picture's code values are in, as CIE xy chromaticities.
 ///
-/// Chromaticities rather than four hardcoded matrices: the matrix is derived below, so a space
+/// Chromaticities rather than three hardcoded matrices: the matrix is derived below, so a space
 /// added here is three pairs of numbers off its own specification rather than nine off somebody's
 /// arithmetic.
 #[derive(Clone, Copy, PartialEq, Debug)]

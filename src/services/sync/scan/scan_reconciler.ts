@@ -291,8 +291,7 @@ export class ScanReconciler {
   ): Map<string, string> {
     const created = new Map<string, string>();
     // Keyed by folder so the enclosing shoot is a few lookups up the path
-    // rather than a scan of every shoot per folder created, which was quadratic
-    // in the folders a first mirroring scan makes.
+    // rather than a scan of every shoot per folder created.
     const byFolder = new Map(shoots.map((s) => [s.folder_path, s.id]));
 
     for (const folder of wanted) {

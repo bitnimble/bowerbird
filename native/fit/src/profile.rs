@@ -295,12 +295,7 @@ fn pass_over(
     });
     // One layout serves both entry points and both of them name both source bindings, so whichever
     // this pass does not read is bound to something rather than left out.
-    let idle = recording.buffer(&wgpu::BufferDescriptor {
-        label: Some("unused"),
-        size: 4,
-        usage: wgpu::BufferUsages::STORAGE,
-        mapped_at_creation: false,
-    });
+    let idle = crate::hdr::unused_buffer(recording);
     let mut block = [
         (source.width as i32).to_ne_bytes(),
         (source.height as i32).to_ne_bytes(),
@@ -513,9 +508,9 @@ async fn read_rgb(
 /// The shared tail of every curve fit: gaps interpolated, ends extended, monotone.
 ///
 /// **`fit_obj_curve` is the one that runs**, in the same round trip as the bins that feed it and the
-/// score that reads it. This is the reference it took over, and what the tests below state the
-/// shape against: a curve that dips posterises a gradient, and a bin backed by a handful of pixels
-/// states a ratio rather than a measurement.
+/// score that reads it. This is what the tests below state the shape against: a curve that dips
+/// posterises a gradient, and a bin backed by a handful of pixels states a ratio rather than a
+/// measurement.
 #[cfg(test)]
 fn curve_from_bins(sum: [f64; 256], count: [f64; 256]) -> [u8; 256] {
     let mut curve = [f64::NAN; 256];
@@ -854,21 +849,12 @@ async fn fit_gain(
 // *signed* per-hue statistic that can see a cast - and judged on the wide planes,
 // not here, because a small object is nine pairs at this grid.
 
-fn to_linear(value: f64) -> f64 {
-    let s = value / 255.0;
-    if s <= 0.04045 {
-        s / 12.92
-    } else {
-        ((s + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 /// The scoring loop only ever linearises 8-bit levels, and the transfer's pow() is
 /// the most expensive arithmetic in the fit.
 pub fn linear_table() -> [f64; 256] {
     let mut table = [0.0f64; 256];
     for (level, slot) in table.iter_mut().enumerate() {
-        *slot = to_linear(level as f64);
+        *slot = colour::space::srgb_eotf(level as u8);
     }
     table
 }
@@ -1230,11 +1216,8 @@ async fn fit_scale(gpu: &'static gpu::Gpu, grids: &Grids) -> Option<(Vec<f64>, f
 
 /// A curve someone else already knows, applied at a fitted strength.
 ///
-/// The gain is what keeps a wrong profile from being all-or-nothing. Before it, a curve
-/// that could not beat leaving the frame alone was dropped along with the crop that
-/// came with it - so a frame whose lens lensfun overstates shipped with no geometry at
-/// all, when the scale on its own was worth 0.22 deltaE76. Gain 0 is exactly that
-/// candidate, so the search now contains the fallback rather than falling back to it.
+/// The gain is what keeps a wrong profile from being all-or-nothing. Gain 0 is the
+/// rescale-with-no-curve candidate, so a curve that loses keeps its crop.
 async fn with_curve(
     gpu: &'static gpu::Gpu,
     grids: &Grids,

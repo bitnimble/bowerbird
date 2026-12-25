@@ -7,6 +7,7 @@ import { toggleFullscreenOf } from '../../photos/viewer/fullscreen';
 import { stageStyles } from '../../photos/viewer/photo_stage.stylex';
 import { Spinner } from '../../../ui/spinner';
 import { Text } from '../../../ui/text';
+import { isTypingTarget } from '../../../ui/typing_target';
 import { PhotoStageStrings } from '../../photos/viewer/photo_stage.strings';
 import { QualityNotice } from '../../photos/viewer/quality_notice';
 import { ZoomControl, ZoomSlider } from '../../photos/viewer/zoom_control';
@@ -232,8 +233,7 @@ export const RawEditStage = observer(function RawEditStage({
 
   useEffect(() => {
     function onKey(e: KeyboardEvent): void {
-      const target = e.target as HTMLElement | null;
-      if (target != null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (isTypingTarget(e.target)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'f') void toggleFullscreenOf(stage.current);
       else if (still) return;

@@ -8,7 +8,6 @@ import {
 import { type RenditionFetchPhase } from '../../../../../src/schemas/events';
 import { VIEWER_RENDITIONS, type ViewerRendition } from '../../../../../src/schemas/settings';
 import { PathSegment, route } from '../../../../../src/schemas/route';
-import { type Rendition } from '../../../../../src/services/processing/renditions/renditions';
 import { renditionsApi } from '../../../api/renditions';
 import type { Span } from '../../../ui/virtual_rows';
 import { AlbumPhotosStrings } from '../../albums/album_photos_page.strings';
@@ -258,8 +257,7 @@ export class ViewerStore {
   // For a photo the view knows only by id - the neighbours the viewer warms.
   // Anything holding the row itself reads `renditionVersion` off it directly,
   // which is both cheaper and narrower to observe.
-  renditionVersionOf(photoId: string | null, rendition: Rendition | ViewerRendition): number {
-    if (photoId == null) return 0;
+  renditionVersionOf(photoId: string, rendition: ViewerRendition): number {
     return renditionVersion(this.photoFor(photoId), rendition);
   }
 
@@ -410,12 +408,12 @@ export class ViewerStore {
    * photograph opened from the grid was drawn from whatever its page was listed under, and
    * a choice made since, or an edit made since, was silently discarded.
    */
-  shownRenditionOf(photoId: string): ViewerRendition {
-    const resolved =
+  private shownRenditionOf(photoId: string): ViewerRendition {
+    return (
       this.detailFor(photoId)?.shown_rendition ??
       this.photoFor(photoId)?.shown_rendition ??
-      'embedded';
-    return this.drawable(photoId, resolved);
+      'embedded'
+    );
   }
 
   /** The rendition on screen: the reader's choice for this photo, or what the server resolved. */

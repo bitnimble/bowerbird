@@ -876,10 +876,9 @@ fn take_defocus(at: &mut Reader<'_>) -> Option<MeasuredDefocus> {
 /// Whether a number could be the white quantile a library is configured with.
 ///
 /// **The ends are legal.** `settings.ts` is `min(0).max(1)`, so a library really can be set to
-/// either, and a validator that refused them rejected a section this side had just written - which,
-/// before the sections were made independent, discarded the whole blob and left every render of
-/// every photograph refitting everything, for ever, without a word. Whether such a quantile
-/// describes a usable frame is `Levels::usable`'s question, one layer down, and it already asks it.
+/// either, and a validator that refused them would reject a section this side had just written.
+/// Whether such a quantile describes a usable frame is `Levels::usable`'s question, one layer
+/// down, and it already asks it.
 fn quantile_like(value: f64) -> bool {
     value.is_finite() && (0.0..=1.0).contains(&value)
 }

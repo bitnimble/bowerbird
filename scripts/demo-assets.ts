@@ -149,6 +149,11 @@ const SETTINGS = SettingsSchema.parse({});
 /** How far above diffuse white a 1000-nit display reaches: 2.3 stops. */
 const PEAK_OVER_WHITE = 1000 / SETTINGS.hdr_reference_white_nits;
 
+const GRADE = {
+  referenceWhiteNits: SETTINGS.hdr_reference_white_nits,
+  whiteQuantile: SETTINGS.hdr_white_quantile,
+};
+
 /** A target's size is the long edge of the whole frame, so a crop asks for what it is about to take away. */
 function croppedSize(crop: [number, number, number, number]): number {
   return Math.round(LONG_EDGE / (crop[2] - crop[0]));
@@ -436,7 +441,8 @@ function contentLight(samples: Float32Array): string {
  *
  * Losslessly quantised, since flat colour has no detail to trade away. 4:2:0 softens the
  * hard edge between two patches by a pixel or so, which is invisible at 96px cells and
- * cheaper than being the only file here that no other browser has seen before.
+ * cheaper than being the only file here that no other browser has seen before: Firefox
+ * will not composite 4:4:4 in HDR (§10.7).
  */
 async function buildSwatches(): Promise<void> {
   const ffmpeg = spawn(
@@ -546,10 +552,7 @@ async function buildPanorama(): Promise<void> {
   const job: Omit<Job, 'targets'> = {
     rawFilePath: sources[0]!.rawFilePath,
     ...AS_METERED,
-    grade: {
-      referenceWhiteNits: SETTINGS.hdr_reference_white_nits,
-      whiteQuantile: SETTINGS.hdr_white_quantile,
-    },
+    grade: GRADE,
   };
 
   let aligned = align(job, sources);
@@ -630,10 +633,7 @@ async function buildDust(): Promise<void> {
       ...AS_METERED,
       dust,
       geometry: { ...AS_METERED.geometry, crop: DUST_CROP },
-      grade: {
-        referenceWhiteNits: SETTINGS.hdr_reference_white_nits,
-        whiteQuantile: SETTINGS.hdr_white_quantile,
-      },
+      grade: GRADE,
       targets: [{ ...target(DUST), output: 'srgb', outputPath: out, size: croppedSize(DUST_CROP) }],
     });
     console.error(`[demo-assets] ${slug}: ${(Bun.file(out).size / 1024).toFixed(0)}kB`);
@@ -662,10 +662,7 @@ async function buildDenoise(arms: readonly DenoiseArm[]): Promise<void> {
       rawFilePath: raw,
       ...develop,
       geometry: { ...develop.geometry, crop: DENOISE_CROP },
-      grade: {
-        referenceWhiteNits: SETTINGS.hdr_reference_white_nits,
-        whiteQuantile: SETTINGS.hdr_white_quantile,
-      },
+      grade: GRADE,
       targets: [
         { ...target(DENOISE), output: 'srgb', outputPath: out, size: croppedSize(DENOISE_CROP) },
       ],
@@ -687,10 +684,7 @@ function renderSrgb(
     ...AS_METERED,
     exposure,
     adjust: { ...AS_METERED.adjust, colourProfile },
-    grade: {
-      referenceWhiteNits: SETTINGS.hdr_reference_white_nits,
-      whiteQuantile: SETTINGS.hdr_white_quantile,
-    },
+    grade: GRADE,
     targets: [{ ...target(COLOUR), output: 'srgb', outputPath, size }],
   });
 }
@@ -704,10 +698,7 @@ async function build(scene: string): Promise<void> {
       // denoise included, `AS_METERED` carrying the document's own defaults for it.
       ...AS_METERED,
       geometry: crop == null ? AS_METERED.geometry : { ...AS_METERED.geometry, crop },
-      grade: {
-        referenceWhiteNits: SETTINGS.hdr_reference_white_nits,
-        whiteQuantile: SETTINGS.hdr_white_quantile,
-      },
+      grade: GRADE,
       targets: [crop == null ? target(scene) : { ...target(scene), size: croppedSize(crop) }],
     });
     await clipToWhite(scene);

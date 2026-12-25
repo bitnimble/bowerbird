@@ -13,6 +13,7 @@ import type { Option } from '../ui/option';
 import { Text } from '../ui/text';
 import { TextField } from '../ui/text_field';
 import { color, size } from '../ui/tokens.stylex';
+import { isTypingTarget } from '../ui/typing_target';
 import { CollectionListStrings } from './collection_list.strings';
 import type { CollectionListPresenter } from './collection_list_presenter';
 import { LIST_ROW_H, type CollectionListStore, type CollectionRow } from './collection_list_store';
@@ -232,7 +233,7 @@ const CollectionListKeys = observer(function CollectionListKeys({
       const target = e.target as HTMLElement | null;
       // A rename in progress owns the arrows, and a browser shortcut owns them
       // whatever is on screen.
-      if (target != null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (isTypingTarget(target)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       // Menus portal outside the list; the sidebar and the view control keep their

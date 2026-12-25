@@ -144,8 +144,7 @@ pub struct Job {
     /// The camera match is half a second, the noise fit a quarter of one, and the levels are a
     /// quantile over a million samples - none of them depend on anything a rendition brings, so a
     /// caller that keeps them hands them back rather than paying again. A blob this build cannot
-    /// read is ignored and everything is measured the slow way, which is what every job did before
-    /// this existed.
+    /// read is ignored and everything is measured the slow way.
     #[serde(default)]
     pub photo_analysis: Option<Vec<u8>>,
     /// The Detail panel's two sliders, 0 to 100, exactly as `EditDoc` stores them (§10.9).
@@ -568,13 +567,6 @@ fn save_avif(
     )
 }
 
-/// The photo, carried as far as no rendition's size or display can take it.
-///
-/// Everything here is measured or fitted against the whole frame and would be the same
-/// answer for every target, so it is settled once: the decode, the levels the grade anchors
-/// to, the coding, the camera match, and the denoise. What is left per target is the resize,
-/// the warp, and then one dispatch carrying the colour transform, the roll-off into that
-/// display's peak and the transfer - followed by the encode.
 /// Normalised PQ Rec.2020 (`base::encode_base`), denoised and defringed, and the one thing about a
 /// base that depends on how it was made.
 ///
@@ -603,6 +595,13 @@ impl Cutting {
     }
 }
 
+/// The photo, carried as far as no rendition's size or display can take it.
+///
+/// Everything here is measured or fitted against the whole frame and would be the same
+/// answer for every target, so it is settled once: the decode, the levels the grade anchors
+/// to, the coding, the camera match, and the denoise. What is left per target is the resize,
+/// the warp, and then one dispatch carrying the colour transform, the roll-off into that
+/// display's peak and the transfer - followed by the encode.
 pub(crate) struct Base {
     pub(crate) frame: Cutting,
     /// The decode's own size. `run` reads it off the cut instead, which carries its own either
@@ -1179,7 +1178,7 @@ pub fn graded(job: &Job) -> Option<(Vec<u16>, usize, usize)> {
     // from the frame that goes up, so the window has to still be carrying its halo when it does -
     // cutting first would leave the guided filter fitting its models against an edge that is not
     // in the photograph.
-    Some(keep_only(coded, width, window.keep))
+    Some(keep_only(&coded, width, window.keep))
 }
 
 /// This job's tile, as the shared path asks for it.
@@ -1301,7 +1300,7 @@ pub(crate) fn with_camera_match(analysis: &[u8], camera_match: fit::hdr::CameraM
 /// One rectangle of a graded frame, which for a tile is the part of it the reader asked for.
 #[cfg(feature = "renditions")]
 pub(crate) fn keep_only(
-    frame: Vec<u16>,
+    frame: &[u16],
     stride: usize,
     [left, top, width, height]: [usize; 4],
 ) -> (Vec<u16>, usize, usize) {
@@ -1807,7 +1806,7 @@ pub(crate) async fn render(
     let mut lap = trace::clock::laps("  job ");
     let gpu = gpu::device().ok_or(NO_ADAPTER)?;
 
-    // No `width`/`height`: a cut carries its own now, whichever arm below produced it.
+    // No `width`/`height`: a cut carries its own, whichever arm below produced it.
     let Base {
         frame,
         width: _,
@@ -1853,10 +1852,6 @@ pub(crate) async fn render(
     // exposure. The levels stay unexposed and the gain moves against them, which is what
     // holds the colour still as it changes (`render::grade::SceneGrade`), and is why the exposure
     // belongs here rather than folded into the anchor the base was coded with.
-    //
-    // Refused rather than clamped where it is not positive: a gain of zero or less is not a
-    // dark picture, it is a caller that sent stops where a multiplier belongs, and grading
-    // every photo in the library black is a worse answer than saying so.
     if job
         .exposure
         .is_some_and(|exposure| !exposure.raw().is_finite())
@@ -1939,7 +1934,7 @@ pub(crate) async fn render(
     let mut uploaded: Option<render::grade::Uploaded<'_>> = None;
     for (index, (target, size)) in order.iter().enumerate() {
         let want = (size.width as usize, size.height as usize);
-        // Never for a window: `Base::cropped` only takes that route when every target wants the
+        // Never for a window: `Base::window` only takes that route when every target wants the
         // photograph at the size the sensor gives it, so there is nothing here to downscale.
         if window.is_none() && (cut.width, cut.height) != want {
             let smaller = cut.downscale(*size);
@@ -2166,15 +2161,11 @@ pub async fn render_bytes(job: &Job, bytes: &[u8]) -> Result<Vec<u8>, String> {
 
 fn framed(header: &RenderedHeader, coded: &Coded) -> Result<Vec<u8>, String> {
     let text = serde_json::to_vec(header).map_err(|e| e.to_string())?;
-    let at = crate::edit::samples_at(text.len());
     let samples = match coded {
         Coded::Pq(frame) => frame.len() * 2,
         Coded::Srgb(data) => data.len(),
     };
-    let mut framed = Vec::with_capacity(at + samples);
-    framed.extend_from_slice(&(text.len() as u32).to_le_bytes());
-    framed.extend_from_slice(&text);
-    framed.resize(at, 0);
+    let mut framed = crate::edit::framed_header(&text, samples);
     match coded {
         Coded::Pq(frame) => {
             framed.extend(frame.iter().map(|&v| (twelve_bit(v) >> 8) as u8));

@@ -4,11 +4,11 @@ import { stamp } from '../replication/stamps';
 import { MAX_CHAIN_HOPS, parseChain, type SessionHop } from './edit_sessions';
 import { withCameraMatch } from '../../schemas/edit_adjust';
 import {
-  EditDocSchema,
   EditHistorySchema,
   applyEdits,
   diffEdits,
   neutralEdits,
+  storedEditDoc,
   type CameraTone,
   type EditCheckpoint,
   type EditDelta,
@@ -314,12 +314,7 @@ export class PhotoEditsRepository {
   // round trip, so a document from a newer build keeps the fields this build has
   // never heard of.
   private parseDoc(raw: string): EditDoc {
-    try {
-      const parsed = EditDocSchema.safeParse(JSON.parse(raw));
-      return parsed.success ? parsed.data : neutralEdits();
-    } catch {
-      return neutralEdits();
-    }
+    return storedEditDoc(raw) ?? neutralEdits();
   }
 
   // Nothing renders a picture from the history, so a corrupt or out-of-range one

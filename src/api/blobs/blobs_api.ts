@@ -173,17 +173,11 @@ export class BlobsApi {
     const abs = this.originalPath(library, photo);
     const file = Bun.file(abs);
     if (!isOnDisk(abs)) throw new AppError('NOT_FOUND', `original not on disk: ${photo.id}`);
-    const size = file.size;
-    const offset = rangeOffset(c.req.method === 'GET' ? c.req.header('range') : undefined);
-    if (offset > size)
-      throw new AppError('VALIDATION_ERROR', `range starts at ${offset} of a ${size}-byte file`);
+    const { offset, status, headers: ranged } = rangeOf(c, file.size);
     const headers: Record<string, string> = {
       'Content-Type': 'application/octet-stream',
-      'Content-Length': String(size - offset),
-      'Accept-Ranges': 'bytes',
-      ...(offset > 0 ? { 'Content-Range': `bytes ${offset}-${size - 1}/${size}` } : {}),
+      ...ranged,
     };
-    const status = offset > 0 ? 206 : 200;
     if (c.req.method === 'HEAD') return new Response(null, { status, headers });
     if (this.photoMetadata.contentHashOf(photo.id) != null) {
       return this.activity.response(
@@ -255,14 +249,10 @@ export class BlobsApi {
     if (!(await file.exists()) || !renditionCurrent(builtFrom, stamps?.edited_from ?? null)) {
       throw new AppError('NOT_FOUND', `no current ${kind} rendition here for ${photo.id}`);
     }
-    const size = file.size;
-    const offset = rangeOffset(c.req.method === 'GET' ? c.req.header('range') : undefined);
-    if (offset > size)
-      throw new AppError('VALIDATION_ERROR', `range starts at ${offset} of a ${size}-byte file`);
+    const { offset, status, headers: ranged } = rangeOf(c, file.size);
     const headers: Record<string, string> = {
       'Content-Type': RENDITION_CONTENT_TYPE,
-      'Content-Length': String(size - offset),
-      'Accept-Ranges': 'bytes',
+      ...ranged,
       // Always over the whole file, whatever the range: it is what the caller
       // verifies its assembled copy against.
       'X-Content-Hash': await this.activity.track(library.id, 'checking_files', photo.id, () =>
@@ -271,18 +261,13 @@ export class BlobsApi {
       // What it was rendered from, so the caller can hold it against an edit this
       // device has not been told about yet.
       ...(builtFrom == null ? {} : { 'X-Rendition-Built-From': builtFrom }),
-      ...(offset > 0 ? { 'Content-Range': `bytes ${offset}-${size - 1}/${size}` } : {}),
     };
-    if (c.req.method === 'HEAD')
-      return new Response(null, { status: offset > 0 ? 206 : 200, headers });
+    if (c.req.method === 'HEAD') return new Response(null, { status, headers });
     return this.activity.response(
       library.id,
       'sending_renditions',
       photo.id,
-      new Response(offset > 0 ? file.slice(offset) : file, {
-        status: offset > 0 ? 206 : 200,
-        headers,
-      }),
+      new Response(offset > 0 ? file.slice(offset) : file, { status, headers }),
     );
   }
 
@@ -308,29 +293,19 @@ export class BlobsApi {
     if (found == null)
       throw new AppError('NOT_FOUND', `no current camera JPEG here for ${photo.id}`);
     const { bytes: jpeg, builtFrom } = found;
-    const offset = rangeOffset(c.req.method === 'GET' ? c.req.header('range') : undefined);
-    if (offset > jpeg.length)
-      throw new AppError(
-        'VALIDATION_ERROR',
-        `range starts at ${offset} of a ${jpeg.length}-byte file`,
-      );
+    const { offset, status, headers: ranged } = rangeOf(c, jpeg.length);
     const headers: Record<string, string> = {
       'Content-Type': embeddedMediaType(photo),
-      'Content-Length': String(jpeg.length - offset),
-      'Accept-Ranges': 'bytes',
+      ...ranged,
       'X-Content-Hash': new Bun.CryptoHasher('sha256').update(jpeg).digest('hex'),
       ...(builtFrom == null ? {} : { 'X-Rendition-Built-From': builtFrom }),
-      ...(offset > 0
-        ? { 'Content-Range': `bytes ${offset}-${jpeg.length - 1}/${jpeg.length}` }
-        : {}),
     };
-    if (c.req.method === 'HEAD')
-      return new Response(null, { status: offset > 0 ? 206 : 200, headers });
+    if (c.req.method === 'HEAD') return new Response(null, { status, headers });
     return this.activity.response(
       photo.library_id,
       'sending_renditions',
       photo.id,
-      new Response(jpeg.subarray(offset), { status: offset > 0 ? 206 : 200, headers }),
+      new Response(jpeg.subarray(offset), { status, headers }),
     );
   }
 
@@ -515,4 +490,22 @@ function viaOf(c: Context): string[] {
   return (c.req.header(VIA_HEADER) ?? '')
     .split(',')
     .filter((id) => PeerIdSchema.safeParse(id).success);
+}
+
+function rangeOf(
+  c: Context,
+  size: number,
+): { offset: number; status: number; headers: Record<string, string> } {
+  const offset = rangeOffset(c.req.method === 'GET' ? c.req.header('range') : undefined);
+  if (offset > size)
+    throw new AppError('VALIDATION_ERROR', `range starts at ${offset} of a ${size}-byte file`);
+  return {
+    offset,
+    status: offset > 0 ? 206 : 200,
+    headers: {
+      'Content-Length': String(size - offset),
+      'Accept-Ranges': 'bytes',
+      ...(offset > 0 ? { 'Content-Range': `bytes ${offset}-${size - 1}/${size}` } : {}),
+    },
+  };
 }

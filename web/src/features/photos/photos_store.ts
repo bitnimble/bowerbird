@@ -106,8 +106,7 @@ export function isStack(photo: PhotoSummary): photo is PhotoSummary & { stack_id
   return photo.stack_id != null && photo.stack_size > 1;
 }
 
-// The id for a row with no file behind it, which has no filename to be named by.
-export function filename(filePath: string | null | undefined, id: string): string {
+export function fileNameOf(filePath: string | null | undefined, id: string): string {
   return filePath?.split('/').pop() ?? id;
 }
 

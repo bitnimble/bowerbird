@@ -1,7 +1,7 @@
 import type { Database } from '../../db/driver';
 import { StackMembership } from '../stacks/stack_membership';
 import { stamp } from './stamps';
-import { tombstone } from './tombstones';
+import { graveOf, tombstone } from './tombstones';
 
 // Putting back what row-by-row merging cannot see (docs/replication.md §5.6).
 //
@@ -139,13 +139,8 @@ function removedFromWinner(
   winnerId: string,
   member: { photo_id: string; stamp: string | null },
 ): boolean {
-  const grave = db
-    .query(
-      `SELECT stamp FROM replication_log
-        WHERE library_id = ? AND entity = 'stack_member' AND row_id = ? AND deleted = 1`,
-    )
-    .get(libraryId, `${winnerId}/${member.photo_id}`) as { stamp: string } | null;
-  return grave != null && (member.stamp == null || grave.stamp >= member.stamp);
+  const grave = graveOf(db, libraryId, 'stack_member', `${winnerId}/${member.photo_id}`);
+  return grave != null && (member.stamp == null || grave >= member.stamp);
 }
 
 /**
@@ -207,12 +202,8 @@ export function foldLabel(
     .all(libraryId, fromId) as { photo_id: string; stamp: string | null }[];
   for (const row of rows) {
     // Not onto a photo somebody took the surviving label off after this one was put on it.
-    const grave = db
-      .query(
-        `SELECT stamp FROM replication_log WHERE library_id = ? AND entity = 'photo_label' AND row_id = ? AND deleted = 1`,
-      )
-      .get(libraryId, `${intoId}/${row.photo_id}`) as { stamp: string } | null;
-    if (grave == null || (row.stamp != null && grave.stamp < row.stamp)) {
+    const grave = graveOf(db, libraryId, 'photo_label', `${intoId}/${row.photo_id}`);
+    if (grave == null || (row.stamp != null && grave < row.stamp)) {
       db.query(
         `INSERT INTO photo_labels (library_id, label_id, photo_id, stamp) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING`,
       ).run(libraryId, intoId, row.photo_id, at);

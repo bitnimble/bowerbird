@@ -222,9 +222,10 @@ fn the_page_imports_the_entry_points_this_declares() {
     // edits per frame. Nothing here answers with pixels, which is the shape to keep - `analysis`
     // being the one exception, and it answers with what the worker *measured* rather than with a
     // picture, because a band carries no header to bring it back.
-    // `holdPicture` and the four beside it are that shape again for a picture prepared elsewhere:
-    // the page holds it as tiles, asks which of them a region is short of, and hands back what
-    // arrived. `header` is what an open reads in place of the reply's own framing.
+    // `holdPicture`, `showTiles`, `dropTiles`, `takeTiles` and `header` are that shape again for a
+    // picture prepared elsewhere: the page holds it as tiles, asks which of them a region is short
+    // of, and hands back what arrived. `header` is what an open reads in place of the reply's own
+    // framing.
     // `renderRendition` does answer with pixels, and only because they are going to the server to
     // be encoded: a rendition this device rendered for a server whose GPU is worse.
     assert_eq!(

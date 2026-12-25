@@ -2,7 +2,7 @@ import type { Database } from '../../db/driver';
 import { Logger } from '../../logger';
 import type { ExportOptions } from '../../schemas/export';
 import { newId } from '../../schemas/id';
-import { EditDocSchema } from '../../schemas/photo_edits';
+import { storedEditDoc } from '../../schemas/photo_edits';
 import type {
   ExportRun,
   ExportedPhoto,
@@ -314,11 +314,5 @@ function queuedOf(row: QueuedRow, includeEdits: boolean): QueuedPhoto {
 // A document a newer build wrote, or a corrupt one, costs this row its list of edits rather
 // than the page it is on.
 function parsedEdits(stored: string | null): ExportedPhoto['edits'] {
-  if (stored == null) return null;
-  try {
-    const parsed = EditDocSchema.safeParse(JSON.parse(stored));
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+  return stored == null ? null : storedEditDoc(stored);
 }

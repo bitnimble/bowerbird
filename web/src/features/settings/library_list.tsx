@@ -143,8 +143,7 @@ export const LibrariesError = observer(function LibrariesError(): JSX.Element | 
 const LibraryTile = observer(function LibraryTile({ library }: { library: Library }): JSX.Element {
   const scan = useScanStore();
   const libraryStore = useLibrariesStore();
-  const status =
-    libraryStore.statuses.get(library.id) ?? (scan.libraryId === library.id ? scan.status : null);
+  const status = scan.statusOf(library.id, libraryStore.statuses.get(library.id));
   const scanBusy = status != null && status.status !== 'idle';
   const activity = libraryStore.activities.get(library.id);
   const local = libraryStore.localRendering.get(library.id)?.size ?? 0;
@@ -637,8 +636,7 @@ const LibraryJobs = observer(function LibraryJobs({ library }: { library: Librar
     replication: replicationPresenter,
     backup,
   } = usePresenters();
-  const status =
-    store.statuses.get(library.id) ?? (scan.libraryId === library.id ? scan.status : null);
+  const status = scan.statusOf(library.id, store.statuses.get(library.id));
   const busy = status != null && (status.status !== 'idle' || status.photos_processing > 0);
   const activity = store.activities.get(library.id) ?? [];
   const renders = library.rendition_source === 'render';

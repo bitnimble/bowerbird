@@ -379,6 +379,15 @@ export function neutralEdits(): EditDoc {
   return EditDocSchema.parse({});
 }
 
+export function storedEditDoc(raw: string): EditDoc | null {
+  try {
+    const parsed = EditDocSchema.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Where in one frame its content sits, which means nothing on another photo. */
 const FRAME_BOUND_FIELDS: ReadonlySet<string> = new Set([
   'version',
@@ -531,12 +540,9 @@ export const FinishEditsRequestSchema = z.object({
 });
 
 /**
- * Whether one field of a document still holds what it held.
- *
- * Structural rather than `===`, which compares an array by identity: every read re-parses the
+ * Whether one field of a document still holds what it held, compared structurally: numbers, and
+ * arrays and records of them. `===` compares an array by identity, and every read re-parses the
  * document, so a retried save would append a delta for a change nobody made.
- *
- * Structural, and only as deep as the document goes: numbers, and records of numbers.
  */
 export function sameEditValue(was: unknown, now: unknown): boolean {
   if (was === now) return true;

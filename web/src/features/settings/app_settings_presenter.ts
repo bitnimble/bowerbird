@@ -76,10 +76,6 @@ export class AppSettingsPresenter {
     }
   }
 
-  /**
-   * Once per session, not once per library: the panel is drawn under every library in the list and
-   * what it reads belongs to the machine, so each of those mounting would otherwise ask again.
-   */
   async loadRenderTimings(): Promise<void> {
     if (this.loadedTimings) return;
     this.loadedTimings = true;

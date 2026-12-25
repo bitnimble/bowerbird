@@ -81,7 +81,7 @@ function anchorRow(band: Band, columns: number): number {
  * open on the same row produce two bands beneath it and their order has to be
  * settled somehow; left to right is what the eye expects.
  */
-export function ordered(bands: readonly Band[], columns: number): Band[] {
+function ordered(bands: readonly Band[], columns: number): Band[] {
   return [...bands].sort(
     (a, b) => anchorRow(a, columns) - anchorRow(b, columns) || a.position - b.position,
   );

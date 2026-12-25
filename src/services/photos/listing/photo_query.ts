@@ -1,6 +1,6 @@
 import type { CaptureSequenceKind } from '../../../schemas/capture_sequence';
 import type { Ordering, RenditionSource } from '../../../schemas/common';
-import { EditDocSchema } from '../../../schemas/photo_edits';
+import { storedEditDoc } from '../../../schemas/photo_edits';
 import { displaySize } from '../../../schemas/display_size';
 import {
   type CameraFileFormat,
@@ -416,18 +416,14 @@ export function toSummary(row: SummaryRow, ordering: Ordering): UnresolvedSummar
 function displayed(row: DetailRow): { display_width: number; display_height: number } {
   const same = { display_width: row.width, display_height: row.height };
   if (row.edited == null) return same;
-  try {
-    const parsed = EditDocSchema.safeParse(JSON.parse(row.edited));
-    if (!parsed.success) return same;
-    const [whole = row.width, tall = row.height] = canvasOf(recipeOf(row.recipe)) ?? [
-      row.width,
-      row.height,
-    ];
-    const size = displaySize(whole, tall, parsed.data);
-    return { display_width: size.width, display_height: size.height };
-  } catch {
-    return same;
-  }
+  const doc = storedEditDoc(row.edited);
+  if (doc == null) return same;
+  const [whole = row.width, tall = row.height] = canvasOf(recipeOf(row.recipe)) ?? [
+    row.width,
+    row.height,
+  ];
+  const size = displaySize(whole, tall, doc);
+  return { display_width: size.width, display_height: size.height };
 }
 
 export function toDetail(row: DetailRow, albumIds: string[], labelIds: string[]): UnresolvedDetail {

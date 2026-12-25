@@ -35,7 +35,7 @@ pub struct EncodeOptions {
     pub crf: i32,
     /// Encoder speed, 0 slowest, clamped to libavif's 10.
     pub preset: i32,
-    /// The defringe, and the fraction of the deconvolution to blend in (§10.9).
+    /// The sharpen and defringe strengths (§10.9).
     pub strengths: render::detail::Strengths,
     /// The sigma the deconvolution undoes, already composed for this target's scale
     /// ([`render::detail::deconvolve_split`]); None is the fixed default.

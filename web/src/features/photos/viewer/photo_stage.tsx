@@ -15,6 +15,7 @@ import { stageStyles } from './photo_stage.stylex';
 import { StageFrame, type FrameState } from './stage_frame';
 import { Spinner } from '../../../ui/spinner';
 import { stopFlings } from '../../../ui/stop_flings';
+import { isTypingTarget } from '../../../ui/typing_target';
 import { styles } from './photo_stage_view.stylex';
 import { StageDetail } from './stage_detail';
 import { useShellStage } from './shell_stage';
@@ -335,13 +336,6 @@ export function PhotoStage({
   // reaches the same answer.
   const standing = useRef<string | undefined>(undefined);
   const isThisPhoto = painted?.photoKey === photoKey;
-  // What is up: this photo's frames in slot order, then any it has painted that
-  // are no longer asked for, then - for the beat after a step - the previous
-  // photo's. The middle group is a rendition being swapped: the frame on screen
-  // stays on screen until its replacement decodes, which is the whole point of
-  // holding a decoded frame. Dropping it there blanked the stage for the length of
-  // the decode, and for the length of the *build* when the new rendition had to be
-  // made first.
   // Every painted frame, in the order one should be preferred as a stand-in: this photo's
   // frames in slot order first, then any it has painted that are no longer asked for. Same
   // set as `paintedSources` either way - only `[0]` below reads the ordering.
@@ -836,8 +830,7 @@ export function PhotoStage({
   useEffect(() => {
     if (!keyboard) return;
     function onKey(e: KeyboardEvent): void {
-      const target = e.target as HTMLElement | null;
-      if (target != null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (isTypingTarget(e.target)) return;
       // Ctrl+F is the browser's find, and `f` alone is the only thing here anyone asked for.
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'f') void toggleFullscreen();

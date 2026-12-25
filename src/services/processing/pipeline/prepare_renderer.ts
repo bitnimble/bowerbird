@@ -135,7 +135,7 @@ export class PrepareRenderer {
   }
 
   /**
-   * The worker every prepare goes through, opened on the first one and kept.
+   * The worker every prepare goes through, opened on the first one and kept until its thread dies.
    *
    * **Not the rendition pool's**, which is the point: a prepare is on behalf of somebody waiting
    * at a screen, and a rendition is on behalf of a queue - so sharing one would put every
@@ -145,6 +145,10 @@ export class PrepareRenderer {
    * adapter and compiling the shader modules is most of half a second.
    */
   private prepares(): PrepareWorker {
+    if (this.preparing?.crashed() === true) {
+      this.preparing.close();
+      this.preparing = null;
+    }
     this.preparing ??= openPrepareWorker();
     return this.preparing;
   }

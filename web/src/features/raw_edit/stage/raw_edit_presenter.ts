@@ -61,6 +61,7 @@ import type { OpenStep, StageStore } from './stage_store';
 import type { PrinterProfile, PrintStore } from '../print/print_store';
 import { PrintPresenter, type PrinterProfileSource } from '../print/print_presenter';
 import { printDisplaySize } from '../print/print_scene';
+import { RawEditStageStrings } from './raw_edit_stage.strings';
 
 const SOFT_PROOF_KEY = 'bowerbird.edit.softProof';
 const REACH_FADE_MS = 100;
@@ -188,16 +189,16 @@ export class RawEditPresenter {
     );
     this.crop = new CropPresenter(stage, editStore, cropStore, {
       preview: (patch) => this.preview(patch),
-      write: (patch) => this.write(patch),
+      write: (patch) => this.edit.write(patch),
       settle: (patch) => this.settle(patch),
-      commit: () => void this.commit(),
+      commit: () => void this.edit.commit(),
       showGeometry: () => this.showGeometry(),
       closeKeystone: () => this.keystone.closeForSibling(),
       closeRepair: () => this.setRepairing(false),
     });
     this.keystone = new KeystonePresenter(stage, editStore, keystoneStore, this.crop, {
       preview: (patch) => this.preview(patch),
-      commit: () => void this.commit(),
+      commit: () => void this.edit.commit(),
       showGeometry: () => this.showGeometry(),
       closeRepair: () => this.setRepairing(false),
     });
@@ -218,7 +219,7 @@ export class RawEditPresenter {
       local: () => this.local,
       closed: () => this.closed,
       preview: (patch) => this.preview(patch),
-      write: (patch) => void this.write(patch),
+      write: (patch) => void this.edit.write(patch),
       settle: (patch) => this.settle(patch),
       flushReprepare: () => this.prepare.flush(),
       swept: () => this.prepare.swept(),
@@ -476,7 +477,7 @@ export class RawEditPresenter {
     try {
       const adapter = await this.surface.adapterInfo();
       if (adapter == null) {
-        this.fail('this browser has no WebGPU, which the editor now needs');
+        this.fail(RawEditStageStrings.noWebGpu());
         return;
       }
       // Past an await before the RAW is asked for: StrictMode's discarded twin is closed by then.
@@ -535,7 +536,7 @@ export class RawEditPresenter {
 
       const canvas = this.canvas;
       if (canvas == null) {
-        this.fail('the stage was not mounted before the RAW arrived');
+        this.fail(RawEditStageStrings.stageNotMounted());
         return;
       }
       // The whole of it, which is what the open asked for with nothing in the URL: what `enough`
@@ -564,10 +565,6 @@ export class RawEditPresenter {
     }
   }
 
-  previewExposure(ev: number): void {
-    this.edit.previewExposure(ev);
-  }
-
   preview(patch: Partial<EditDoc>): void {
     this.edit.preview(patch);
   }
@@ -578,10 +575,6 @@ export class RawEditPresenter {
 
   settleToneCurve(curve: ToneCurve | null): void {
     this.settle({ toneCurve: curve });
-  }
-
-  private write(patch: Partial<EditDoc>): EditDoc | null {
-    return this.edit.write(patch);
   }
 
   drawEdit(next: EditDoc): void {
@@ -646,14 +639,6 @@ export class RawEditPresenter {
     settle: boolean,
   ): void {
     this.crop.dragCrop(from, grip, by, settle);
-  }
-
-  previewCrop(rect: CropRect): void {
-    this.crop.previewCrop(rect);
-  }
-
-  settleCrop(rect: CropRect): void {
-    this.crop.settleCrop(rect);
   }
 
   @action.bound
@@ -825,10 +810,6 @@ export class RawEditPresenter {
 
   settleBalance(patch: { temperature?: number; tint?: number }): void {
     this.edit.settleBalance(patch);
-  }
-
-  settleExposure(ev: number): void {
-    this.edit.settleExposure(ev);
   }
 
   settle(patch: Partial<EditDoc>): void {
@@ -1057,9 +1038,6 @@ export class RawEditPresenter {
   private windowPass: Promise<void> = Promise.resolve();
   /** Whether the server has already answered a finer ask with the level it had just served. */
   private atFinest = false;
-  private commit(): Promise<void> {
-    return this.edit.commit();
-  }
 
   async undo(): Promise<void> {
     await this.edit.undo();

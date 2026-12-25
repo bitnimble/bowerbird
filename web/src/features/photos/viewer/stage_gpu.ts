@@ -98,7 +98,6 @@ let drawing: Drawing | null = null;
 
 type Pipelines = Pick<Drawing, 'imported' | 'planar' | 'planarMasked'>;
 
-// Exported for the one test that can tell a masked pipeline from a plain one without an adapter.
 export function pipelinesFor(device: GPUDevice): Drawing {
   if (drawing?.device === device) return drawing;
   const { imported, planar, planarMasked } = descriptorsFor(device);
@@ -307,7 +306,7 @@ export function planesFrom(
   });
 }
 
-export async function planesOf(
+async function planesOf(
   device: GPUDevice,
   frame: VideoFrame,
   region: Region,
@@ -703,15 +702,14 @@ export class StagePainter {
 
       // After the copies, for the reason `paintExtended` spells out: a canvas holds one kind of
       // context for its whole life, so anything that can still decline has to decline first.
-      const context = canvas.getContext('webgpu');
-      if (context == null) return 'declined';
-      configure(context, device);
+      const surface = surfaceOf({ canvas }, device);
+      if (surface == null) return 'declined';
 
       const commands = device.createCommandEncoder();
       const pass = commands.beginRenderPass({
         colorAttachments: [
           {
-            view: context.getCurrentTexture().createView(),
+            view: surface.view,
             loadOp: 'clear',
             storeOp: 'store',
             clearValue: { r: 0, g: 0, b: 0, a: 0 },
@@ -963,11 +961,11 @@ export function colourWords(
   headroom: number,
   sample: readonly [number, number],
   layout: { depth: number; chroma: number },
-  shift: readonly [number, number] = [0, 0],
-  gain = 1,
-  rotation: 0 | 90 | 180 | 270 = 0,
-  proof = 0,
-  sourcePeak = 1,
+  shift: readonly [number, number],
+  gain: number,
+  rotation: 0 | 90 | 180 | 270,
+  proof: number,
+  sourcePeak: number,
 ): Float32Array {
   const words = new Float32Array(COLOUR_BYTES / 4);
   words.set([

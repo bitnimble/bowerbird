@@ -19,7 +19,6 @@ mod support;
 
 use composite::tile::{CompositeRequest, From, SourceFile};
 use composition::{Composition, LensSpec};
-use rawshim::hdr::Prepared;
 use rawshim::hdr_args;
 use colour::matched::{HdrColour, TRUST_CEILING};
 use render::detail::Strengths;
@@ -45,6 +44,13 @@ const STRENGTHS: Strengths = Strengths {
     sharpen: 0.3,
     defringe: 1.0,
 };
+
+struct Prepared {
+    samples: Vec<u16>,
+    width: usize,
+    height: usize,
+    levels: tone::Levels,
+}
 
 fn fixture_dir() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test/fixtures/tables")

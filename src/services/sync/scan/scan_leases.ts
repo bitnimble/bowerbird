@@ -33,10 +33,6 @@ export class ScanLeases {
     return token;
   }
 
-  current(libraryId: string): AbortController | undefined {
-    return this.generation.get(libraryId);
-  }
-
   isCurrent(libraryId: string, token: AbortController): boolean {
     return this.generation.get(libraryId) === token;
   }

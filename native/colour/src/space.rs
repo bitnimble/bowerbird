@@ -77,12 +77,7 @@ pub fn srgb_eotf_f(coded: f64) -> f64 {
 
 /// The sRGB transfer's inverse, for a JPEG's 8-bit level: the camera's own encoding, undone.
 pub fn srgb_eotf(level: u8) -> f64 {
-    let c = f64::from(level) / 255.0;
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
+    srgb_eotf_f(f64::from(level) / 255.0)
 }
 
 /// Gauss-Jordan on a 3x3, returning None rather than garbage when singular.

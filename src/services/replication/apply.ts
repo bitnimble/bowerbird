@@ -10,7 +10,7 @@ import { foldLabel, labelNamedAlike } from './repair';
 import { observeStamp, stamp as stampFor } from './stamps';
 import type { Cell, Change, LiveChange, Tombstone } from '../../schemas/replication';
 import { keyPartsOf, parseable, whereKey, whereSidecar } from './stream';
-import { forgetCascade, shootsBelow, tombstone, unbury } from './tombstones';
+import { forgetCascade, graveOf, shootsBelow, tombstone, unbury } from './tombstones';
 import { shareAcrossLinks } from '../photos/links/linked_photos';
 
 // Merging what arrived into what is here (docs/replication.md §5).
@@ -448,7 +448,7 @@ function applyRow(
     // deleted. Only the second has a tombstone, and only a unit written after it
     // may bring the row back.
     if (entity.updateOnly || buried(db, libraryId, entity, change)) return;
-    insert(db, libraryId, entity, change, row, stamps);
+    insert(db, libraryId, entity, change);
     return;
   }
 
@@ -614,9 +614,8 @@ function insert(
   libraryId: string,
   entity: ReplicatedEntity,
   change: LiveChange,
-  row: Record<string, Cell>,
-  stamps: Record<string, string>,
 ): void {
+  const { row, stamps } = change;
   const columns: string[] = [];
   const values: Cell[] = [];
   // Checked rather than assumed, because SQLite will not check it for us: a TEXT
@@ -797,16 +796,6 @@ function newestUnit(change: LiveChange): string {
   let newest = '';
   for (const stamp of Object.values(change.stamps)) if (stamp > newest) newest = stamp;
   return newest;
-}
-
-/** The stamp this peer buried a row at, or null if it never buried one. */
-function graveOf(db: Database, libraryId: string, kind: string, rowId: string): string | null {
-  const grave = db
-    .query(
-      'SELECT stamp FROM replication_log WHERE library_id = ? AND entity = ? AND row_id = ? AND deleted = 1',
-    )
-    .get(libraryId, kind, rowId) as { stamp: string } | null;
-  return grave?.stamp ?? null;
 }
 
 /** Takes every stamp in a page into account, so nothing minted here sorts below it. */

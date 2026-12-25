@@ -9,6 +9,7 @@ import type { MenuSection } from './menu_section';
 import { menuStyles } from './menu_styles';
 import { Section, Sections } from './section';
 import { Tooltip } from './tooltip';
+import { isTypingTarget } from './typing_target';
 
 const NARROW = '@media (max-width: 860px), (pointer: coarse) and (max-device-width: 860px)';
 
@@ -33,11 +34,7 @@ class OverflowMenuKey {
   private readonly onKey = (e: KeyboardEvent): void => {
     if (e.key !== '\\' || e.metaKey || e.ctrlKey || e.altKey) return;
     const target = e.target as HTMLElement | null;
-    if (
-      target != null &&
-      (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)
-    )
-      return;
+    if (isTypingTarget(target) || target?.isContentEditable === true) return;
     const toggle = this.toggles.at(-1);
     if (toggle == null) return;
     e.preventDefault();

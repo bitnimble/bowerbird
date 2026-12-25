@@ -13,7 +13,13 @@ import { describe } from '../../../errors';
 import type { ScrollRailPresenter } from './scroll_rail_presenter';
 import type { ListingStore } from './listing_store';
 import { BLOCK, columnsAtZoom, tileWidthForColumns } from './grid_layout';
-import { openingFilters, type ModelPair, type PhotoDay, type PhotoFilters } from './photo_filters';
+import {
+  filterQuery,
+  openingFilters,
+  type ModelPair,
+  type PhotoDay,
+  type PhotoFilters,
+} from './photo_filters';
 import type { PhotoSource, ViewMode } from '../photos_store';
 import { type IndexSample, SelectionRanges } from '../selection';
 import { loadViewState, saveViewState } from '../view_state';
@@ -385,27 +391,9 @@ export class ListingPresenter {
     count = true,
     expandStacks = this.listing.expandStacks,
   ): PhotoListParams {
-    const f = this.listing.filters;
-    return {
-      offset,
-      limit,
-      count,
-      rated: f.rated,
-      triage: f.triage,
-      is_missing: f.isMissing,
-      is_hidden: f.isHidden,
-      taken_from: f.takenFrom,
-      taken_to: f.takenTo,
-      camera_models: f.cameraModels,
-      lens_models: f.lensModels,
-      formats: f.formats,
-      labels: f.labels,
-      match: f.match,
-      ...(expandStacks ? { expand_stacks: true } : {}),
-      // No ordering: the collection's own is the answer, and asking for it back
-      // rather than stating it is what keeps there being one copy of it.
-      ...(f.search != null && f.search !== '' ? { q: f.search } : {}),
-    };
+    // No ordering: the collection's own is the answer, and asking for it back
+    // rather than stating it is what keeps there being one copy of it.
+    return { offset, limit, count, ...filterQuery(this.listing.filters, expandStacks) };
   }
 
   // Keeps the observable row object wherever the same photo is still at the same
@@ -533,8 +521,8 @@ export class ListingPresenter {
     this.selection.resetCollection(); // a different collection, so the cursor has nothing to keep its place in
     this.listing.filters = openingFilters(source);
     // The last collection's bodies and lenses, which are not this one's. Cleared
-    // rather than left for `loadFilterFacets` to replace, or the menu offers a body this
-    // collection was never shot on until it answers.
+    // rather than left for `PhotosPresenter.loadFilterFacets` to replace, or the menu
+    // offers a body this collection was never shot on until it answers.
     this.listing.modelPairs = [];
     this.listing.formatOptions = [];
     this.listing.photoDays = [];

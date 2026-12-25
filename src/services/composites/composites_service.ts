@@ -136,6 +136,16 @@ function previewUrlOf(libraryId: string, layerKey: string, picture: string): str
   return `/image/drafts/${libraryId}/${layerKey}/preview-${picture}`;
 }
 
+function seamsCurrent(recipe: AssemblyRecipe): boolean {
+  const held = recipe.seams;
+  return (
+    held != null &&
+    held.base === recipe.base &&
+    held.pick.length === recipe.pick.length &&
+    held.pick.every((source, tile) => source === recipe.pick[tile])
+  );
+}
+
 /** How much of a carve's bar is left once the carve has answered: the layers, a render a frame. */
 const LAYERS_SHARE = 0.15;
 
@@ -408,7 +418,6 @@ export class CompositesService {
         job.carved = carved;
       },
       (err: unknown) => {
-        if (job.status !== 'analysing') return;
         if (
           this.cancelledJobs.delete(job.id) ||
           (err instanceof Error && err.message === JOB_CANCELLED)
@@ -447,11 +456,11 @@ export class CompositesService {
     library: Library,
   ): Promise<Carved> {
     if (this.cancelledJobs.delete(job.id)) {
-      throw new AppError('VALIDATION_ERROR', 'cancelled');
+      throw new AppError('CANCELLED', JOB_CANCELLED);
     }
     // Between native calls nothing hears the signal, so the mark is read after every wait.
     const stopIfCancelled = (): void => {
-      if (this.cancelledJobs.has(job.id)) throw new AppError('VALIDATION_ERROR', 'cancelled');
+      if (this.cancelledJobs.has(job.id)) throw new AppError('CANCELLED', JOB_CANCELLED);
     };
     const on = this.processing.openComposite();
     const drafts = path.join(getDataPath(library), 'drafts');
@@ -522,7 +531,7 @@ export class CompositesService {
         this.cancelledJobs.delete(job.id) ||
         (err instanceof Error && err.message === JOB_CANCELLED)
       ) {
-        throw new AppError('VALIDATION_ERROR', 'cancelled');
+        throw new AppError('CANCELLED', JOB_CANCELLED);
       }
       throw err;
     } finally {
@@ -623,15 +632,11 @@ export class CompositesService {
     const { library } = await this.framesFor(recipe);
     // The page has solved these seams already and posts them; only a set it could not solve costs
     // a solve here, which is what keeps a preview one render rather than a solve and a render.
-    const held = recipe.seams;
-    const ready =
-      held != null &&
-      held.base === recipe.base &&
-      held.pick.every((source, tile) => source === recipe.pick[tile])
-        ? recipe
-        : await this.activity.track(library.id, 'merging', newId(), () =>
-            this.seamed(recipe, library),
-          );
+    const ready = seamsCurrent(recipe)
+      ? recipe
+      : await this.activity.track(library.id, 'merging', newId(), () =>
+          this.seamed(recipe, library),
+        );
     const dataPath = getDataPath(library);
     const layerKey = layerKeyOf(library, ready);
     const outputPath = draftPreviewPath(dataPath, layerKey, pictureKeyOf(ready));
@@ -691,13 +696,7 @@ export class CompositesService {
     });
     const own = solved?.[0];
     if (own != null) return { ...recipe, seams: own };
-    const held = recipe.seams;
-    const current =
-      held != null &&
-      held.base === recipe.base &&
-      held.pick.length === recipe.pick.length &&
-      held.pick.every((source, tile) => source === recipe.pick[tile]);
-    return current ? recipe : { ...recipe, seams: undefined };
+    return seamsCurrent(recipe) ? recipe : { ...recipe, seams: undefined };
   }
 
   /**

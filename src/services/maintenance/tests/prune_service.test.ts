@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, it, jest } from 'bun:test';
 import { existsSync } from 'node:fs';
+import { ScheduledPrune } from '../prune_service';
 import { activity, db, draft, prune, usingPruneService } from './prune_service_test_helpers';
 
 usingPruneService();
@@ -29,5 +30,27 @@ describe('PruneService.pruneDrafts', () => {
     await prune.prune();
 
     expect(existsSync(dir)).toBe(true);
+  });
+});
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+describe('ScheduledPrune', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('waits the whole of a 30-day setting before the first sweep', () => {
+    const swept = jest.spyOn(prune, 'prune').mockResolvedValue({ removed: 0, bytes: 0 });
+    jest.spyOn(prune, 'pruneDrafts').mockResolvedValue({ removed: 0, bytes: 0 });
+    const scheduled = new ScheduledPrune(prune, 30);
+    scheduled.start();
+
+    jest.advanceTimersByTime(30 * DAY_MS - 1);
+    expect(swept).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(1);
+    expect(swept).toHaveBeenCalledTimes(1);
+
+    scheduled.stop();
   });
 });

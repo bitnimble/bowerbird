@@ -246,7 +246,7 @@ export class LibrariesPresenter {
   // Whether the app may write under the library root at all. Clearing it on a
   // library that has never had a bin needs one named in the same request, since
   // that is a folder this is about to make.
-  async setReadOnly(libraryId: string, read_only: boolean, bin_name?: string): Promise<void> {
+  async setReadOnly(libraryId: string, read_only: boolean, bin_name: string): Promise<void> {
     await this.update(libraryId, read_only ? { read_only } : { read_only, bin_name });
   }
 

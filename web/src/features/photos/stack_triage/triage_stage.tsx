@@ -61,10 +61,7 @@ export const Flip = observer(function Flip({
   const nameAt = (id: string): string | undefined => {
     const member = store.members.get(id);
     return member == null ? undefined : nameOf(member);
-  }; // Whichever frame is actually on screen, peek included. Labelled from slot A
-  // regardless, both frames of a round claimed the same filename - on the one
-  // screen whose job is telling near-identical photographs apart, and in
-  // fullscreen the bar is the only thing left that names them at all.
+  };
   const showing = peeking ? 1 - slot : slot;
   const onScreenId = showing === 0 ? sides[0] : sides[1];
   const onScreen = store.members.get(onScreenId);

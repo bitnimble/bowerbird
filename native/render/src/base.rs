@@ -520,13 +520,17 @@ pub async fn prepare(
         (Defringe::Measure, true) => {
             // Its own recording: this one submits and maps before it can answer, and what follows
             // is recorded against the answer.
-            let measured = measure_defocus_into(gpu, base, frame.buffer(), sw, sh, noise, matrix)
-                .await
-                .map(|(red, blue)| {
-                    let scale = strengths.defringe.clamp(0.0, 1.0) as f32;
-                    (red * scale, blue * scale)
-                })
-                .unwrap_or((0.0, 0.0));
+            let measured = scaled_defocus(
+                gpu,
+                base,
+                frame.buffer(),
+                sw,
+                sh,
+                noise,
+                matrix,
+                strengths.defringe,
+            )
+            .await;
             (measured, true)
         }
         (Defringe::Measure, false) => ((0.0, 0.0), false),
@@ -1114,13 +1118,17 @@ pub async fn correct(
     let defocus = match (defocus, strengths.defringe > 0.0) {
         (Some(given), _) => given,
         (None, true) => {
-            measure_defocus_into(gpu, base, frame.buffer(), width, height, noise, matrix)
-                .await
-                .map(|(red, blue)| {
-                    let scale = strengths.defringe.clamp(0.0, 1.0) as f32;
-                    (red * scale, blue * scale)
-                })
-                .unwrap_or((0.0, 0.0))
+            scaled_defocus(
+                gpu,
+                base,
+                frame.buffer(),
+                width,
+                height,
+                noise,
+                matrix,
+                strengths.defringe,
+            )
+            .await
         }
         (None, false) => (0.0, 0.0),
     };
@@ -2395,6 +2403,25 @@ pub async fn chroma_leak_of(
     let leak = chroma_leak(gpu, base, frame.buffer(), width, height).await;
     frame.reclaim();
     leak
+}
+
+async fn scaled_defocus(
+    gpu: &gpu::Gpu,
+    base: &Base,
+    frame: &gpu::Buffer,
+    width: usize,
+    height: usize,
+    noise: Option<denoise::galosh::NoiseFit>,
+    matrix: Option<[[f32; 3]; 3]>,
+    strength: f64,
+) -> (f32, f32) {
+    measure_defocus_into(gpu, base, frame, width, height, noise, matrix)
+        .await
+        .map(|(red, blue)| {
+            let scale = strength.clamp(0.0, 1.0) as f32;
+            (red * scale, blue * scale)
+        })
+        .unwrap_or((0.0, 0.0))
 }
 
 /// Reads a frame already in VRAM. Records and submits for itself rather than joining a caller's

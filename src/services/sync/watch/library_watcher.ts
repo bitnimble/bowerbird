@@ -224,9 +224,7 @@ export class LibraryWatcher implements LibraryLifecycleListener {
               this.record(library.id, relPath);
               recorded++;
             }
-            // Nothing the library contains moved, so nothing is owed a scan. Scheduling
-            // regardless is what made a scan's own lock file at the root wake the very
-            // watcher that wrote it, every debounce window, forever.
+            // Nothing the library contains moved, so nothing is owed a scan.
             if (recorded === 0) {
               log.debug('fs events, none in scope', {
                 library: library.id,

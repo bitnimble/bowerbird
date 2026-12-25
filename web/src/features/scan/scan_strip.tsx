@@ -9,6 +9,7 @@ import type { ActivityKind, Activity as ServerActivity } from '../../../../src/s
 import { ActivityStrings } from '../activity/activity.strings';
 import { ActivityStrips, Pace } from '../activity/activity_strips';
 import { queueKind, rateKey } from '../libraries/remaining_rates';
+import { isInFlight } from '../replication/replication_store';
 import { useBackupStore, useReplicationStore, useScanStore } from '../../app/stores_context';
 import { durationLabel } from '../../ui/format';
 import { StatusDot, Strip, StripLabel } from '../../ui/strip';
@@ -57,7 +58,7 @@ export const ScanStrip = observer(function ScanStrip({
   rates?: ReadonlyMap<string, number>;
 }): JSX.Element | null {
   const scan = useScanStore();
-  const reported = current ?? (scan.libraryId === library.id ? scan.status : null);
+  const reported = scan.statusOf(library.id, current);
   const status = reported?.status === 'processing' ? reported : null;
   const processing = reported?.photos_processing ?? 0;
   const moving = useMoving(library.id);
@@ -160,7 +161,7 @@ function useMoving(libraryId: string): Activity[] {
   const backupPeer = backup?.configured === true ? backup.peer_id : null;
   const inFlight = replication
     .transfersOf(libraryId)
-    .filter((t) => t.peer_id !== backupPeer && (t.state === 'queued' || t.state === 'active'));
+    .filter((t) => t.peer_id !== backupPeer && isInFlight(t));
   const fetching = inFlight.some((t) => t.direction === 'pull');
   const sending = inFlight.filter((t) => t.direction === 'push').length;
   const activities: Activity[] = [];

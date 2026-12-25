@@ -269,7 +269,7 @@ fn windowed(
     };
     let prepared = crate::tile::prepared(crate::tile::Source::Held(&held), &request)?;
     let (samples, kept_width, kept_height) =
-        crate::job::keep_only(prepared.samples, prepared.width, prepared.keep);
+        crate::job::keep_only(&prepared.samples, prepared.width, prepared.keep);
     let noise_fit = known.from_raw.noise;
     let defocus = known
         .from_render

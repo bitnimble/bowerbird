@@ -6,6 +6,7 @@
 //! reaches along each axis, and the operator it applies there as a generator. Where kernels overlap
 //! their generators add, and the bake exponentiates the sum per texel.
 
+use crate::space::{IDENTITY, multiply};
 use crate::tone;
 use gpu::dispatch::Whole;
 use gpu::{Gpu, Texture};
@@ -620,7 +621,7 @@ fn log_of(a: M3) -> Option<M3> {
     for n in 1..=24 {
         let sign = if n % 2 == 1 { 1.0 } else { -1.0 };
         log = add(log, scale(term, sign / n as f64));
-        term = mul(term, y);
+        term = multiply(&term, &y);
     }
     let out = scale(log, (1u64 << halvings) as f64);
     out.iter().flatten().all(|v| v.is_finite()).then_some(out)
@@ -635,17 +636,16 @@ fn operator_of(generator: [f64; 7]) -> [f64; 7] {
     let mut term = IDENTITY;
     let mut sum = IDENTITY;
     for n in 1..=12 {
-        term = scale(mul(term, x), 1.0 / n as f64);
+        term = scale(multiply(&term, &x), 1.0 / n as f64);
         sum = add(sum, term);
     }
     for _ in 0..halvings {
-        sum = mul(sum, sum);
+        sum = multiply(&sum, &sum);
     }
     node_of(sum)
 }
 
 type M3 = [[f64; 3]; 3];
-const IDENTITY: M3 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
 fn matrix_of([a, b, c, d, e, f, g]: [f64; 7]) -> M3 {
     [[a, b, e], [c, d, f], [0.0, 0.0, g]]
@@ -655,10 +655,6 @@ fn node_of(m: M3) -> [f64; 7] {
     [
         m[0][0], m[0][1], m[1][0], m[1][1], m[0][2], m[1][2], m[2][2],
     ]
-}
-
-fn mul(x: M3, y: M3) -> M3 {
-    std::array::from_fn(|i| std::array::from_fn(|j| (0..3).map(|k| x[i][k] * y[k][j]).sum()))
 }
 
 fn add(x: M3, y: M3) -> M3 {
@@ -706,7 +702,7 @@ fn square_root(a: M3) -> Option<M3> {
             break;
         }
     }
-    let squared = mul(y, y);
+    let squared = multiply(&y, &y);
     match norm(sub(squared, a)) < 1e-9 * norm(a).max(1.0) {
         true => Some(y),
         false => None,

@@ -2,6 +2,7 @@ import {
   type PhotoDaysResponse,
   type PhotoFormat,
   type PhotoModelsResponse,
+  type PhotoSelection,
   type Triage,
 } from '../../../../../src/schemas/photos';
 import type { PhotoSource } from '../photos_store';
@@ -97,4 +98,24 @@ export function activeFilters(): PhotoFilters {
 // slice, so a verdict default there would fight the thing the reader opened.
 export function openingFilters(source: PhotoSource | null): PhotoFilters {
   return source?.kind === 'bin' || source?.kind === 'missing' ? {} : activeFilters();
+}
+
+export function filterQuery(f: PhotoFilters, expandStacks: boolean): PhotoSelection['filters'] {
+  return {
+    rated: f.rated,
+    triage: f.triage,
+    is_missing: f.isMissing,
+    is_hidden: f.isHidden,
+    taken_from: f.takenFrom,
+    taken_to: f.takenTo,
+    camera_models: f.cameraModels,
+    lens_models: f.lensModels,
+    formats: f.formats,
+    labels: f.labels,
+    match: f.match,
+    // Which listing the positions are into, so a selection made on an expanded
+    // grid resolves against the same rows it was made from (§19.5.4).
+    ...(expandStacks ? { expand_stacks: true } : {}),
+    ...(f.search != null && f.search !== '' ? { q: f.search } : {}),
+  };
 }

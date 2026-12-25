@@ -37,7 +37,12 @@ import {
   type TileSubject,
   type ViewMode,
 } from './photos_store';
-import { openingFilters, reachableModels, type PhotoFilters } from './grid/photo_filters';
+import {
+  filterQuery,
+  openingFilters,
+  reachableModels,
+  type PhotoFilters,
+} from './grid/photo_filters';
 import { SelectionRanges } from './selection';
 import type { Span } from '../../ui/virtual_rows';
 import { SharePresenter } from './viewer/share_presenter';
@@ -320,7 +325,7 @@ export class PhotosPresenter {
       await this.refresh();
       return;
     }
-    this.beginLoad(source);
+    this.listingPresenter.beginLoad(source);
     void this.loadFilterFacets(source);
     await this.ensureBlocks(this.viewer.neededBlocks);
   }
@@ -425,7 +430,7 @@ export class PhotosPresenter {
    */
   @action.bound
   private forgetDetails(): void {
-    this.detailPresenter.forgetRemembered();
+    this.viewerPresenter.forgetRemembered();
   }
 
   // --- view controls ---
@@ -496,7 +501,7 @@ export class PhotosPresenter {
   }
 
   async setFilters(filters: PhotoFilters): Promise<void> {
-    this.applyFilters(filters);
+    this.listingPresenter.applyFilters(filters);
     await this.ensureBlocks(this.viewer.neededBlocks);
     // A filter moves every position, and an open band is pinned to a stack
     // rather than to a position precisely so it can follow (§19.6.1). Without
@@ -874,8 +879,8 @@ export class PhotosPresenter {
     // reader asking for that frame, and a frame the stage gave up on has no other way back
     // (`store.retryEpoch`). Asking for the one already on screen is what a reader does when
     // it did not appear, so it counts too.
-    this.renditionAsked();
-    await this.showRendition(photoId, rendition);
+    this.viewerPresenter.renditionAsked();
+    await this.renditionsPresenter.show(photoId, rendition);
     if (this.viewer.rendition !== rendition) return; // the build failed; nothing to remember
     if (this.settings.viewerRenditionMode !== 'remember_per_photo') {
       // Only where it actually wrote: a pinned mode remembers nothing, so nothing this
@@ -885,11 +890,6 @@ export class PhotosPresenter {
     }
     if (this.viewer.photoFor(photoId)?.viewer_rendition === rendition) return;
     await this.patch(photoId, { viewer_rendition: rendition });
-  }
-
-  @action.bound
-  private renditionAsked(): void {
-    this.viewerPresenter.renditionAsked();
   }
 
   /**
@@ -959,11 +959,6 @@ export class PhotosPresenter {
    */
   async share(photoId: string): Promise<void> {
     await this.sharePresenter.share(photoId);
-  }
-
-  // Puts a rendition on screen, building it first if it is not on disk.
-  private async showRendition(photoId: string, rendition: ViewerRendition): Promise<void> {
-    await this.renditionsPresenter.show(photoId, rendition);
   }
 
   // The server has rewritten these photos' derived files. Written into the
@@ -1326,11 +1321,6 @@ export class PhotosPresenter {
     this.selectionPresenter.extendMembersTo(photo);
   }
 
-  @action.bound
-  clearMemberSelection(): void {
-    this.selectionPresenter.clearMemberSelection();
-  }
-
   async stackSelection(): Promise<void> {
     await this.stackActionsPresenter.stackSelection();
   }
@@ -1367,27 +1357,11 @@ export class PhotosPresenter {
   // second copy of this is a position meaning one photograph here and another
   // there (§19.5.1).
   private selectionFilters(expandStacks = this.listing.expandStacks): PhotoSelection['filters'] {
-    const source = this.listing.source;
-    const f = this.listing.filters;
     return {
-      rated: f.rated,
-      triage: f.triage,
-      is_missing: f.isMissing,
-      is_hidden: f.isHidden,
-      taken_from: f.takenFrom,
-      taken_to: f.takenTo,
-      camera_models: f.cameraModels,
-      lens_models: f.lensModels,
-      formats: f.formats,
-      labels: f.labels,
-      match: f.match,
-      // Which listing the positions are into, so a selection made on an expanded
-      // grid resolves against the same rows it was made from (§19.5.4).
-      ...(expandStacks ? { expand_stacks: true } : {}),
-      ...(f.search != null && f.search !== '' ? { q: f.search } : {}),
+      ...filterQuery(this.listing.filters, expandStacks),
       // Last, because these are what makes the view that view rather than a
       // chip the reader could clear.
-      ...viewFilters(source),
+      ...viewFilters(this.listing.source),
     };
   }
 
@@ -1397,16 +1371,19 @@ export class PhotosPresenter {
     return done;
   }
 
-  // The current selection as something a bulk request can carry: the collection,
-  // the filters it was made under, and the runs of positions - never the ids,
-  // which the server reads off the same listing the grid was built from
-  // (§18.3.3). So acting on a hundred thousand photos is one small request, and
-  // nothing is fetched to make a selection at all.
-  //
-  // Null when there is nothing selected, or when the view is a slice the server
-  // has no scope for - which cannot happen, since the bin and the missing view
-  // are the library plus a filter.
-  /** Public for the actions a sibling domain owns: eviction is replication's (§7.6). */
+  /**
+   * The current selection as something a bulk request can carry: the collection,
+   * the filters it was made under, and the runs of positions - never the ids,
+   * which the server reads off the same listing the grid was built from
+   * (§18.3.3). So acting on a hundred thousand photos is one small request, and
+   * nothing is fetched to make a selection at all.
+   *
+   * Null when there is nothing selected, or when the view is a slice the server
+   * has no scope for - which cannot happen, since the bin and the missing view
+   * are the library plus a filter.
+   *
+   * Public for the actions a sibling domain owns: eviction is replication's (§7.6).
+   */
   selectionTarget(): PhotoTarget | null {
     const source = this.listing.source;
     if (source == null || !this.marks.hasSelection) return null;
@@ -1456,7 +1433,7 @@ export class PhotosPresenter {
    * both this toast and stack triage's own "could not be saved" list.
    * @returns whether the write landed.
    */
-  private async patch(
+  private patch(
     photoId: string,
     fields: Parameters<typeof photosApi.update>[1],
     options: { quiet?: boolean } = {},
@@ -1548,17 +1525,10 @@ export class PhotosPresenter {
     this.listingPresenter.resetRows();
   }
 
-  private beginLoad(source: PhotoSource): void {
-    this.listingPresenter.beginLoad(source);
-  }
-
   private remember(): void {
     this.listingPresenter.remember();
   }
 
-  private applyFilters(filters: PhotoFilters): void {
-    this.listingPresenter.applyFilters(filters);
-  }
   // Deliberately leaves `lastDetailId` alone: it names the previous photo until this one
   // lands, and clearing it made library_id momentarily null, which collapsed the sidebar and
   // title on every next/prev and read as a flash.

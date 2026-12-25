@@ -67,10 +67,6 @@ export function useDrawerSwipe({
     let following = false;
     let progress = open ? 1 : 0;
 
-    const forget = (): void => {
-      from = null;
-    };
-
     const down = (event: TouchEvent): void => {
       const touch = event.touches[0];
       if (touch == null || event.touches.length !== 1) return;
@@ -109,6 +105,12 @@ export function useDrawerSwipe({
     };
 
     const up = (): void => {
+      const claimed = following;
+      cancel();
+      if (claimed) setOpen(progress > SETTLE);
+    };
+
+    const cancel = (): void => {
       from = null;
       if (!following) return;
       following = false;
@@ -116,18 +118,17 @@ export function useDrawerSwipe({
       // inline value was beating the class, and removing it leaves 0 or 1 to travel to.
       shell.current?.style.removeProperty(PROGRESS);
       setDragging(false);
-      setOpen(progress > SETTLE);
     };
 
     window.addEventListener('touchstart', down, { passive: true });
     window.addEventListener('touchmove', move, { passive: true });
     window.addEventListener('touchend', up, { passive: true });
-    window.addEventListener('touchcancel', forget, { passive: true });
+    window.addEventListener('touchcancel', cancel, { passive: true });
     return () => {
       window.removeEventListener('touchstart', down);
       window.removeEventListener('touchmove', move);
       window.removeEventListener('touchend', up);
-      window.removeEventListener('touchcancel', forget);
+      window.removeEventListener('touchcancel', cancel);
     };
   }, [active, open, setOpen, setDragging, shell]);
 }

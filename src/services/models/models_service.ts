@@ -113,8 +113,8 @@ export class ModelsService {
   }
 
   async download(): Promise<ModelsStatus> {
-    if (this.downloading) throw new Error('the models are already being downloaded');
     await this.loaded;
+    if (this.downloading) throw new Error('the models are already being downloaded');
     const next = this.newer();
     if (next == null) throw new Error('there are no newer models to download');
     this.downloading = true;

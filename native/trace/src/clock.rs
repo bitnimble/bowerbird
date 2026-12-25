@@ -32,7 +32,7 @@ mod stopped {
 ///
 /// The switch is read once, when the run starts, so a lap costs a clock read and nothing else.
 pub fn laps(prefix: &'static str) -> impl FnMut(&str) {
-    let profile = std::env::var_os("BOWERBIRD_DECODE_PROFILE").is_some();
+    let profile = watched();
     let logged = LOGGED.load(std::sync::atomic::Ordering::Relaxed);
     let recording = RECORDING.load(std::sync::atomic::Ordering::Relaxed);
     let mut mark = Mark::now();

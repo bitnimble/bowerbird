@@ -36,7 +36,7 @@ import { PanoramaIcon } from './panorama_icon';
 import { PhotoDetailStrings } from '../viewer/photo_detail_page.strings';
 import { PhotoStageStrings } from '../viewer/photo_stage.strings';
 import { editPath } from '../viewer/detail_mode';
-import { filename, isComposite, isStack, photoPath, renditionVersion } from '../photos_store';
+import { fileNameOf, isComposite, isStack, photoPath, renditionVersion } from '../photos_store';
 import { PhotoGridStrings } from './photo_grid.strings';
 import { PhotoTileMarks } from './photo_tile_marks';
 import { PhotoTilePick } from './photo_tile_pick';
@@ -47,7 +47,7 @@ import { useTileMenu } from './tile_menu_context';
 function rowName(photo: PhotoSummary): string {
   return photo.composite_kind != null
     ? PhotoGridStrings.compositeName(photo.frame_count ?? 0, photo.composite_kind)
-    : filename(photo.file_path, photo.id);
+    : fileNameOf(photo.file_path, photo.id);
 }
 
 function StackIcon({
@@ -560,7 +560,7 @@ const TileFoot = observer(function TileFoot({
           )}
           aria-expanded={stacks.expansions.has(band.stackId)}
           aria-label={PhotoGridStrings.showStack(
-            filename(photo.file_path, photo.id),
+            fileNameOf(photo.file_path, photo.id),
             photo.bracket_kind,
           )}
           onClick={() => void photos.toggleBand(band.stackId, band.position)}
@@ -605,7 +605,7 @@ export const BandMember = observer(function BandMember({
   // is the one place a photo appears in a collection it does not belong to.
   const source = listing.source;
   const outside = source?.kind === 'shoot' && photo.shoot_id !== source.shootId;
-  const name = filename(photo.file_path, photo.id);
+  const name = fileNameOf(photo.file_path, photo.id);
 
   const layout = layoutOf(listing.mode, inStrip);
   // Marked in the strip like any other cell of it: a photograph opened from a band is still the

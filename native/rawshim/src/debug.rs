@@ -340,9 +340,10 @@ pub struct GradeSpec {
     pub max_edge: Option<f64>,
     #[serde(default)]
     pub still_full_chroma: bool,
-    /// Output sharpening. Absent means none, which is what a pin comparing two encode
-    /// routes wants: whatever this does, it must do it to both. Used as given rather than
-    /// scaled - a debug command names the number it wants applied.
+    /// Sharpen and defringe strengths. Absent means none of
+    /// them, which is what a pin comparing two encode routes wants: whatever these do,
+    /// they must do it to both. Used as given rather than scaled - a debug command names
+    /// the numbers it wants applied.
     #[serde(default)]
     pub sharpen: f64,
     #[serde(default)]
@@ -402,11 +403,8 @@ pub struct AgainstPreview {
     pub preview: [usize; 2],
 }
 
-/// The decode both pins share, kept between calls.
-///
-/// Not a cache in the performance sense - it is what makes the migration possible at
-/// all. Both pin files hold one 16-bit decode across every case they run. Asking per
-/// command would have run it five times over and turned a pin into a timeout.
+/// The decode both pins share, kept between calls: asking per command would decode it
+/// five times over and turn a pin into a timeout.
 ///
 /// Test-only, like the rest of this module, so an entry lives until the process ends.
 struct Shared {
@@ -538,15 +536,7 @@ pub fn run(command: &Command) -> Result<Reply, String> {
             image_paths,
             raw_path,
         } => {
-            let images: Vec<units::rgb::Rgb> = image_paths
-                .iter()
-                .map(|path| {
-                    let encoded =
-                        std::fs::read(path).map_err(|e| format!("could not read {path}: {e}"))?;
-                    formats::resize::decode(&encoded, 0)
-                        .map_err(|e| format!("could not decode {path}: {e}"))
-                })
-                .collect::<Result<_, String>>()?;
+            let images = decoded(image_paths)?;
             let longest = images
                 .iter()
                 .map(|image| image.width.max(image.height))
@@ -606,22 +596,24 @@ pub fn run(command: &Command) -> Result<Reply, String> {
         Command::PreviewSummary { path, size } => {
             let preview =
                 crate::decode_embedded_rgb(path, *size as usize).ok_or("no embedded preview")?;
-            let pixels = Pixels::Eight(preview.data);
+            let frame = Frame::new(preview.width, preview.height, Pixels::Eight(preview.data));
             Ok(Reply {
-                summary: Some(DecodeSummary {
-                    width: preview.width,
-                    height: preview.height,
-                    depth: 8,
-                    samples: pixels.len(),
-                    bytes: pixels.len(),
-                    halved: false,
-                    sha1: sha1_hex(&to_bytes(&pixels)),
-                    channels: channels(&pixels),
-                }),
+                summary: Some(summarise(&frame)),
                 ..Reply::default()
             })
         }
     }
+}
+
+fn decoded(paths: &[String]) -> Result<Vec<units::rgb::Rgb>, String> {
+    paths
+        .iter()
+        .map(|path| {
+            let encoded = std::fs::read(path).map_err(|e| format!("could not read {path}: {e}"))?;
+            formats::resize::decode(&encoded, 0)
+                .map_err(|e| format!("could not decode {path}: {e}"))
+        })
+        .collect()
 }
 
 /// The pixel at a fractional position, so images of different shapes compare.

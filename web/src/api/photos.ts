@@ -98,7 +98,7 @@ type AskedPicture =
     };
 
 function downloadUrl(photoId: string): string {
-  return route(PathSegment.image(), photoId, PathSegment.download(), 'original');
+  return route(PathSegment.image(), photoId, PathSegment.download(), PathSegment.original());
 }
 
 /** One of the photograph's own files, as a bug report attaches them (DESIGN §18.8). */

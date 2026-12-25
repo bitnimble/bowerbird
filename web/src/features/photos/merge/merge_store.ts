@@ -7,9 +7,9 @@ import {
 } from '../../../../../src/schemas/assembly';
 import { type PhotoSummary } from '../../../../../src/schemas/photos';
 import { hashOf } from '../../../hash_of';
+import { fileNameOf } from '../photos_store';
 import { layersOf, type Drawing, type Piece } from './merge_layers';
 import { NO_SHIFT, shiftOf, type Shift } from './merge_rect';
-import { filename } from '../photos_store';
 import type { Decoded } from '../viewer/stage_bitmaps';
 
 export interface Swatch {
@@ -233,7 +233,8 @@ export class MergeStore {
     const recipe = this.recipe;
     if (recipe == null || this.openTile == null) return [];
     return recipe.sources.map((source, index) => {
-      const name = filename(this.frames.get(source.photoId)?.file_path, source.photoId);
+      const path = this.frames.get(source.photoId)?.file_path;
+      const name = fileNameOf(path, source.photoId);
       return { source: index, photoId: source.photoId, name };
     });
   }

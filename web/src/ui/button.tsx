@@ -18,7 +18,6 @@ type StyleProps = ReturnType<typeof stylex.props>;
 // `focusableWhenDisabled` leaves the button enabled and sets `aria-disabled` instead.
 const DISABLED = '[aria-disabled="true"]';
 const HOVER = ':hover:not(:disabled):not([aria-disabled="true"])';
-const INK_ON_SATIN = '#08111f';
 
 /**
  * Every control's metrics: a filter chip, a menu trigger and a toolbar button are the same
@@ -56,7 +55,7 @@ export const buttonStyles = stylex.create({
   primary: {
     backgroundColor: { default: color.satin, [HOVER]: '#6791f4' },
     borderColor: { default: color.satin, [HOVER]: color.slateLight },
-    color: { default: INK_ON_SATIN, [HOVER]: color.bone },
+    color: { default: color.inkOnSatin, [HOVER]: color.bone },
     fontWeight: 600,
   },
   danger: {
@@ -96,7 +95,7 @@ export const buttonStyles = stylex.create({
     backgroundColor: color.satin,
     // Parted from a pressed trigger, which is the same satin.
     boxShadow: `0 0 0 2px ${color.ink}`,
-    color: INK_ON_SATIN,
+    color: color.inkOnSatin,
     fontFamily: font.mono,
     fontSize: '11px',
     fontWeight: 600,

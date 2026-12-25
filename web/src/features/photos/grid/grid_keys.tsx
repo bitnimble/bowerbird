@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { focusToward, type Direction } from '../../../app/remote_navigation';
 import { useListingStore, useMarksStore, usePresenters } from '../../../app/stores_context';
 import { onTv } from '../../../app/tv';
+import { isTypingTarget } from '../../../ui/typing_target';
 import { isStack, photoPath } from '../photos_store';
 
 // The grid's keyboard layer. Separate component so a keystroke that only moves
@@ -18,7 +19,7 @@ export const GridKeys = observer(function GridKeys({ scrollerId }: { scrollerId:
     const tv = onTv();
     function onKey(e: KeyboardEvent): void {
       const target = e.target as HTMLElement | null;
-      if (target != null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (isTypingTarget(target)) return;
       // A dialog over the grid owns its keys: Delete on its button would bin the tile under it.
       if (target?.closest('[role="dialog"]') != null) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -54,8 +55,6 @@ export const GridKeys = observer(function GridKeys({ scrollerId }: { scrollerId:
       // grid taking that key from it is what turned a link into a page load.
       const onControl = target?.closest('button, a') != null;
 
-      // The real count, which the grid is laid out from rather than guessed at:
-      // a fixed six sent the cursor to the wrong row at every other zoom.
       const columns = listing.columns;
       switch (e.key) {
         case 'ArrowRight':

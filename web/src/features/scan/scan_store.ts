@@ -15,6 +15,10 @@ export class ScanStore {
     return this.stoppingLibraryIds.has(libraryId);
   }
 
+  statusOf(libraryId: string, reported: LibraryScanStatus | undefined): LibraryScanStatus | null {
+    return reported ?? (this.libraryId === libraryId ? this.status : null);
+  }
+
   @computed get secondsLeft(): number | null {
     const p = this.progress;
     if (p == null || this.rate == null || this.rate <= 0) return null;

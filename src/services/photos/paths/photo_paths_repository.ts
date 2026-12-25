@@ -168,14 +168,16 @@ export class PhotoPathsRepository {
   // (The exclusion is the row's rather than the folder's, per §9.1.1. Album
   // membership is swept up by the same filter, so a binned photograph cannot be
   // filed - a rare thing to want, and left alone here.)
-  getBasicByIds(ids: string[]): BasicPhoto[] {
-    if (ids.length === 0) return [];
-    const placeholders = ids.map(() => '?').join(', ');
-    return (
-      this.db
+  getBasicByIds(ids: readonly string[]): BasicPhoto[] {
+    const found: BasicPhoto[] = [];
+    for (const batch of inChunks(ids)) {
+      const placeholders = batch.map(() => '?').join(', ');
+      const rows = this.db
         .query(`SELECT ${BASIC_COLS} FROM photos WHERE id IN (${placeholders}) AND is_deleted = 0`)
-        .all(...ids) as BasicPhoto[]
-    ).map(withRecipe);
+        .all(...batch) as BasicPhoto[];
+      found.push(...rows.map(withRecipe));
+    }
+    return found;
   }
   // Photos belonging to `folderPath` (any depth), which for a live photo is where
   // its file is and for a binned one is where its file came *from* - so the binned
@@ -393,16 +395,18 @@ export class PhotoPathsRepository {
   // The binned rows a restore needs, with where each came from - the mirror of
   // getBasicByIds, which excludes exactly the rows this wants. One query rather
   // than a detail payload and a second lookup for the origin path per photo.
-  getDeletedByIds(ids: string[]): DeletedPhoto[] {
-    if (ids.length === 0) return [];
-    const placeholders = ids.map(() => '?').join(', ');
-    return (
-      this.db
+  getDeletedByIds(ids: readonly string[]): DeletedPhoto[] {
+    const found: DeletedPhoto[] = [];
+    for (const batch of inChunks(ids)) {
+      const placeholders = batch.map(() => '?').join(', ');
+      const rows = this.db
         .query(
           `SELECT ${BASIC_COLS}, deleted_from_path FROM photos WHERE id IN (${placeholders}) AND is_deleted = 1`,
         )
-        .all(...ids) as DeletedPhoto[]
-    ).map(withRecipe);
+        .all(...batch) as DeletedPhoto[];
+      found.push(...rows.map(withRecipe));
+    }
+    return found;
   }
   // Nothing to re-queue: a binned photograph keeps whatever its rendition rows
   // said, and the queue skips it on `is_deleted` rather than on those - so one that

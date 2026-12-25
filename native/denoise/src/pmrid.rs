@@ -575,20 +575,7 @@ pub fn device(gpu: &'static gpu::Gpu) -> Option<&'static Pmrid> {
 
 /// The forward pass on the fastest [`Arm`] this device offers that is no faster than `fastest`.
 pub fn build_kernels(gpu: &'static gpu::Gpu, weights: &'static [u8], fastest: Arm) -> Pmrid {
-    let manifest: serde_json::Value =
-        serde_json::from_str(MANIFEST).expect("the weights manifest parses");
-    let offsets: HashMap<String, usize> = manifest["tensors"]
-        .as_array()
-        .expect("tensors")
-        .iter()
-        .map(|t| {
-            (
-                t["name"].as_str().expect("a name").to_string(),
-                t["offset"].as_u64().expect("an offset") as usize,
-            )
-        })
-        .collect();
-    let (net, prediction) = build(offsets);
+    let (net, prediction) = build(offsets());
     let coop = (fastest == Arm::Matrix)
         .then(|| coop_kernels(gpu, &net, weights))
         .flatten();
@@ -605,40 +592,21 @@ pub fn build_kernels(gpu: &'static gpu::Gpu, weights: &'static [u8], fastest: Ar
         label: Some("pmrid"),
         source: wgpu::ShaderSource::Wgsl(forward_pass(arm != Arm::Float).into()),
     });
-    let storage = |binding: u32, read_only: bool| wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::COMPUTE,
-        ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Storage { read_only },
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
-    };
-    let uniform = |binding: u32| wgpu::BindGroupLayoutEntry {
-        binding,
-        visibility: wgpu::ShaderStages::COMPUTE,
-        ty: wgpu::BindingType::Buffer {
-            ty: wgpu::BufferBindingType::Uniform,
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
-    };
     // One layout for every entry point, because they share their bindings: a bind group built for
     // one layer is what `sow` and `reap` are dispatched with too.
-    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("pmrid"),
-        entries: &[
-            storage(0, true),
-            storage(1, false),
-            storage(2, true),
-            storage(3, false),
-            storage(4, false),
-            uniform(20),
-            uniform(21),
+    let layout = gpu::compute::kernel_layout(
+        gpu,
+        "pmrid",
+        &[
+            (0, gpu::compute::READ),
+            (1, gpu::compute::WRITE),
+            (2, gpu::compute::READ),
+            (3, gpu::compute::WRITE),
+            (4, gpu::compute::WRITE),
+            (20, gpu::compute::UNIFORM),
+            (21, gpu::compute::UNIFORM),
         ],
-    });
+    );
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("pmrid"),
         bind_group_layouts: &[Some(&layout)],
@@ -930,20 +898,7 @@ pub struct Pointwise {
 /// Here rather than in `examples/coopmat.rs` so that what that measures is this network and not a
 /// transcription of it.
 pub fn pointwise(packed: usize) -> Vec<Pointwise> {
-    let manifest: serde_json::Value =
-        serde_json::from_str(MANIFEST).expect("the weights manifest parses");
-    let offsets: HashMap<String, usize> = manifest["tensors"]
-        .as_array()
-        .expect("tensors")
-        .iter()
-        .map(|t| {
-            (
-                t["name"].as_str().expect("a name").to_string(),
-                t["offset"].as_u64().expect("an offset") as usize,
-            )
-        })
-        .collect();
-    let (net, _) = build(offsets);
+    let (net, _) = build(offsets());
     let mut at = 0;
     let mut found = Vec::new();
     for layer in &net.layers {
@@ -962,6 +917,22 @@ pub fn pointwise(packed: usize) -> Vec<Pointwise> {
         at += output.channels * input.channels;
     }
     found
+}
+
+fn offsets() -> HashMap<String, usize> {
+    let manifest: serde_json::Value =
+        serde_json::from_str(MANIFEST).expect("the weights manifest parses");
+    manifest["tensors"]
+        .as_array()
+        .expect("tensors")
+        .iter()
+        .map(|t| {
+            (
+                t["name"].as_str().expect("a name").to_string(),
+                t["offset"].as_u64().expect("an offset") as usize,
+            )
+        })
+        .collect()
 }
 
 /// Whether this sensor's pattern is one the network's four planes describe.

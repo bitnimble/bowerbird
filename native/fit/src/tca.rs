@@ -229,10 +229,9 @@ const MIN_BINS: usize = 3;
 
 /// The largest displacement at the corner the search will consider.
 ///
-/// It was 2.5, which is narrower than the frame the header cites throughout: 5.05px at the
-/// corner is 4.29px at the outermost bin, so that bin hit the wall and returned nothing -
-/// declining exactly the frames with a large genuine fringe, which is the failure the
-/// regression above was replaced for.
+/// Wide enough for the frame the header cites throughout: 5.05px at the corner is 4.29px at
+/// the outermost bin, and a bin that hits the wall returns nothing, declining exactly the
+/// frames with a large genuine fringe.
 const REACH: f64 = 6.0;
 
 /// How far either side of the coarse answer a bin is refined, in pixels.

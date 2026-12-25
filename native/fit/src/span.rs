@@ -91,9 +91,7 @@ pub fn lifted(
     recording.holding(&plane.buffer);
     let gains: Vec<u8> = match falloff {
         None => vec![0u8; 4],
-        Some((a, b)) => (0..=u8::MAX)
-            .flat_map(|r| (geometry::lens::falloff(a, b, r) as f32).to_ne_bytes())
-            .collect(),
+        Some((a, b)) => crate::hdr::falloff_words(a, b),
     };
     let gains = recording.init(&wgpu::util::BufferInitDescriptor {
         label: Some("fit lifted gains"),

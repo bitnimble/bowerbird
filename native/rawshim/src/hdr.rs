@@ -109,9 +109,7 @@ pub async fn fit_match_from(
 ///
 /// Both halves want the same three things: the frame's levels, the camera's preview, and
 /// the decode box-averaged to the width the preview is fitted at
-/// (`fit::hdr::fitted_preview_size`). Asked for as two calls, each would measure the levels,
-/// pull the 5-14MB preview back out of the file and walk the whole frame to build the same
-/// average.
+/// (`fit::hdr::fitted_preview_size`).
 ///
 /// Both normalise it by diffuse white rather than the peak, the geometry search included. The
 /// peak is a maximum over a strided subsample: one specular sample drags the whole render
@@ -225,16 +223,6 @@ pub async fn fit_all_from_preview(
         });
     lap("colour");
     Some((profile, matched, levels))
-}
-
-/// A decode carried as far as it can go without knowing the exposure.
-pub struct Prepared {
-    pub samples: Vec<u16>,
-    pub width: usize,
-    pub height: usize,
-    /// The frame's own, read before the grade so exposure can move against them instead
-    /// of being folded into them (the `exposure` uniform in `edit.slang`).
-    pub levels: tone::Levels,
 }
 
 /// The downscale of a coded frame, on the device the pipeline requires anyway (DESIGN 2.1).
@@ -392,7 +380,7 @@ fn neutral_scene<'a>(
 
 /// The frame a one-shot render grades from: coded, fitted to size, warped and sharpened.
 ///
-/// **`job::run`'s own chain, and the reason the two entry points below do not each carry one.**
+/// **`job::run`'s own chain**, which both entry points below share.
 ///
 /// **Coded first, then resized, which is the order a rendition takes.** `base::resize` decodes each
 /// tap through `light_of_code` and averages light, so a coded frame through it and a linear frame

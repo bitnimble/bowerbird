@@ -88,7 +88,7 @@ export const menuStyles = stylex.create({
     paddingInline: '4px',
     borderRadius: '8px',
     backgroundColor: color.satin,
-    color: '#08111f',
+    color: color.inkOnSatin,
     fontFamily: font.mono,
     fontSize: '11px',
     fontWeight: 600,

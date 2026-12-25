@@ -9,8 +9,7 @@ import { CollectionListPresenter } from '../../app/collection_list_presenter';
 import { readSetting, writeSetting } from '../../app/local_setting';
 import type { SidebarPresenter } from '../../app/sidebar_presenter';
 import { describe } from '../../errors';
-import { basename, parentOf } from './folder_path';
-import type { ShootsStore, ShootView } from './shoots_store';
+import { ancestorsOf, basename, parentOf, type ShootsStore, type ShootView } from './shoots_store';
 
 const VIEW_KEY = 'bowerbird.shoots.view';
 const SHOW_HIDDEN_KEY = 'bowerbird.shoots.showHidden';
@@ -66,9 +65,7 @@ export class ShootsPresenter extends CollectionListPresenter<ShootsStore> {
         // folders down would be hidden behind clicks in the view meant to show
         // everything.
         for (const shoot of shoots) {
-          const segments = shoot.folder_path.split('/');
-          for (let i = 1; i < segments.length; i++)
-            this.store.expanded.add(segments.slice(0, i).join('/'));
+          for (const folder of ancestorsOf(shoot.folder_path)) this.store.expanded.add(folder);
         }
         this.store.loading = false;
       });

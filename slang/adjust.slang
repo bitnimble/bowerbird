@@ -516,13 +516,6 @@ public float4 detail_at(float2 at)
     return lerp(top, bottom, weight.y);
 }
 
-/// The edge-aware neighbourhood of a pixel, in the base's stops under diffuse white.
-public Stops stops_around(Light<Scene> base_luma, float2 at)
-{
-    let blur = detail_at(at);
-    return stops(blur.g * stops_below_white(base_luma).s + blur.b);
-}
-
 float4 curve_point(uint index, bool camera)
 {
     return camera ? edit.camera_curve[index] : edit.reader_curve[index];
