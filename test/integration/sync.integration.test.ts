@@ -68,6 +68,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
+  db.close();
   rmSync(root, { recursive: true, force: true });
   rmSync(outside, { recursive: true, force: true });
 });

@@ -16,19 +16,13 @@ import { EditControl } from '../edit_control';
 import { EditToolsStrings } from '../edit_tools.strings';
 import { reading } from '../edit_sliders';
 import type { EditStore } from '../edit/edit_store';
-import type { RawEditPanelStyles } from '../raw_edit_panel.stylex';
+import { styles } from '../raw_edit_panel.stylex';
 import { RawEditPanelStrings } from '../raw_edit_panel.strings';
 import type { RawEditPresenter } from '../stage/raw_edit_presenter';
 import type { StageStore } from '../stage/stage_store';
 import type { RepairStore, RepairThumbnail } from './repair_store';
 
-function SeamedThumbnail({
-  thumbnail,
-  styles,
-}: {
-  thumbnail: RepairThumbnail;
-  styles: RawEditPanelStyles;
-}): JSX.Element {
+function SeamedThumbnail({ thumbnail }: { thumbnail: RepairThumbnail }): JSX.Element {
   return (
     <>
       <img src={thumbnail.url} alt="" {...stylex.props(styles.thumbnailLayer)} />
@@ -51,13 +45,11 @@ export const RepairPanel = observer(function RepairPanel({
   stage,
   store,
   presenter,
-  styles,
 }: {
   edit: EditStore;
   stage: StageStore;
   store: RepairStore;
   presenter: RawEditPresenter;
-  styles: RawEditPanelStyles;
 }): JSX.Element {
   const options = store.repairOptions;
   const prompt = store.repairSolving
@@ -167,11 +159,7 @@ export const RepairPanel = observer(function RepairPanel({
                     disabled={store.repairSolving}
                     onClick={() => presenter.repair.choose(at)}
                   >
-                    {thumbnail == null ? (
-                      at + 1
-                    ) : (
-                      <SeamedThumbnail thumbnail={thumbnail} styles={styles} />
-                    )}
+                    {thumbnail == null ? at + 1 : <SeamedThumbnail thumbnail={thumbnail} />}
                   </button>
                 </Tooltip>
               );
@@ -202,7 +190,7 @@ export const RepairPanel = observer(function RepairPanel({
                     disabled={busy}
                     onClick={() => void presenter.repair.open(index)}
                   >
-                    {thumbnail != null && <SeamedThumbnail thumbnail={thumbnail} styles={styles} />}
+                    {thumbnail != null && <SeamedThumbnail thumbnail={thumbnail} />}
                   </button>
                 </Tooltip>
                 <Button

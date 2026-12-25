@@ -120,7 +120,7 @@ export function ResetButton({
   );
 }
 
-export interface Typing extends TypedRange {
+interface Typing extends TypedRange {
   set: (value: number) => void;
 }
 

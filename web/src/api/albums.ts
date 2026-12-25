@@ -15,7 +15,7 @@ import {
 } from '../../../src/schemas/photos';
 import { PathSegment, route } from '../../../src/schemas/route';
 import type { RequestActivity } from '../../../src/schemas/request_activity';
-import { photoListQuery, type PhotoListParams } from './photos';
+import { listActivity, photoListQuery, type PhotoListParams } from './photos';
 import { NothingSchema, request } from './request';
 
 export const albumsApi = {
@@ -62,6 +62,6 @@ export const albumsApi = {
       'GET',
       `${route(PathSegment.api(), PathSegment.albums(), id, PathSegment.photos())}${photoListQuery(params)}`,
       undefined,
-      { signal, activity: activity ?? (params.count === false ? 'background' : 'interactive') },
+      { signal, activity: listActivity(params, activity) },
     ),
 };

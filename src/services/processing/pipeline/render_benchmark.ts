@@ -36,10 +36,7 @@ const REFERENCE_FRAME_PATH = process.env.BOWERBIRD_REFERENCE_FRAME ?? REFERENCE_
 export class RenderBenchmark {
   private fetching: Promise<void> | null = null;
 
-  constructor(
-    private readonly renderer: SinglePhotoRenderer,
-    private readonly frame: string = REFERENCE_FRAME_PATH,
-  ) {}
+  constructor(private readonly renderer: SinglePhotoRenderer) {}
 
   /**
    * `into` is a parameter rather than a field because the renderers are built without one: what
@@ -51,9 +48,11 @@ export class RenderBenchmark {
     into: RenderTimingsFile,
   ): Promise<RenderTiming> {
     // Shared, so a second rendition's Measure does not write the same file while the first reads it.
-    this.fetching ??= fetchReferenceFrame(this.frame).finally(() => (this.fetching = null));
+    this.fetching ??= fetchReferenceFrame(REFERENCE_FRAME_PATH).finally(
+      () => (this.fetching = null),
+    );
     await this.fetching;
-    const header = readRawHeader(this.frame);
+    const header = readRawHeader(REFERENCE_FRAME_PATH);
     const benchmarkPhotoId = newId();
 
     const scratch = await mkdtemp(join(tmpdir(), 'bowerbird-benchmark-'));
@@ -65,7 +64,7 @@ export class RenderBenchmark {
         const began = performance.now();
         await on.run(
           this.renderer.benchmarkJob({
-            rawFilePath: this.frame,
+            rawFilePath: REFERENCE_FRAME_PATH,
             photoId: benchmarkPhotoId,
             rendition,
             dataPath: scratch,

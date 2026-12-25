@@ -15,10 +15,10 @@ import { ViewerRenditionSchema } from './settings';
 
 // The cull verdict. 'untriaged' is the wire spelling of a NULL column: a photo
 // the user has not judged yet, which is the set they most often want to see.
-export const TriageSchema = z.enum(['untriaged', 'picked', 'rejected']);
+const TriageSchema = z.enum(['untriaged', 'picked', 'rejected']);
 export type Triage = z.infer<typeof TriageSchema>;
 
-export const CompositeKindSchema = z.enum([
+const CompositeKindSchema = z.enum([
   'panorama',
   'assembly',
   'exposureBracket',
@@ -36,10 +36,10 @@ export const COMPOSITE_KINDS_SQL = CompositeKindSchema.options
 export const CameraFileFormatSchema = z.enum(['jpeg', 'heif']);
 export type CameraFileFormat = z.infer<typeof CameraFileFormatSchema>;
 
-export const OriginalElsewhereSchema = z.enum(['reachable', 'unreachable']);
+const OriginalElsewhereSchema = z.enum(['reachable', 'unreachable']);
 export type OriginalElsewhere = z.infer<typeof OriginalElsewhereSchema>;
 
-export const PhotoSummarySchema = z.object({
+const PhotoSummarySchema = z.object({
   id: IdSchema,
   library_id: IdSchema,
   shoot_id: IdSchema.nullable(),
@@ -279,7 +279,7 @@ export type UpdatePhotoRequest = z.infer<typeof UpdatePhotoRequestSchema>;
 // The two fields a cull sets, over a whole selection (§18.3.1). Not the rest of
 // an update: notes and the rendition a photo reopens at are each about one
 // photograph, and setting either over a burst is nothing anyone means to ask for.
-export const PhotoMarksSchema = UpdatePhotoRequestSchema.pick({ rating: true, triage: true });
+const PhotoMarksSchema = UpdatePhotoRequestSchema.pick({ rating: true, triage: true });
 export type PhotoMarks = z.infer<typeof PhotoMarksSchema>;
 
 const CommaListSchema = z
@@ -363,7 +363,7 @@ export type PhotoListQuery = z.infer<typeof PhotoListQuerySchema>;
 
 // The same filters as a list query, in JSON rather than in a query string, so a
 // body can carry them without the string coercions the URL form needs.
-export const PhotoFiltersSchema = z.object({
+const PhotoFiltersSchema = z.object({
   include_deleted: z.boolean().optional(),
   is_deleted: z.boolean().optional(),
   is_missing: z.boolean().optional(),

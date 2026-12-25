@@ -37,7 +37,7 @@ export const MOVED_SOLVE_QUIET_MS = 80;
 type Point = { x: number; y: number };
 
 /** What the repair tool needs of the editor it works in. */
-export interface RepairHost {
+interface RepairHost {
   local(): { decoder: LocalDecoder; onTheBackend: boolean } | null;
   closed(): boolean;
   /** The document patched and drawn. */

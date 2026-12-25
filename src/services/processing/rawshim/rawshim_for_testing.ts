@@ -9,7 +9,6 @@ import { z } from 'zod';
 import { shim } from './rawshim';
 
 const ChannelStatsSchema = z.object({ min: z.number(), max: z.number(), mean: z.number() });
-export type ChannelStats = z.infer<typeof ChannelStatsSchema>;
 
 const DecodeSummarySchema = z.object({
   width: z.number(),

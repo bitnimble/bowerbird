@@ -8,8 +8,8 @@
 import { runInAction } from 'mobx';
 import { describe, expect, test } from 'bun:test';
 import { PhotosPresenter } from '../../photos_presenter';
-import { MAX_BLOCKS } from '../listing_presenter';
 import { BLOCK, GRID_GAP, TILE_ASPECT, TILE_PAD, masonryBlockEnd } from '../grid_layout';
+import { MAX_BLOCKS } from '../listing_presenter';
 import { ListingStore } from '../listing_store';
 import { MarksStore } from '../marks_store';
 import { StacksStore } from '../stacks_store';

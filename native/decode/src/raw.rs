@@ -154,15 +154,14 @@ fn tagged(
     jpeg: &[u8],
     upright: rawler::decoders::Orientation,
 ) -> Option<std::borrow::Cow<'_, [u8]>> {
-    use rawler::decoders::Orientation as O;
-    if matches!(upright, O::Normal | O::Unknown) {
-        return Some(std::borrow::Cow::Borrowed(jpeg));
-    }
     // **Said in EXIF rather than performed on the pixels.** `jpeg::with_orientation` says why: the
     // turn costs a 60MP decode and re-encode on a full-resolution preview, and thirty-six bytes
     // carry it instead. Everything downstream reads it - a browser, a downloaded file, and
     // `jpeg::decode`, which applies the tag before it reduces.
-    formats::jpeg::with_orientation(jpeg, upright.to_u16()).map(std::borrow::Cow::Owned)
+    match formats::orientation::exif_tag(upright) {
+        1 => Some(std::borrow::Cow::Borrowed(jpeg)),
+        tag => formats::jpeg::with_orientation(jpeg, tag).map(std::borrow::Cow::Owned),
+    }
 }
 
 /// One tile of a photograph, decoding only the part of the file the tile needs.
@@ -1143,7 +1142,7 @@ pub async fn open_bytes(bytes: &[u8]) -> Result<crate::Held, String> {
 
 /// The same, from a file this process can open.
 #[cfg(feature = "renditions")]
-pub async fn open_path(path: &str) -> Result<crate::Held, String> {
+pub(crate) async fn open_path(path: &str) -> Result<crate::Held, String> {
     let source = rawler::rawsource::RawSource::new(std::path::Path::new(path))
         .map_err(|why| format!("could not read {path}: {why}"))?;
     open(&source).await

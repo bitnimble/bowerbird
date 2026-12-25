@@ -3,9 +3,9 @@ import { useViewerStore } from '../../../app/stores_context';
 import { TriageControl } from '../stack_triage/triage_control';
 import { useJudge } from './detail_navigation';
 
-// The verdict and the rating, both off the grid row: they are right from the
-// first frame and stay hittable while the detail is in flight, and judging a
-// photo re-renders nothing but the one of these that changed.
+// The verdict, off the grid row: it is right from the first frame and stays
+// hittable while the detail is in flight, and judging a photo re-renders
+// nothing but this.
 export const PhotoTriage = observer(function PhotoTriage({
   photoId,
   stretch = false,

@@ -11,7 +11,6 @@ import { CropStore } from '../../crop/crop_store';
 import { EditStore } from '../../edit/edit_store';
 import { StageStore } from '../../stage/stage_store';
 import type { KeystoneGuide } from '../keystone';
-import type { RawEditPresenter } from '../../stage/raw_edit_presenter';
 import { KeystoneStore } from '../keystone_store';
 
 registerDom();
@@ -41,7 +40,7 @@ function open(guides: KeystoneGuide[]): KeystoneStore {
     setGuides: action((next: readonly KeystoneGuide[]) => {
       edit.doc = { ...edit.doc!, keystoneGuides: [...next] };
     }),
-  } as unknown as RawEditPresenter;
+  };
   render(
     <KeystoneOverlay store={store} presenter={presenter} viewport={{ width: 400, height: 300 }} />,
   );

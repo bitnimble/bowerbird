@@ -89,6 +89,10 @@ export function photoListQuery(params: PhotoListParams): string {
   return value === '' ? '' : `?${value}`;
 }
 
+export function listActivity(params: PhotoListParams, activity?: RequestActivity): RequestActivity {
+  return activity ?? (params.count === false ? 'background' : 'interactive');
+}
+
 type AskedPicture =
   | { region: { x: number; y: number; width: number; height: number }; stage: number }
   | {
@@ -145,7 +149,7 @@ export const photosApi = {
       'GET',
       `${route(PathSegment.api(), PathSegment.libraries(), libraryId, PathSegment.photos())}${photoListQuery(params)}`,
       undefined,
-      { signal, activity: activity ?? (params.count === false ? 'background' : 'interactive') },
+      { signal, activity: listActivity(params, activity) },
     ),
   listMissing: (
     libraryId: string,
@@ -158,7 +162,7 @@ export const photosApi = {
       'GET',
       `${route(PathSegment.api(), PathSegment.libraries(), libraryId, PathSegment.photos(), PathSegment.missing())}${photoListQuery(params)}`,
       undefined,
-      { signal, activity: activity ?? (params.count === false ? 'background' : 'interactive') },
+      { signal, activity: listActivity(params, activity) },
     ),
   get: (id: string, activity: RequestActivity = 'interactive'): Promise<PhotoDetail> =>
     request(
@@ -168,8 +172,8 @@ export const photosApi = {
       undefined,
       { activity },
     ),
-  // What a selection stands for, spelled out. Only the export asks: every other bulk
-  // action names its target and lets the server resolve it privately.
+  // What a selection stands for, spelled out. Only the export and the Frame TV send ask: every
+  // other bulk action names its target and lets the server resolve it privately.
   ids: (target: PhotoTarget): Promise<{ photo_ids: string[] }> =>
     request(
       PhotoIdsResponseSchema,

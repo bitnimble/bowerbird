@@ -102,7 +102,7 @@ const FLYOUT_STEP = 16;
  * Capped at the stage, which the row scrolls inside of - a twelve-frame burst is wider than most
  * stages, and a flyout wider than what clips it can only hang off the side.
  */
-export function flyoutSize(swatches: number, stage: Size): Size {
+function flyoutSize(swatches: number, stage: Size): Size {
   const width = swatches * SWATCH_BOX + Math.max(0, swatches - 1) * SWATCH_GAP + FLYOUT_CHROME;
   return {
     width: stage.width > 0 ? Math.min(width, stage.width) : width,

@@ -251,16 +251,6 @@ pub enum Known<'a> {
     Given(&'a [Spot], Removal),
 }
 
-impl Known<'_> {
-    /// Whether anything downstream would look different for it.
-    pub fn does_anything(&self) -> bool {
-        match self {
-            Known::Off => false,
-            Known::Given(spots, removal) => !spots.is_empty() && removal.does_anything(),
-        }
-    }
-}
-
 impl Wanted<'_> {
     fn removal(&self) -> Option<Removal> {
         match self {

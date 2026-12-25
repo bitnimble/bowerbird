@@ -24,7 +24,7 @@ const log = new Logger('blobs');
  * browsing, held, while a phone that has scrolled a decade of photographs gives
  * back the ones it scrolled past first.
  */
-export const FETCHED_RENDITION_CACHE_BYTES = 2 * 1024 * 1024 * 1024;
+const FETCHED_RENDITION_CACHE_BYTES = 2 * 1024 * 1024 * 1024;
 
 export class RenditionCache {
   private readonly renditions: RenditionsRepository;

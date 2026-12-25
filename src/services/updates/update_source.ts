@@ -9,7 +9,7 @@
  * `assets[].browser_download_url`, and that is what a download uses when it is there -
  * so an alternate endpoint decides where its own files live and needs no second setting.
  */
-export interface UpdateSource {
+interface UpdateSource {
   /** The releases list, or null where checking is turned off. */
   readonly releases: string | null;
   /**

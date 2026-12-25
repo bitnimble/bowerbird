@@ -2195,7 +2195,7 @@ pub(crate) const CHROMA_LEAK_CODES: f32 = 4096.0;
 /// Blocks whose mean luma is under this many 16-bit PQ codes are not counted: 0.15 of the curve
 /// is 1.7 nits, black on a display whose diffuse white is 203, and an error there is a
 /// dark-adapted eye's to see.
-pub(crate) const CHROMA_LEAK_DARK: f32 = 0.15 * 65535.0;
+const CHROMA_LEAK_DARK: f32 = 0.15 * 65535.0;
 
 /// The tile the leak is counted over, in 2x2 blocks: 64 pixels a side.
 const CHROMA_LEAK_TILE: usize = 32;

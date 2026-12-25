@@ -1,6 +1,6 @@
 import { deviceMemoryGb } from '../../../app/device';
 
-export interface WarmBudget {
+interface WarmBudget {
   neighbours: number;
   /** The open photo's other decoded renditions, which make switching back to one instant. */
   otherRenditions: boolean;

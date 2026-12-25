@@ -33,7 +33,7 @@ import {
 //
 // Both move together or neither does. Temperature without tint is not a white
 // balance, it is half of one, and the half that is missing reads as a colour cast.
-export const WhiteBalanceModeSchema = z.string().default('As Shot');
+const WhiteBalanceModeSchema = z.string().default('As Shot');
 
 export const TEMPERATURE_KELVIN = { min: 2000, max: 50000 };
 export const TINT = { min: -150, max: 150 };
@@ -429,7 +429,7 @@ export function pastableEdits(doc: EditDoc): Partial<EditDoc> {
 // field the edit never touched. A test caught it; the values here are server-derived
 // from an already-validated document, so re-checking their ranges bought nothing
 // and cost that.
-export const EditDeltaSchema = z.object({
+const EditDeltaSchema = z.object({
   from: z.record(z.string(), z.unknown()),
   to: z.record(z.string(), z.unknown()),
 });
@@ -439,7 +439,7 @@ export type EditDelta = z.infer<typeof EditDeltaSchema>;
 // (§2). Parsed defensively - nothing renders a picture from this, so a corrupt
 // history degrades to "no undo available" rather than failing the editor's open.
 export const EditHistorySchema = z.array(EditDeltaSchema);
-export type EditHistory = z.infer<typeof EditHistorySchema>;
+type EditHistory = z.infer<typeof EditHistorySchema>;
 
 /** What every edits endpoint answers with. `rev` is required on the next write. */
 export const EditStateSchema = z.object({
@@ -451,7 +451,7 @@ export const EditStateSchema = z.object({
 export type EditState = z.infer<typeof EditStateSchema>;
 
 /** The state with the undo stack behind it, which is what `restore` puts back. */
-export const EditCheckpointSchema = EditStateSchema.extend({
+const EditCheckpointSchema = EditStateSchema.extend({
   cursor: z.number().int().min(0),
   history: EditHistorySchema,
   /** The document's replication stamp, null where it has never been written. */
@@ -501,7 +501,7 @@ export const SaveEditsRequestSchema = z.object({
 });
 
 /** One side of a divergence, as a card describing it needs it (docs/replication.md §5.3). */
-export const EditConflictSchema = z.object({
+const EditConflictSchema = z.object({
   photo_id: z.string(),
   library_id: z.string(),
   /** Null for a photograph composed rather than imported, which has no filename to be named by. */

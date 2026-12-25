@@ -180,7 +180,7 @@ export class StripViewStore {
   }
 
   /** Where in an open band a photo id sits, or null for one that is not in a band. */
-  memberCellOf(photoId: string): number | null {
+  private memberCellOf(photoId: string): number | null {
     for (const open of this.stacks.expansions.values()) {
       const at = open.photos.findIndex((photo) => photo.id === photoId);
       if (at >= 0) return this.displayCellOf(open.position) + 1 + at;

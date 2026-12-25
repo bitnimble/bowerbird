@@ -10,7 +10,7 @@ export interface ShootNode {
 // A library stands open and everything under it starts shut, so the set below
 // holds what differs from that rather than what is open: a library the reader has
 // never touched is in no set and is open all the same.
-export function opensByDefault(key: string): boolean {
+function opensByDefault(key: string): boolean {
   return key.startsWith('library:');
 }
 

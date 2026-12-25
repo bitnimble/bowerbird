@@ -255,7 +255,7 @@ fn envelope(f: &[f64]) -> Vec<f64> {
 /// The field itself stays bare `f32` - it is one number a cell over a whole mask, and `Extent` is
 /// an `f64` - but every scalar either side of it is in a space: what a caller can get wrong is the
 /// cap and the comparison, not the array.
-pub fn distance_from(seed: &[bool], size: (usize, usize), reach: Extent<Shrunk>) -> Vec<f32> {
+fn distance_from(seed: &[bool], size: (usize, usize), reach: Extent<Shrunk>) -> Vec<f32> {
     let (w, h) = size;
     let far = (w * w + h * h) as f64;
     let mut field: Vec<f64> = seed.iter().map(|&s| if s { 0.0 } else { far }).collect();

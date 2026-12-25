@@ -3,14 +3,14 @@ import { IdSchema } from './common';
 
 export const LABEL_NAME_MAX = 20;
 
-export const LabelNameSchema = z
+const LabelNameSchema = z
   .string()
   .trim()
   .min(1)
   .max(LABEL_NAME_MAX)
   .regex(/^[^\r\n]*$/, 'a label is one line');
 
-export const LabelColourSchema = z.string().regex(/^#[0-9a-f]{6}$/);
+const LabelColourSchema = z.string().regex(/^#[0-9a-f]{6}$/);
 
 export const LabelSchema = z.object({
   id: IdSchema,

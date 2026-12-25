@@ -508,7 +508,7 @@ function decodedAt(
     // reachable (below), and overwriting silently would leave the first unreachable and open -
     // which is the whole file, held until the tab does.
     const stale = store.get(source);
-    if (stale != null && stale !== decoded) closeDecoded(stale);
+    if (stale != null) closeDecoded(stale);
     store.set(source, decoded);
     forget(running, source, abort);
     return decoded;

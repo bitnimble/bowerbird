@@ -2,13 +2,13 @@ import { z } from 'zod';
 import { IdSchema } from './common';
 import { PhotoFormatSchema } from './photos';
 
-export const ImportVolumeSchema = z.object({ name: z.string(), path: z.string() });
+const ImportVolumeSchema = z.object({ name: z.string(), path: z.string() });
 export const ImportVolumesSchema = z.array(ImportVolumeSchema);
 export type ImportVolume = z.infer<typeof ImportVolumeSchema>;
 
 export const ImportScanRequestSchema = z.object({ source: z.string().min(1) });
 
-export const ImportFileSchema = z.object({
+const ImportFileSchema = z.object({
   id: z.number().int(),
   rel_path: z.string(),
   format: PhotoFormatSchema,
@@ -31,7 +31,7 @@ export function captureKey(relPath: string): string {
   return (dot < 0 ? relPath : relPath.slice(0, dot)).toLowerCase();
 }
 
-export const ImportFileIdsSchema = z.array(z.number().int());
+const ImportFileIdsSchema = z.array(z.number().int());
 
 export const ImportFileStatesSchema = z.object({
   in_library: ImportFileIdsSchema,
@@ -41,7 +41,7 @@ export type ImportFileStates = z.infer<typeof ImportFileStatesSchema>;
 
 export const ImportHeadersRequestSchema = z.object({ file_ids: ImportFileIdsSchema });
 
-export const ImportHeaderSchema = z.object({
+const ImportHeaderSchema = z.object({
   file_id: z.number().int(),
   date_taken: z.string().nullable(),
   camera_model: z.string().nullable(),

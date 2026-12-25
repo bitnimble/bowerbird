@@ -35,6 +35,12 @@ pub fn code(orientation: rawler::decoders::Orientation) -> u32 {
     }
 }
 
+/// The EXIF orientation tag for a turn, since a HEIF's turn comes out of its boxes and the
+/// catalogue's column is the EXIF tag whatever the container was.
+pub fn exif_tag(turn: rawler::decoders::Orientation) -> u16 {
+    turn.to_u16().max(1)
+}
+
 /// A HEIF container's turn, in rawler's terms.
 pub fn of_heif(turn: heif::Orientation) -> rawler::decoders::Orientation {
     use heif::Orientation as H;

@@ -73,7 +73,7 @@ struct Plan {
     cos: f64,
     sin: f64,
     rotate: u16,
-    /// The perspective correction in *frame pixels*, or none. `Geometry` carries it in fractions.
+    /// The perspective correction, as fractions of the frame (`keystoned`), or none.
     keystone: Option<[f64; 8]>,
 }
 
@@ -455,7 +455,7 @@ pub fn lens_sources(
 ///
 /// **Not a sub-rectangle of what went in.** A straighten's bounding box is larger than the frame it
 /// was cut from, so what comes back is its own space - which is why `encode` indexes
-/// `output_width` and a caller that sized a buffer off the frame instead under-allocated it.
+/// `output_width`.
 pub fn cropped_out(
     frame: units::px::Size<units::px::Drawn>,
     geometry: Geometry,

@@ -26,7 +26,7 @@ const SIMPLIFY_SHARE_OF_RADIUS = 0.25;
 type Point = { x: number; y: number };
 
 /** What the reflection brush needs of the editor it works in. */
-export interface ReflectionHost {
+interface ReflectionHost {
   local(): { decoder: LocalDecoder } | null;
   closed(): boolean;
   /** The document patched, drawn and saved as one step of the history. */

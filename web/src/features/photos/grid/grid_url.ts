@@ -5,7 +5,7 @@
 import type { PhotoFilters } from './photo_filters';
 
 /** The filters that travel in the URL; the rest of `PhotoFilters` is saved per device. */
-export type AskedFilters = Pick<PhotoFilters, 'search' | 'takenFrom' | 'takenTo'>;
+type AskedFilters = Pick<PhotoFilters, 'search' | 'takenFrom' | 'takenTo'>;
 
 export interface GridUrl {
   /** Position of the photo the viewport starts on, or 0 for the top. */

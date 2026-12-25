@@ -16,9 +16,8 @@ function answers(status: number, body = '', headers: Record<string, string> = {}
 }
 
 describe('a failed request', () => {
-  // The regression: the empty-body shortcut was read before the status, so anything that
-  // failed without a body came back as `undefined` and never threw. A caller reads that as
-  // an empty result and renders an empty library where it should render an error.
+  // A failure with no body must still throw: read as empty it renders an empty library where
+  // an error belongs.
   test.each([500, 502, 503, 504])('throws on %i with no body', async (status) => {
     answers(status);
     await expect(settingsApi.get()).rejects.toBeInstanceOf(ApiError);
@@ -55,8 +54,7 @@ describe('a failed request', () => {
     expect(error.details).toEqual([{ link: 'unreachable' }]);
   });
 
-  // 204 still means "nothing", and so does a 200 that carries nothing - the shortcut is
-  // right, it was only in the wrong order.
+  // 204 still means "nothing", and so does a 200 that carries nothing.
   test.each([204, 200])('returns nothing for a bodiless %i', async (status) => {
     answers(status);
     await expect(albumsApi.delete('abcd1234')).resolves.toBeUndefined();

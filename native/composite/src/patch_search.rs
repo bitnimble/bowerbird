@@ -272,7 +272,7 @@ impl<'a> Patch<'a> {
     ///
     /// `allowed` is asked in order of how well each offset matched and only until `most` are kept,
     /// so a test that walks a whole region is paid for a handful of offsets rather than every one.
-    pub fn ranked_within(
+    pub(crate) fn ranked_within(
         &self,
         frame: usize,
         most: usize,

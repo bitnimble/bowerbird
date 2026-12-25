@@ -562,6 +562,10 @@ export function photoStage(page: Page): Locator {
   return page.getByRole('region', { name: 'Photo', exact: true });
 }
 
+export function photoControls(page: Page): Locator {
+  return page.getByRole('group', { name: 'Photo controls' });
+}
+
 // Only the frame on screen is exposed; its neighbours and a leaving picture are hidden.
 // Named for its file and rendition: `/Embedded JPEG$/`, `/Rendered RAW$/`, `/\(max quality\)$/`.
 export function shownFrame(page: Page): Locator {
@@ -605,6 +609,10 @@ export async function editDiagnosticSize(
 // The tool picker is the editor's own, so it is there exactly while the editor is.
 export function editTools(page: Page): Locator {
   return page.getByRole('radiogroup', { name: 'Tool' });
+}
+
+export function editTool(page: Page, name: 'Cursor' | 'Loupe' | 'Crop' | 'Remove'): Locator {
+  return editTools(page).getByRole('radio', { name });
 }
 
 /**

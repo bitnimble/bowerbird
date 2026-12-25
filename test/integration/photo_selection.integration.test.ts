@@ -5,7 +5,8 @@
 //   docker exec bowerbird-dev bun test test/integration
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createDatabase } from '../../src/db/connection';
-import { PhotoListingRepository } from '../../src/services/photos/listing/photo_listing_repository';
+import type { PhotoListingRepository } from '../../src/services/photos/listing/photo_listing_repository';
+import { photoListing } from './helpers/photo_repositories';
 
 const LIB = 'lib000d1';
 const COUNT = 250;
@@ -22,7 +23,7 @@ beforeAll(() => {
     'lib',
     'taken_asc',
   );
-  photos = new PhotoListingRepository(db);
+  photos = photoListing(db);
   const insert = db.query(
     `INSERT INTO photos (id, library_id, recipe, width, height, date_taken, date_added, rating, triage, is_missing, is_deleted)
      VALUES (?, ?, json_object('kind', 'file', 'path', ?), 100, 100, ?, '2020-01-01T00:00:00.000Z', 0, ?, 0, 0)`,

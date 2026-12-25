@@ -374,13 +374,7 @@ async fn accumulate(gpu: &'static gpu::Gpu, image: RgbRef<'_>) -> Option<[Cells;
     recording.copy_buffer_to_buffer(&sums, 0, &out, 0, sums_bytes);
     recording.submit();
 
-    let read = gpu::read_back(gpu, &out, |mapped| {
-        mapped
-            .chunks_exact(4)
-            .map(|word| u32::from_ne_bytes([word[0], word[1], word[2], word[3]]))
-            .collect::<Vec<u32>>()
-    })
-    .await;
+    let read = gpu::read_words(gpu, &out).await;
     // The named locals as well as the recording, or its copies are not the last ones and the
     // frame stays up until the caller returns.
     drop((frame, sums, out, push, recording));

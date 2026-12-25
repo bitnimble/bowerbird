@@ -28,7 +28,7 @@ export const BuildVersionSchema = z.object({
 export type BuildVersion = z.infer<typeof BuildVersionSchema>;
 
 /** Which of two devices has to be updated before they can sync, or null when neither does. */
-export const OutdatedSchema = z.enum(['this_device', 'peer']).nullable();
+const OutdatedSchema = z.enum(['this_device', 'peer']).nullable();
 export type Outdated = z.infer<typeof OutdatedSchema>;
 
 /**
@@ -50,10 +50,10 @@ export function outdatedSide(ours: BuildVersion, theirs: BuildVersion): Outdated
 // The widths are the clock's (12 hex digits of milliseconds, 4 of counter, a
 // 16-char peer id); a stamp of any other shape is from no build this protocol
 // admits, and letting one in would poison every byte comparison after it.
-export const StampSchema = z.string().regex(/^[0-9a-f]{16}[0-9a-z]{16}$/);
+const StampSchema = z.string().regex(/^[0-9a-f]{16}[0-9a-z]{16}$/);
 export const PeerIdSchema = z.string().regex(/^[0-9a-z]{16}$/);
 
-export const VectorSchema = z.record(PeerIdSchema, StampSchema);
+const VectorSchema = z.record(PeerIdSchema, StampSchema);
 
 export const ReplicatedPathSchema = z
   .string()
@@ -219,7 +219,7 @@ export const PageSchema = z.object({
 export type Page = z.infer<typeof PageSchema>;
 
 /** A library a peer is offering, as the dialog that picks one needs it (§9.1). */
-export const RemoteLibrarySchema = z.object({
+const RemoteLibrarySchema = z.object({
   id: IdSchema,
   name: z.string(),
   photo_count: z.number().int(),
@@ -245,7 +245,7 @@ export const BrowsedRemoteSchema = RemoteLibrariesSchema.extend({
 export type BrowsedRemote = z.infer<typeof BrowsedRemoteSchema>;
 
 /** Why browsing or adding a peer's library failed, carried as an error's first detail. */
-export const LinkFailureSchema = z.enum([
+const LinkFailureSchema = z.enum([
   'invalid_address',
   'unreachable',
   'not_answering',
@@ -358,10 +358,10 @@ export const SyncOriginalsResponseSchema = z.object({ cancelled: z.number().int(
 
 // What the other side of a pairing is (docs/replication.md §14.1): a device running Bowerbird, or
 // a folder on a drive or a share that holds originals and answers nothing.
-export const PeerKindSchema = z.enum(['active', 'passive']);
+const PeerKindSchema = z.enum(['active', 'passive']);
 export type PeerKind = z.infer<typeof PeerKindSchema>;
 
-export const PairedPeerSchema = z.object({
+const PairedPeerSchema = z.object({
   peer_id: PeerIdSchema,
   name: z.string(),
   paired_at: z.string(),

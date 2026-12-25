@@ -95,16 +95,12 @@ export function SidebarText({
 /** An entry of the sidebar that goes somewhere. */
 export function SidebarLink({
   to,
-  end,
   tooltip,
-  label,
   icon,
   children,
 }: {
   to: string;
-  end?: boolean;
   tooltip?: string;
-  label?: string;
   icon: LucideIcon;
   children: ReactNode;
 }): JSX.Element {
@@ -113,7 +109,7 @@ export function SidebarLink({
   const className: NavLinkProps['className'] = ({ isActive }) => styled(isActive).className;
   return (
     <Tooltip label={tooltip}>
-      <NavLink to={to} end={end} aria-label={label} className={className}>
+      <NavLink to={to} className={className}>
         <SidebarIcon icon={icon} />
         {children}
       </NavLink>

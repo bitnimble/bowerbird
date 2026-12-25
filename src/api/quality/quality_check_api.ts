@@ -6,7 +6,7 @@ import { AppError } from '../../errors';
 import type { Job } from '../../schemas/jobs';
 import { PathSegment, route } from '../../schemas/route';
 import type { Originals } from '../../services/blobs/originals';
-import { LibraryActivity } from '../../services/activity/library_activity';
+import type { LibraryActivity } from '../../services/activity/library_activity';
 import type { LibrariesService } from '../../services/libraries/libraries_service';
 import type { PhotoReadService } from '../../services/photos/listing/photo_read_service';
 import type { PhotoRenditionService } from '../../services/photos/renditions/photo_rendition_service';
@@ -41,7 +41,7 @@ export class QualityCheckApi {
     private readonly libraries: Pick<LibrariesService, 'list'>,
     private readonly settings: Pick<SettingsRepository, 'get'>,
     private readonly originals: Pick<Originals, 'open'>,
-    private readonly activity: LibraryActivity = new LibraryActivity(),
+    private readonly activity: LibraryActivity,
   ) {
     const app = new Hono();
 

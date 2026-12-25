@@ -268,13 +268,12 @@ export class StacksRepository {
    *
    * **Called by whatever did the removing - the person here, or a merge applying
    * somebody else's - and never by a pass that looks at the state afterwards.**
-   * That distinction is the whole of it, and the earlier attempts at this rule
-   * founder on it: a pass over converged state cannot tell a stack whose members
-   * have left from one whose members have not arrived yet. Pages come in stamp
-   * order and a stack's memberships can span several, so such a pass sees a stack
-   * of one mid-merge, buries it, and then refuses the rows that would have made it
-   * whole - while the peer that had them all along dissolves nothing, and the two
-   * never agree again.
+   * That distinction is the whole of it: a pass over converged state cannot tell
+   * a stack whose members have left from one whose members have not arrived yet.
+   * Pages come in stamp order and a stack's memberships can span several, so such
+   * a pass sees a stack of one mid-merge, buries it, and then refuses the rows that
+   * would have made it whole - while the peer that had them all along dissolves
+   * nothing, and the two never agree again.
    *
    * Hung on the removal, that cannot happen: nothing dissolves until a member
    * actually goes. Two peers that each took a different member out of the same
@@ -284,8 +283,7 @@ export class StacksRepository {
    * @returns whether it dissolved.
    */
   dissolveIfSpent(stackId: string, released: boolean): boolean {
-    // One photograph is a photograph. The same threshold the local path has always
-    // used, now the only place it is written down.
+    // One photograph is a photograph.
     if (this.get(stackId) == null || this.countMembers(stackId) >= 2) return false;
     this.dissolve(stackId, released);
     return true;

@@ -92,7 +92,7 @@ const CanvasFields = {
 };
 
 /** What the viewer's canvases ask the GPU worker for (`stage_gpu.ts`). */
-export const StageAskSchema = z.discriminatedUnion('kind', [
+const StageAskSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('paint'),
     ...CanvasFields,

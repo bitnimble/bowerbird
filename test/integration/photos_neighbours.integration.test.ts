@@ -1,8 +1,9 @@
 import { expect, test, describe, beforeEach } from 'bun:test';
 import { Database } from '../../src/db/driver';
 import { runMigrations } from '../../src/db/migrate';
-import { PhotoListingRepository } from '../../src/services/photos/listing/photo_listing_repository';
-import { PhotoNavigationRepository } from '../../src/services/photos/listing/photo_navigation_repository';
+import type { PhotoListingRepository } from '../../src/services/photos/listing/photo_listing_repository';
+import type { PhotoNavigationRepository } from '../../src/services/photos/listing/photo_navigation_repository';
+import { photoListing, photoNavigation } from './helpers/photo_repositories';
 import { StacksRepository } from '../../src/services/stacks/stacks_repository';
 import { StacksService } from '../../src/services/stacks/stacks_service';
 import { LibrariesRepository } from '../../src/services/libraries/libraries_repository';
@@ -47,8 +48,8 @@ function setUp(): {
     'Day1',
     'Day1',
   );
-  const photos = new PhotoNavigationRepository(db);
-  const listing = new PhotoListingRepository(db);
+  const photos = photoNavigation(db);
+  const listing = photoListing(db);
   const stacks = new StacksService(
     new StacksRepository(db),
     listing,

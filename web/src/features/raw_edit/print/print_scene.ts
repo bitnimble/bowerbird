@@ -64,7 +64,7 @@ export type PrintControl = Exclude<
 
 export const PRINT_ZOOM_RANGE = { min: 1, max: 8 };
 
-export const PRINT_FRAME_BORDER_SHARE = 0.125;
+const PRINT_FRAME_BORDER_SHARE = 0.125;
 
 export function printDisplaySize(
   photo: { width: number; height: number },
@@ -75,7 +75,7 @@ export function printDisplaySize(
   return { width: photo.width + 2 * border, height: photo.height + 2 * border };
 }
 
-export const PAPER_MATERIALS = {
+const PAPER_MATERIALS = {
   gloss: {
     roughness: 0.16,
     whiteReflectance: 0.95,
@@ -110,7 +110,7 @@ export const PAPER_MATERIALS = {
  * across on RC gloss, pigment tighter, and the coat's scatter reaches 52 µm on gloss and 25 µm on
  * matte (Koopipat et al., PICS 2000).
  */
-export const INK_SPREAD_MICRONS = {
+const INK_SPREAD_MICRONS = {
   dye: { gloss: 55, satin: 55, matte: 40 },
   pigment: { gloss: 50, satin: 50, matte: 35 },
 } satisfies Record<Ink, Record<Paper, number>>;

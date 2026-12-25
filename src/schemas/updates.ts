@@ -18,7 +18,7 @@ export type Platform = z.infer<typeof PlatformSchema>;
 // One platform's files in a release. Every field is optional because a platform can
 // offer either half on its own: Android has an installer and can never self-update,
 // and a payload with no installer is a build only an existing install can reach.
-export const ReleaseAssetSchema = z.object({
+const ReleaseAssetSchema = z.object({
   installer: z.string().optional(),
   /** The tarball an install's updater swaps into it (DESIGN §23.3). */
   payload: z.string().optional(),
@@ -42,7 +42,7 @@ export const ReleaseManifestSchema = z.object({
 export type ReleaseManifest = z.infer<typeof ReleaseManifestSchema>;
 
 /** One release, as the what's-new dialog reads it. */
-export const ReleaseNoteSchema = z.object({
+const ReleaseNoteSchema = z.object({
   version: z.string(),
   tag: z.string(),
   name: z.string(),

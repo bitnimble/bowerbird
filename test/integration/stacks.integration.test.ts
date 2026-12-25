@@ -3,8 +3,13 @@ import { Database } from '../../src/db/driver';
 import { runMigrations } from '../../src/db/migrate';
 import { LibrariesRepository } from '../../src/services/libraries/libraries_repository';
 import { SettingsRepository } from '../../src/services/settings/settings_repository';
-import { PhotoListingRepository } from '../../src/services/photos/listing/photo_listing_repository';
-import { photoNavigation, photoPaths, photoState } from './helpers/photo_repositories';
+import type { PhotoListingRepository } from '../../src/services/photos/listing/photo_listing_repository';
+import {
+  photoListing,
+  photoNavigation,
+  photoPaths,
+  photoState,
+} from './helpers/photo_repositories';
 import { StacksRepository } from '../../src/services/stacks/stacks_repository';
 import { StacksService } from '../../src/services/stacks/stacks_service';
 import {
@@ -62,7 +67,7 @@ function setUp(): {
   );
   db.query('INSERT INTO albums (id, name) VALUES (?, ?)').run(ALBUM, 'Picks');
 
-  const photos = new PhotoListingRepository(db);
+  const photos = photoListing(db);
   const repo = new StacksRepository(db);
   const stacks = new StacksService(
     repo,

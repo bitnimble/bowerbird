@@ -921,14 +921,14 @@ pub enum Stage {
 
 /// A stage's output per sample, on the device: the colour, then its luma - the layout
 /// `fit_score.slang` reads as `below`.
-pub struct Evaluated {
-    pub buffer: gpu::Buffer,
+struct Evaluated {
+    buffer: gpu::Buffer,
     count: usize,
 }
 
 impl Evaluated {
     /// The outputs back on the host, one `[r, g, b, luma]` per sample.
-    pub async fn read(&self, gpu: &'static gpu::Gpu) -> Option<Vec<[f32; 4]>> {
+    async fn read(&self, gpu: &'static gpu::Gpu) -> Option<Vec<[f32; 4]>> {
         if self.count == 0 {
             return Some(Vec::new());
         }
@@ -1049,7 +1049,7 @@ fn probe_grade(colour: &HdrColour) -> render::grade::Grade<'_> {
 ///
 /// A sample is `(r, g, b, neighbourhood)`: the scene colour with diffuse white at 1.0, and the
 /// neighbourhood's brightness the lattice reads beside it (`neighbourhood_plane`).
-pub fn evaluate(
+fn evaluate(
     gpu: &'static gpu::Gpu,
     colour: &HdrColour,
     samples: &[[f32; 4]],
@@ -1076,7 +1076,7 @@ pub fn evaluate(
 ///
 /// Which is every caller inside the fit: `gathered` writes them off the plane the probe is about,
 /// and the fit asks dozens of probes about the same pairs.
-pub fn evaluate_over(
+fn evaluate_over(
     gpu: &'static gpu::Gpu,
     colour: &HdrColour,
     input: &gpu::Buffer,
@@ -1853,7 +1853,7 @@ struct Moments {
 /// How much a camera channel at `level` says about the colour: nothing at the floor, where it
 /// reports what it was clipped to, all of it by twice `CAMERA_CRUSHED`, and smoothly between.
 /// `fit_moments.slang` has its own copy.
-pub fn trust(level: f64) -> f64 {
+fn trust(level: f64) -> f64 {
     let x = (level / (2.0 * CAMERA_CRUSHED)).clamp(0.0, 1.0);
     x * x * (3.0 - 2.0 * x)
 }
@@ -2918,7 +2918,7 @@ struct Wide {
 ///
 /// One layout, so a bind group made for either fits both, and the caller picks the pipeline off
 /// whether the plane it is searching into carries its statistics.
-pub struct Searching {
+pub(crate) struct Searching {
     layout: wgpu::BindGroupLayout,
     tabulated: Banded,
     inline: Banded,
@@ -2942,7 +2942,7 @@ impl Searching {
 const LANE_MOST_PATCH: isize = 3;
 const LANE_MOST_SEARCH: isize = 4;
 
-pub fn search_device(gpu: &'static gpu::Gpu) -> &'static Searching {
+pub(crate) fn search_device(gpu: &'static gpu::Gpu) -> &'static Searching {
     static BUILT: gpu::Cache<Searching> = gpu::Cache::new();
     BUILT.get(gpu, || {
         const WGSL: &str = shaders::CORRESPOND.source;
@@ -3538,7 +3538,7 @@ impl DevicePlane {
 /// camera match on it than on anything else - but the callers reach it from inside `rayon`, which
 /// cannot await. So the points are gathered first, handed over in one dispatch outside any parallel
 /// region, and consumed afterwards. Nothing has to await inside a `par_iter`.
-pub async fn corresponded(
+async fn corresponded(
     gpu: &'static gpu::Gpu,
     ours: &DevicePlane,
     theirs: &DevicePlane,
@@ -3550,8 +3550,8 @@ pub async fn corresponded(
 /// `corresponded`, left where it was written, for a caller that reads the offsets in a shader.
 ///
 /// The whole `Asking` comes back rather than its buffer: it holds the bind group and the uniform
-/// the dispatch points at, and destroying either between the submit and the queue reaching it is
-/// the failure `Tabulated` records.
+/// the dispatch points at, and destroying either between the submit and the queue reaching it
+/// would break the dispatch.
 async fn corresponded_grid(
     gpu: &'static gpu::Gpu,
     ours: &DevicePlane,
@@ -3717,10 +3717,10 @@ fn dispatch_span(points: usize, per_group: usize) -> usize {
 /// One correspondence dispatch's own buffers, so a caller can record it beside whatever else it
 /// wanted done in the same round trip - the settle builds the plane it searches there too.
 struct Asking {
-    pub found: gpu::Buffer,
+    found: gpu::Buffer,
     staging: gpu::Buffer,
-    /// Held rather than read, as `Tabulated`'s is and for the same reason. `filler` is bound at
-    /// the stats slot for an untabulated plane, so it is one of these too.
+    /// Held rather than read, so the bound uniform outlives the submit. `filler` is bound at the
+    /// stats slot for an untabulated plane, so it is one of these too.
     #[expect(dead_code)]
     push: gpu::Buffer,
     #[expect(dead_code)]

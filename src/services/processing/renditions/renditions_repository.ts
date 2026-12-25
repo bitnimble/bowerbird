@@ -29,7 +29,7 @@ export interface EvictableCopy {
 }
 
 /** What one stored copy records: when it was written, and which develop settings it rendered. */
-export interface BuildStamps {
+interface BuildStamps {
   built_at: string | null;
   built_from: string | null;
 }

@@ -133,7 +133,8 @@ pub fn srgb_to_rec2020() -> [[f64; 3]; 3] {
 /// against what this crate derives - `the_primaries_match_the_host` and
 /// `the_cone_matrices_are_what_they_are_derived_from`, which sit in different modules and read
 /// the one file through this.
-pub fn in_the_shader(name: &str) -> [[f64; 3]; 3] {
+#[cfg(test)]
+pub(crate) fn in_the_shader(name: &str) -> [[f64; 3]; 3] {
     let source = include_str!("../../../slang/primaries.slang");
     let start = source
         .find(&format!("{name} = float3x3"))

@@ -17,7 +17,7 @@ export interface BasicPhoto {
   recipe: StoredRecipe;
 }
 
-export const BASIC_COLS = 'id, library_id, shoot_id, recipe';
+const BASIC_COLS = 'id, library_id, shoot_id, recipe';
 
 // The stored recipe parsed, for the reads that answer as one of the shapes above. A row is
 // selected with `BASIC_COLS`, so the column is always there to parse.

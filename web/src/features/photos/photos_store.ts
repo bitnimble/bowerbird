@@ -19,6 +19,20 @@ export type PhotoSource =
   | { kind: 'missing'; libraryId: string }
   | { kind: 'no_shoot'; libraryId: string };
 
+// The collection a selection's positions are into. The bin and the missing view
+// are the library plus a filter, so the server needs no scope of its own for
+// them (§18.3.3).
+export function scopeOf(source: PhotoSource): PhotoSelection['scope'] {
+  switch (source.kind) {
+    case 'shoot':
+      return { kind: 'shoot', id: source.shootId };
+    case 'album':
+      return { kind: 'album', id: source.albumId };
+    default:
+      return { kind: 'library', id: source.libraryId };
+  }
+}
+
 /** What names one collection, and so tells two of them apart. */
 export function sourceKey(source: PhotoSource): string {
   switch (source.kind) {
@@ -34,20 +48,6 @@ export function sourceKey(source: PhotoSource): string {
       return `missing.${source.libraryId}`;
     case 'no_shoot':
       return `no-shoot.${source.libraryId}`;
-  }
-}
-
-// The collection a selection's positions are into. The bin and the missing view
-// are the library plus a filter, so the server needs no scope of its own for
-// them (§18.3.3).
-export function scopeOf(source: PhotoSource): PhotoSelection['scope'] {
-  switch (source.kind) {
-    case 'shoot':
-      return { kind: 'shoot', id: source.shootId };
-    case 'album':
-      return { kind: 'album', id: source.albumId };
-    default:
-      return { kind: 'library', id: source.libraryId };
   }
 }
 
@@ -178,7 +178,7 @@ export type MergeCandidate =
 export type ViewMode = 'grid' | 'masonry' | 'list';
 
 /** The two stamps every built image URL is versioned by, and whether this row builds its camera view. */
-export type PhotoStamps = Pick<PhotoSummary, 'tile_built_at' | 'renditions_built_at'> &
+type PhotoStamps = Pick<PhotoSummary, 'tile_built_at' | 'renditions_built_at'> &
   Partial<Pick<PhotoSummary, 'composite_kind'>>;
 
 // Which generation of a file to ask the server for, by the stamp of whatever

@@ -50,7 +50,7 @@ export interface Missing {
 }
 
 /** Which level of a picture to prepare, which rectangle of it, and what to size a buffer for. */
-export interface PictureAt {
+interface PictureAt {
   level: number;
   /** `[left, top, width, height]` of that level, absent where the rectangle is the whole of it. */
   window?: [number, number, number, number];

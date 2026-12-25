@@ -2,7 +2,7 @@ import { mkdir, readdir, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { AppError } from '../errors';
 import type { BrowseResponse } from '../schemas/browse';
-import { isDirInScope, type LibraryScope } from './scope';
+import { isDirInScope, isHiddenName, type LibraryScope } from './scope';
 
 // Walking directories for the pickers that choose where photographs live: a
 // library root anywhere on the server, and a shoot's folder inside one library.
@@ -83,7 +83,7 @@ async function directoryNames(dir: string): Promise<string[]> {
   for (const entry of entries) {
     // Hidden directories are configuration and caches rather than photographs,
     // and they are most of what a home directory holds.
-    if (entry.name.startsWith('.')) continue;
+    if (isHiddenName(entry.name)) continue;
     if (!(await isDirectory(dir, entry))) continue;
     names.push(entry.name);
   }

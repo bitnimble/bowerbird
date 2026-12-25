@@ -35,9 +35,9 @@ pub struct StillOptions {
 }
 
 const AVIF_RANGE_LIMITED: raw::avifRange = raw::avifRange::AVIF_RANGE_LIMITED;
-/// What an ordinary 8-bit picture uses. Limited range
-/// spends 7% of the code values on headroom a still has no use for, and it costs
-/// measurably: the same quantizer scored SSIM 0.878 limited against 0.902 full.
+/// What an ordinary 8-bit picture uses. Limited range spends 7% of the code values on headroom
+/// a still has no use for, and it costs measurably: the same quantizer scored SSIM 0.878 limited
+/// against 0.902 full.
 const AVIF_RANGE_FULL: raw::avifRange = raw::avifRange::AVIF_RANGE_FULL;
 /// The depth every HDR still is written at, and it is twelve rather than ten because ten is
 /// not finer than the eight-bit SDR it replaces: at the luminance of a daylit sky one 10-bit

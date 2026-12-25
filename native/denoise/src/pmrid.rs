@@ -306,6 +306,22 @@ impl Net {
     }
 }
 
+fn offsets() -> HashMap<String, usize> {
+    let manifest: serde_json::Value =
+        serde_json::from_str(MANIFEST).expect("the weights manifest parses");
+    manifest["tensors"]
+        .as_array()
+        .expect("tensors")
+        .iter()
+        .map(|t| {
+            (
+                t["name"].as_str().expect("a name").to_string(),
+                t["offset"].as_u64().expect("an offset") as usize,
+            )
+        })
+        .collect()
+}
+
 /// The network of `models/net_torch.py`, as the layers this shader dispatches.
 fn build(offsets: HashMap<String, usize>) -> (Net, usize) {
     let mut net = Net {
@@ -917,22 +933,6 @@ pub fn pointwise(packed: usize) -> Vec<Pointwise> {
         at += output.channels * input.channels;
     }
     found
-}
-
-fn offsets() -> HashMap<String, usize> {
-    let manifest: serde_json::Value =
-        serde_json::from_str(MANIFEST).expect("the weights manifest parses");
-    manifest["tensors"]
-        .as_array()
-        .expect("tensors")
-        .iter()
-        .map(|t| {
-            (
-                t["name"].as_str().expect("a name").to_string(),
-                t["offset"].as_u64().expect("an offset") as usize,
-            )
-        })
-        .collect()
 }
 
 /// Whether this sensor's pattern is one the network's four planes describe.
@@ -1981,11 +1981,8 @@ mod tests {
 
     /// Every photosite is denoised once, however the tiles fall across the frame.
     ///
-    /// **Two ways a band can come out wrong.** A frame is rarely a whole number of tiles, so the
-    /// last column of them is pulled back over the one before, and filtered in place the overlap is
-    /// read back already denoised and denoised again - visibly smoother than the rest. And a frame
-    /// narrower than a tile and its halos gets a window rounded down to what the halvings divide,
-    /// which a region sized from the tile runs past, leaving its last columns never written.
+    /// Two ways a band can come out wrong: a pulled-back last tile whose overlap is denoised twice,
+    /// and a window rounded below the frame whose last columns are never written.
     #[test]
     fn a_photosite_is_denoised_once() {
         let Some(gpu) = gpu::device() else {

@@ -7,7 +7,7 @@ import type { PhotoFilters } from './grid/photo_filters';
 // you to the next browser (§18.3.1). What is left is genuinely about the machine
 // you are sitting at - how big the tiles are on this screen, which layout, what
 // the tiles say, and the filter you were last narrowing by.
-export interface ViewState {
+interface ViewState {
   filters: PhotoFilters;
   tileSize: number;
   mode: ViewMode;

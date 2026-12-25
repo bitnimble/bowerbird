@@ -183,26 +183,20 @@ export class ProcessingService extends RenderService {
    * sweep at startup finds anything whose editor never got to say it had closed.
    */
   rebuildEdited(photoIds?: readonly string[]): number {
-    return this.drainQueued(
-      this.photoProcessing.queueEditedSince(photoIds),
-      'could not rebuild after an edit',
-    );
+    return this.drainQueued(this.photoProcessing.queueEditedSince(photoIds));
   }
 
   /** `rebuildEdited` for pasted edits: grid tiles, and the viewer's copy of `shown` alone. */
   rebuildPasted(photoIds: readonly string[], shown?: string): number {
-    return this.drainQueued(
-      this.photoProcessing.queuePasted(photoIds, shown),
-      'could not rebuild after an edit',
-    );
+    return this.drainQueued(this.photoProcessing.queuePasted(photoIds, shown));
   }
 
-  private drainQueued(queued: readonly string[], failure: string): number {
+  private drainQueued(queued: readonly string[]): number {
     // Reported rather than thrown past: nothing is awaiting this, so an unhandled
     // rejection is all a failure would otherwise produce.
     if (queued.length > 0) {
       void this.processUnprocessed({ photoIds: queued }).catch((err: unknown) =>
-        log.warn(failure, { photos: queued.length, err }),
+        log.warn('could not rebuild after an edit', { photos: queued.length, err }),
       );
     }
     return queued.length;
@@ -572,7 +566,7 @@ export class ProcessingService extends RenderService {
 
     this.running.set(key, ['rendering']);
     await this.runPass(
-      pending.map((photo) => photo.renditions as RenditionJob),
+      pending.flatMap((photo) => (photo.renditions == null ? [] : [photo.renditions])),
       active,
       (result, job) =>
         this.landing(() => {

@@ -1,6 +1,4 @@
 // Interleaved 8-bit RGB, owned and borrowed.
-//
-// Plain buffers, named for what they are rather than for what produced them.
 
 /// Interleaved 8-bit RGB, owned. What an operation produces.
 #[derive(Clone)]

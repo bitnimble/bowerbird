@@ -86,7 +86,7 @@ const Group = observer(function Group({
 }: {
   id: string;
   title: string;
-  busy?: boolean;
+  busy: boolean;
   children: React.ReactNode;
 }): JSX.Element {
   const collapse = useContext(GroupCollapse);
@@ -428,7 +428,6 @@ export const RawEditPanel = observer(function RawEditPanel({
             stage={stage}
             store={crop}
             presenter={presenter}
-            styles={styles}
             section="aspect"
           />
         ),
@@ -442,7 +441,6 @@ export const RawEditPanel = observer(function RawEditPanel({
             stage={stage}
             store={crop}
             presenter={presenter}
-            styles={styles}
             section="geometry"
           />
         ),
@@ -454,9 +452,7 @@ export const RawEditPanel = observer(function RawEditPanel({
       {
         id: 'perspective',
         title: EditToolsStrings.perspective(),
-        content: (
-          <KeystonePanel stage={stage} store={keystone} presenter={presenter} styles={styles} />
-        ),
+        content: <KeystonePanel stage={stage} store={keystone} presenter={presenter} />,
       },
     ];
   } else if (repair.repairing) {
@@ -465,15 +461,7 @@ export const RawEditPanel = observer(function RawEditPanel({
       {
         id: 'repair',
         title: EditToolsStrings.repair(),
-        content: (
-          <RepairPanel
-            edit={edit}
-            stage={stage}
-            store={repair}
-            presenter={presenter}
-            styles={styles}
-          />
-        ),
+        content: <RepairPanel edit={edit} stage={stage} store={repair} presenter={presenter} />,
       },
     ];
   } else {
@@ -594,13 +582,7 @@ export const RawEditPanel = observer(function RawEditPanel({
             RawEditPanelStrings.groupGeometry(),
             <>
               {stage.mosaic && <LensCorrection edit={edit} stage={stage} presenter={presenter} />}
-              <GeometryControls
-                edit={edit}
-                stage={stage}
-                store={crop}
-                presenter={presenter}
-                styles={styles}
-              />
+              <GeometryControls edit={edit} stage={stage} store={crop} presenter={presenter} />
             </>,
             stage.repreparing,
           ),

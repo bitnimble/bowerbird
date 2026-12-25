@@ -560,7 +560,6 @@ export const PaginationSchema = z.object({
   offset: z.coerce.number().int().min(0).default(0),
   limit: z.coerce.number().int().min(1).max(500).default(100),
 });
-export type Pagination = z.infer<typeof PaginationSchema>;
 
 export const IdSchema = z.string().regex(/^[0-9a-z]{8}$/);
 

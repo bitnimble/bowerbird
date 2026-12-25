@@ -345,9 +345,7 @@ export class PhotosPresenter {
       // handed in, so `!==` is true of the collection this was asked for.
       const current = this.listing.source;
       if (current == null || sourceKey(current) !== sourceKey(source)) return;
-      runInAction(() => {
-        this.listingPresenter.setFacets(pairs, formats, days);
-      });
+      this.listingPresenter.setFacets(pairs, formats, days);
     } catch {
       // The menu stays as the collection opened it, which is empty: a list short of a
       // row, or a calendar with no dots, is not worth an error over the gallery.
@@ -1089,30 +1087,16 @@ export class PhotosPresenter {
   // These act on the focused tile, so the whole cull can happen in the grid
   // without opening each photo.
 
-  // The pointer moving the cursor, which every click does so that the cull keys
-  // carry on from what was last touched. It draws nothing: a ring a click left
-  // behind outlives the gesture that made it and marks a photograph nobody is
-  // about to act on (§18.3.1).
   @action.bound
   focusAt(index: number): void {
     this.selectionPresenter.focusAt(index);
   }
 
-  // Leaves the cursor on the photo the viewer was showing, so the grid it returns
-  // to scrolls to where the reader got to rather than to where they went in. Only
-  // the cursor: a reader who selected a set and opened one of them with Enter has
-  // not asked for that set to be cut down to the photo they stepped to.
-  //
-  // A photo whose row this client is not holding cannot be scrolled to at all -
-  // the grid works in positions - so the view is left where it was.
   @action.bound
   focusOpenPhoto(): void {
     this.selectionPresenter.focusOpenPhoto();
   }
 
-  // The cursor moves without choosing anything: a selection is entered
-  // deliberately (§18.3.1), and arrowing through a shoot is browsing. Building one
-  // from the keyboard is Space, which toggles without moving.
   @action.bound
   moveFocus(delta: number): void {
     this.selectionPresenter.moveFocus(delta);
@@ -1314,8 +1298,6 @@ export class PhotosPresenter {
     this.selectionPresenter.toggleMember(photo);
   }
 
-  // Shift-click inside an open band. The span is over the band's own order, which
-  // is the collection's (`bandScope`), so it reads the way a run of rows does.
   @action.bound
   extendMembersTo(photo: PhotoSummary): void {
     this.selectionPresenter.extendMembersTo(photo);

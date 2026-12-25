@@ -90,6 +90,27 @@ const LABELS =
   'SELECT id, library_id, name, colour, position, stamp, stamp_position FROM labels ORDER BY id';
 const PHOTO_LABELS =
   'SELECT label_id, photo_id, stamp FROM photo_labels ORDER BY label_id, photo_id';
+const PHOTOS = `SELECT id, library_id, shoot_id, recipe, is_deleted, deleted_from_path, rating, triage, notes,
+            stack_state, is_hidden, content_hash, width, height, date_added,
+            stamp_imported, stamp_triage, stamp_placement, stamp_bin, stamp_stack, stamp_hidden
+       FROM photos ORDER BY id`;
+const SHOOTS =
+  'SELECT id, library_id, parent_id, folder_path, name, description, ordering, is_hidden, stamp, stamp_hidden, stamp_folder FROM shoots ORDER BY id';
+const STACKS = `SELECT id, library_id, origin, date_created, created_stamp, stamp
+       FROM stacks ORDER BY id`;
+const STACK_MEMBERS =
+  'SELECT stack_id, photo_id, stamp FROM stack_members ORDER BY stack_id, photo_id';
+const FOLDER_RULES =
+  'SELECT library_id, folder_path, rule, stamp FROM folder_rules ORDER BY folder_path';
+const SHOOT_BANNERS = 'SELECT shoot_id, photo_id, stamp FROM shoot_banners ORDER BY shoot_id';
+const PHOTO_EDITS =
+  'SELECT photo_id, doc, cursor, session_id, chain, updated_at, stamp FROM photo_edits ORDER BY photo_id';
+const PHOTO_EDIT_HISTORY = 'SELECT photo_id, deltas FROM photo_edit_history ORDER BY photo_id';
+const LIBRARIES = `SELECT id, name, ordering, bin_name, include_subfolders, include_non_raw, auto_stack,
+            rendition_source, rendition_hdr, stamp
+       FROM libraries ORDER BY id`;
+const BLOB_LOCATIONS =
+  'SELECT library_id, photo_id, peer_id, stamp FROM blob_locations ORDER BY photo_id, peer_id';
 
 /**
  * Everything about a library that is supposed to be the same on every peer, keyed
@@ -110,62 +131,20 @@ export function replicatedRows(db: Database): Map<string, string> {
       rows.set(`${label} ${key(row)}`, JSON.stringify(row));
     }
   };
-  dump(
-    'photo',
-    `SELECT id, library_id, shoot_id, recipe, is_deleted, deleted_from_path, rating, triage, notes,
-            stack_state, is_hidden, content_hash, width, height, date_added,
-            stamp_imported, stamp_triage, stamp_placement, stamp_bin, stamp_stack, stamp_hidden
-       FROM photos ORDER BY id`,
-    (row) => String(row.id),
-  );
-  dump(
-    'shoot',
-    'SELECT id, library_id, parent_id, folder_path, name, description, ordering, is_hidden, stamp, stamp_hidden, stamp_folder FROM shoots ORDER BY id',
-    (row) => String(row.id),
-  );
-  dump(
-    'stack',
-    `SELECT id, library_id, origin, date_created, created_stamp, stamp
-       FROM stacks ORDER BY id`,
-    (row) => String(row.id),
-  );
-  dump(
-    'stack_member',
-    'SELECT stack_id, photo_id, stamp FROM stack_members ORDER BY stack_id, photo_id',
-    (row) => `${row.stack_id}/${row.photo_id}`,
-  );
-  dump(
-    'folder_rule',
-    'SELECT library_id, folder_path, rule, stamp FROM folder_rules ORDER BY folder_path',
-    (row) => String(row.folder_path),
-  );
-  dump(
-    'shoot_banner',
-    'SELECT shoot_id, photo_id, stamp FROM shoot_banners ORDER BY shoot_id',
-    (row) => String(row.shoot_id),
-  );
+  dump('photo', PHOTOS, (row) => String(row.id));
+  dump('shoot', SHOOTS, (row) => String(row.id));
+  dump('stack', STACKS, (row) => String(row.id));
+  dump('stack_member', STACK_MEMBERS, (row) => `${row.stack_id}/${row.photo_id}`);
+  dump('folder_rule', FOLDER_RULES, (row) => String(row.folder_path));
+  dump('shoot_banner', SHOOT_BANNERS, (row) => String(row.shoot_id));
   // Every replicated column, not a readable subset: a column left out of this is
   // one no seed can ever disagree about, and `updated_at` hid a peer that stopped
   // rebuilding its renditions behind exactly that gap.
-  dump(
-    'photo_edits',
-    'SELECT photo_id, doc, cursor, session_id, chain, updated_at, stamp FROM photo_edits ORDER BY photo_id',
-    (row) => String(row.photo_id),
-  );
-  dump(
-    'photo_edit_history',
-    'SELECT photo_id, deltas FROM photo_edit_history ORDER BY photo_id',
-    (row) => String(row.photo_id),
-  );
+  dump('photo_edits', PHOTO_EDITS, (row) => String(row.photo_id));
+  dump('photo_edit_history', PHOTO_EDIT_HISTORY, (row) => String(row.photo_id));
   // The library's own settings replicate too, and the walk renames it. Without
   // this the rename ran on every seed and nothing ever looked at the result.
-  dump(
-    'library',
-    `SELECT id, name, ordering, bin_name, include_subfolders, include_non_raw, auto_stack,
-            rendition_source, rendition_hdr, stamp
-       FROM libraries ORDER BY id`,
-    (row) => String(row.id),
-  );
+  dump('library', LIBRARIES, (row) => String(row.id));
   // Deliberately not `edit_conflicts`. A parked candidate carries the stamp of
   // the peer whose edit it is, so it can never be streamed *to* that peer, whose
   // coverage of its own origin is total - which `parkDivergentEdits` says in as
@@ -173,11 +152,7 @@ export function replicatedRows(db: Database): Map<string, string> {
   // bytes instead, and a peer that only ever saw the winner has nothing to
   // resolve and correctly holds none. What does converge is the document, and the
   // resolution when somebody picks one, which is an ordinary edit.
-  dump(
-    'blob_location',
-    'SELECT library_id, photo_id, peer_id, stamp FROM blob_locations ORDER BY photo_id, peer_id',
-    (row) => `${row.photo_id}/${row.peer_id}`,
-  );
+  dump('blob_location', BLOB_LOCATIONS, (row) => `${row.photo_id}/${row.peer_id}`);
   dump('label', LABELS, (row) => String(row.id));
   dump('photo_label', PHOTO_LABELS, (row) => `${row.label_id}/${row.photo_id}`);
   return rows;
@@ -237,46 +212,16 @@ export function replicatedState(db: Database): string {
     const rows = db.query(sql).all() as Record<string, unknown>[];
     parts.push(`${label}: ${JSON.stringify(rows)}`);
   };
-  dump(
-    'photos',
-    `SELECT id, library_id, shoot_id, recipe, is_deleted, deleted_from_path, rating, triage, notes,
-            stack_state, is_hidden, content_hash, width, height, date_added,
-            stamp_imported, stamp_triage, stamp_placement, stamp_bin, stamp_stack, stamp_hidden
-       FROM photos ORDER BY id`,
-  );
-  dump(
-    'shoots',
-    'SELECT id, library_id, parent_id, folder_path, name, description, ordering, is_hidden, stamp, stamp_hidden, stamp_folder FROM shoots ORDER BY id',
-  );
-  dump(
-    'stacks',
-    `SELECT id, library_id, origin, date_created, created_stamp, stamp
-       FROM stacks ORDER BY id`,
-  );
-  dump(
-    'stack_members',
-    'SELECT stack_id, photo_id, stamp FROM stack_members ORDER BY stack_id, photo_id',
-  );
-  dump(
-    'folder_rules',
-    'SELECT library_id, folder_path, rule, stamp FROM folder_rules ORDER BY folder_path',
-  );
-  dump('shoot_banners', 'SELECT shoot_id, photo_id, stamp FROM shoot_banners ORDER BY shoot_id');
-  dump(
-    'photo_edits',
-    'SELECT photo_id, doc, cursor, session_id, chain, updated_at, stamp FROM photo_edits ORDER BY photo_id',
-  );
-  dump('photo_edit_history', 'SELECT photo_id, deltas FROM photo_edit_history ORDER BY photo_id');
-  dump(
-    'libraries',
-    `SELECT id, name, ordering, bin_name, include_subfolders, include_non_raw, auto_stack,
-            rendition_source, rendition_hdr, stamp
-       FROM libraries ORDER BY id`,
-  );
-  dump(
-    'blob_locations',
-    'SELECT library_id, photo_id, peer_id, stamp FROM blob_locations ORDER BY photo_id, peer_id',
-  );
+  dump('photos', PHOTOS);
+  dump('shoots', SHOOTS);
+  dump('stacks', STACKS);
+  dump('stack_members', STACK_MEMBERS);
+  dump('folder_rules', FOLDER_RULES);
+  dump('shoot_banners', SHOOT_BANNERS);
+  dump('photo_edits', PHOTO_EDITS);
+  dump('photo_edit_history', PHOTO_EDIT_HISTORY);
+  dump('libraries', LIBRARIES);
+  dump('blob_locations', BLOB_LOCATIONS);
   dump('labels', LABELS);
   dump('photo_labels', PHOTO_LABELS);
   // The log is deliberately not compared. It is an index over what this replica

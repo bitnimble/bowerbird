@@ -6,7 +6,7 @@ import { REFERENCE_FRAME } from '../src/services/processing/renditions/reference
 const ROOT = resolve(import.meta.dir, '..');
 
 /** Fixtures `bun run get:fixtures` would fetch that this checkout holds only as LFS pointers, or not at all. */
-export function missingFixtures(): string[] {
+function missingFixtures(): string[] {
   const listed = spawnSync('git', ['lfs', 'ls-files'], { cwd: ROOT, encoding: 'utf8' });
   // `-` also marks a real file that differs from the index, such as a regenerated fixture not yet
   // committed, so the file itself says whether it is a pointer.

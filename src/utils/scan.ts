@@ -154,7 +154,7 @@ export interface ScannedDir {
   birthtimeMs: number;
 }
 
-export interface TreeScan {
+interface TreeScan {
   files: ScannedFile[];
   dirs: ScannedDir[];
   complete: boolean;

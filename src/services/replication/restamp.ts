@@ -1,7 +1,7 @@
 import type { Database } from '../../db/driver';
 import { Logger } from '../../logger';
 import { observeStamp, stamp } from './stamps';
-import { REPLICATED_UNITS } from './units';
+import { unitsByTable } from './units';
 
 // Restoring a backup onto a peer that replicates (docs/replication.md §8.2).
 //
@@ -52,9 +52,7 @@ export function restampRestored(db: Database, floor: string | null): number {
   }
   const at = stamp(db);
 
-  const byTable = new Map<string, typeof REPLICATED_UNITS>();
-  for (const unit of REPLICATED_UNITS)
-    byTable.set(unit.table, [...(byTable.get(unit.table) ?? []), unit]);
+  const byTable = unitsByTable();
 
   let rows = 0;
   db.transaction(() => {

@@ -136,15 +136,6 @@ const ORIGINAL_ELSEWHERE = `CASE WHEN photos.is_missing = 0 OR ${IS_OFFLOADED} T
       AND rp.kind = 'active' AND rp.address IS NOT NULL) THEN 'reachable'
   ELSE 'unreachable' END`;
 
-// How wide a stack counts in a listing (§19.5.2).
-//
-// A shoot shows the whole stack and dims the members that are not in it, so its
-// tile has to say how many photographs the stack holds. An album is strict about
-// what it contains, so there its tile may only count the members the album
-// holds. Both are the same window function over different row sets, which is why
-// this is a flag and not two queries.
-export type StackScope = 'collection' | 'album';
-
 /**
  * Which row of a stack a listing shows: a **filter**, not a window function.
  *
@@ -361,7 +352,7 @@ function toTriage(value: string | null): Triage {
   return value === 'picked' || value === 'rejected' ? value : 'untriaged';
 }
 
-export function orderingDate(
+function orderingDate(
   ordering: Ordering,
   row: Pick<SummaryRow, 'date_taken' | 'date_added'>,
 ): string | null {

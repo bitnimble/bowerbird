@@ -50,6 +50,21 @@ export const CreateLibraryRequestSchema = z.object({
 });
 export type CreateLibraryRequest = z.infer<typeof CreateLibraryRequestSchema>;
 
+// Default library name from its root path. A year leaf takes its parent too, so
+// date-sorted trees (…/Trip/2025) don't all show as "2025".
+export function inferredLibraryName(rootPath: string): string {
+  const segments = rootPath
+    .replace(/\\/g, '/')
+    .split('/')
+    .filter((segment) => segment !== '');
+  const leaf = segments[segments.length - 1] ?? rootPath;
+  if (/^\d{4}$/.test(leaf)) {
+    const parent = segments[segments.length - 2];
+    if (parent != null) return `${parent} ${leaf}`;
+  }
+  return leaf;
+}
+
 export const LibrarySchema = z.object({
   id: IdSchema,
   root_path: z.string(),
@@ -85,7 +100,7 @@ export const LibrarySchema = z.object({
 });
 export type Library = z.infer<typeof LibrarySchema>;
 
-export const LibraryConfigurationSchema = LibrarySchema.omit({
+const LibraryConfigurationSchema = LibrarySchema.omit({
   photo_count: true,
   missing_photo_count: true,
   unavailable_photo_count: true,
@@ -118,10 +133,10 @@ export const DEFAULT_LIBRARY_SETTINGS: LibrarySettings = LibrarySettingsSchema.p
 
 // §4.7. 'excluded' keeps a folder out of the scan entirely; 'plain' lets its
 // photos in but keeps mirroring from making it a shoot.
-export const FolderRuleKindSchema = z.enum(['excluded', 'plain']);
+const FolderRuleKindSchema = z.enum(['excluded', 'plain']);
 export type FolderRuleKind = z.infer<typeof FolderRuleKindSchema>;
 
-export const FolderRuleSchema = z.object({
+const FolderRuleSchema = z.object({
   folder_path: z.string(),
   rule: FolderRuleKindSchema,
 });
@@ -177,7 +192,7 @@ export type UpdateLibraryRequest = z.infer<typeof UpdateLibraryRequestSchema>;
  * How many owed photos need a grid tile built, a device-thumbnailed photo read for its stacking
  * descriptor and details, or a render.
  */
-export const ProcessingWorkSchema = z.object({
+const ProcessingWorkSchema = z.object({
   thumbnails: z.number().int(),
   reading: z.number().int(),
   rendering: z.number().int(),

@@ -232,7 +232,7 @@ impl Rcd {
 /// **Two spaces, and the whole job of this struct is carrying a rectangle between them.** `stride`
 /// and `crop` describe the region RCD ran over, which is a piece of the sensor's mosaic; `dest` and
 /// `frame` describe the cropped picture the samples land in. They are different pictures at
-/// different origins, and were the same four `usize` before.
+/// different origins.
 ///
 /// What the types do not carry is the *turn*: `frame` is the unoriented picture and [`out`] is the
 /// same picture after it, which is an axis swap within one space rather than a space of its own.
@@ -509,7 +509,7 @@ fn assemble_params(at: &Placement, colour: Colour, seen: crate::highlight::Seen<
     }
 }
 
-/// Demosaics a Bayer mosaic and hands back `crop` of it in Rec.2020, as the interleaved `u16` every
+/// Demosaics a mosaic and hands back `crop` of it in Rec.2020, as the interleaved `u16` every
 /// stage after the decode reads.
 ///
 /// **The colour and the crop are part of the dispatch rather than of the readback**, so what comes
@@ -522,9 +522,7 @@ fn assemble_params(at: &Placement, colour: Colour, seen: crate::highlight::Seen<
 /// not cosmetic - both numerical guards in the algorithm are chosen for that scale, and feeding raw
 /// sensor counts makes them irrelevant while feeding very small values makes them dominate.
 ///
-/// `cfa` is the sensor's 2x2 pattern read row-major from the top-left of the frame, with 0 red,
-/// 1 green and 2 blue. Bayer only: a pattern that is not two greens on a diagonal is refused,
-/// because every stage here pairs rows and columns into 2x2 sites.
+/// `cfa` is the sensor's pattern; `record` picks RCD for Bayer and the demultiplexing for X-Trans.
 /// `into` is the whole oriented frame, two half-float samples to a word, and this tile writes its
 /// own rectangle of it. The caller allocates it once for every tile and reads it back once at the
 /// end.

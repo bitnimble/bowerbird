@@ -262,13 +262,7 @@ pub(crate) async fn ranked_chroma(
     recording.copy_buffer_to_buffer(&marks, 0, &out, 0, (MARKS * 4) as u64);
     recording.submit();
 
-    let read = gpu::read_back(gpu, &out, |mapped| {
-        mapped
-            .chunks_exact(4)
-            .map(|word| u32::from_ne_bytes([word[0], word[1], word[2], word[3]]))
-            .collect::<Vec<u32>>()
-    })
-    .await?;
+    let read = gpu::read_words(gpu, &out).await?;
     Some(f64::from(f32::from_bits(read[PICKED])))
 }
 

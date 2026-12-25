@@ -99,9 +99,7 @@ export function replicates(db: Database, libraryId: string): boolean {
  * another peer's origin can never be sent to anyone already claiming coverage of
  * that origin - so a membership one peer created while a second deleted the
  * photograph ends up buried on the peers that saw both and alive on the peer that
- * made it, with no way left to say so. That was the one permanent divergence the
- * property test ever found, and it takes three peers and a resurrection to reach,
- * which is to say it would have been found in use rather than in a test.
+ * made it, with no way left to say so.
  *
  * Minting locally makes it an ordinary write, so it travels like one. Peers do
  * then disagree about *when* the child died - each stamped its own - but they

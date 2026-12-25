@@ -8,7 +8,7 @@ import type { ModelVersion } from '../../schemas/models';
 const REPOSITORY = 'bitnimble/bowerbird';
 const TIMEOUT_MS = 10_000;
 
-export interface HubFile {
+interface HubFile {
   name: string;
   size: number;
   git_oid: string;

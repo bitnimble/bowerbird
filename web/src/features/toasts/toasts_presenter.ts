@@ -1,4 +1,4 @@
-import { action, runInAction } from 'mobx';
+import { action } from 'mobx';
 import type { Toast, ToastsStore } from './toasts_store';
 
 // How long an undoable action stays undoable. Long enough to notice the toast
@@ -92,7 +92,7 @@ export class ToastsPresenter {
     if (ms == null) return;
     this.timers.set(
       toast.id,
-      setTimeout(() => runInAction(() => this.dismiss(toast.id)), ms),
+      setTimeout(() => this.dismiss(toast.id), ms),
     );
   }
 }

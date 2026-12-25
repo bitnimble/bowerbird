@@ -43,7 +43,7 @@ function mapRow(row: AlbumRow): Album {
   };
 }
 
-export interface NewAlbum {
+interface NewAlbum {
   id: string;
   name: string;
   ordering: Ordering;

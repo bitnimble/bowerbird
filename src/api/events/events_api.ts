@@ -10,7 +10,7 @@ import { route } from '../../schemas/route';
 import type { ProcessingService } from '../../services/processing/pipeline/processing_service';
 import type { RenditionWritten } from '../../services/processing/workers/processing_types';
 
-export interface LibraryEvent {
+interface LibraryEvent {
   // Monotonic for the life of the process, so a reconnecting client can name the
   // last one it saw.
   id: number;

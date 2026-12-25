@@ -21,7 +21,7 @@ export const RecordExportRequestSchema = z.object({
 });
 export type RecordExportRequest = z.infer<typeof RecordExportRequestSchema>;
 
-export const ExportedPhotoSchema = z.object({
+const ExportedPhotoSchema = z.object({
   id: z.string(),
   photo_id: z.string(),
   /**
@@ -47,7 +47,7 @@ export const ExportedPhotoSchema = z.object({
 });
 export type ExportedPhoto = z.infer<typeof ExportedPhotoSchema>;
 
-export const ExportRunSchema = z.object({
+const ExportRunSchema = z.object({
   id: z.string(),
   exported_at: z.string(),
   photos: z.array(ExportedPhotoSchema),
@@ -85,7 +85,7 @@ export const ExportProgressSchema = z.object({
 export type ExportProgress = z.infer<typeof ExportProgressSchema>;
 
 /** The photograph as it stands, in the shape the history states one in. */
-export const QueuedPhotoSchema = z.object({
+const QueuedPhotoSchema = z.object({
   photo_id: z.string(),
   library_id: z.string().nullable(),
   library_name: z.string().nullable(),

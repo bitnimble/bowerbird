@@ -30,7 +30,7 @@ export const RenditionSchema = z.enum(RENDITIONS);
 // The two halves of an import, which land at different times and are worth
 // telling apart everywhere: the grid tile the gallery shows (~18ms), then the
 // photo viewer's renditions (~1.5s). See DESIGN §10.2.
-export const PROCESSING_STAGES = ['tile', 'renditions'] as const;
+const PROCESSING_STAGES = ['tile', 'renditions'] as const;
 export const ProcessingStageSchema = z.enum(PROCESSING_STAGES);
 export type ProcessingStage = z.infer<typeof ProcessingStageSchema>;
 

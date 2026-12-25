@@ -568,7 +568,7 @@ export class ScanReconciler {
   }
 
   // Unique parent directories of the changed paths ('' = library root).
-  scopeDirs(scopePaths: readonly string[]): string[] {
+  private scopeDirs(scopePaths: readonly string[]): string[] {
     const dirs = new Set<string>();
     for (const p of scopePaths) {
       const slash = p.lastIndexOf('/');

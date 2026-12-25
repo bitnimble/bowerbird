@@ -17,7 +17,7 @@ import {
   type UpdateShootRequest,
   UpdateShootRequestSchema,
 } from '../../../src/schemas/shoots';
-import { photoListQuery, type PhotoListParams } from './photos';
+import { listActivity, photoListQuery, type PhotoListParams } from './photos';
 import { NothingSchema, request } from './request';
 
 export const shootsApi = {
@@ -86,6 +86,6 @@ export const shootsApi = {
       'GET',
       `${route(PathSegment.api(), PathSegment.shoots(), id, PathSegment.photos())}${photoListQuery(params)}`,
       undefined,
-      { signal, activity: activity ?? (params.count === false ? 'background' : 'interactive') },
+      { signal, activity: listActivity(params, activity) },
     ),
 };

@@ -57,7 +57,7 @@ export function travelOf(dx: number, dy: number): number {
   return Math.abs(dx) + Math.abs(dy);
 }
 
-export interface Tap {
+interface Tap {
   at: number;
   x: number;
   y: number;
@@ -111,6 +111,10 @@ function panLimit(viewport: number, content: number): number {
 // many CSS pixels before the zoom is applied.
 export function fitScale(box: Size, natural: Size): number {
   return Math.min(box.width / natural.width, box.height / natural.height);
+}
+
+function unmeasured(box: Size, natural: Size): boolean {
+  return box.width === 0 || box.height === 0 || natural.width === 0 || natural.height === 0;
 }
 
 // `box` is passed in rather than measured here so the caller does the layout
@@ -174,7 +178,7 @@ export function regionOf(
   width: number;
   height: number;
 } {
-  if (box.width === 0 || box.height === 0 || natural.width === 0 || natural.height === 0) {
+  if (unmeasured(box, natural)) {
     return { x: 0, y: 0, width: natural.width, height: natural.height };
   }
   const covered = fitScale(box, natural) * view.scale;
@@ -209,7 +213,7 @@ export function catchUpOf(
   box: Size,
   natural: Size,
 ): string | undefined {
-  if (box.width === 0 || box.height === 0 || natural.width === 0 || natural.height === 0) {
+  if (unmeasured(box, natural)) {
     return undefined;
   }
   if (drawn == null || drawn.picture.width !== natural.width) return undefined;
@@ -234,7 +238,7 @@ export function catchUpOf(
  * and the two sides of it are equal.
  */
 export function letterboxOf(view: View, box: Size, natural: Size): { x: number; y: number } {
-  if (box.width === 0 || box.height === 0 || natural.width === 0 || natural.height === 0) {
+  if (unmeasured(box, natural)) {
     return { x: 0, y: 0 };
   }
   const covered = fitScale(box, natural) * view.scale;
@@ -258,7 +262,7 @@ export function stagePointOf(
   box: Size,
   natural: Size,
 ): Point {
-  if (box.width === 0 || box.height === 0 || natural.width === 0 || natural.height === 0) {
+  if (unmeasured(box, natural)) {
     return { x: 0, y: 0 };
   }
   const covered = fitScale(box, natural) * view.scale;
@@ -270,7 +274,7 @@ export function stagePointOf(
 
 /** `stagePointOf` read backwards: where a point on the stage lands in the frame's own pixels. */
 export function framePointOf(point: Point, view: View, box: Size, natural: Size): Point {
-  if (box.width === 0 || box.height === 0 || natural.width === 0 || natural.height === 0) {
+  if (unmeasured(box, natural)) {
     return { x: 0, y: 0 };
   }
   const covered = fitScale(box, natural) * view.scale;

@@ -53,7 +53,7 @@ export function applyErrorHandler(app: Hono): void {
     // and leaves no string to search the log for.
     return c.json(
       respond(ErrorEnvelopeSchema, {
-        error: { code: 'INTERNAL_ERROR', message: (err as Error).message || 'Unexpected error' },
+        error: { code: 'INTERNAL_ERROR', message: err.message || 'Unexpected error' },
       }),
       500,
     );

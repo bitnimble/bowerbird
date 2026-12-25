@@ -1,7 +1,7 @@
 import { computed, observable } from 'mobx';
 import { DEFAULT_PRINT_SCENE, type PrintScene } from './print_scene';
 
-export type PrintTiltStatus = 'permission' | 'waiting' | 'active' | 'denied' | 'unavailable';
+type PrintTiltStatus = 'permission' | 'waiting' | 'active' | 'denied' | 'unavailable';
 
 /** An ICC output profile, standing for the printer, its ink and its paper together. */
 export type PrinterProfile = { name: string; bytes: Uint8Array<ArrayBuffer> };

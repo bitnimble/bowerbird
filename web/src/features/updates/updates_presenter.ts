@@ -175,17 +175,15 @@ export class UpdatesPresenter {
     }
   }
 
+  @action.bound
   private put(status: UpdateStatus): void {
-    runInAction(() => {
-      this.store.status = status;
-      this.store.failure = status.error;
-    });
+    this.store.status = status;
+    this.store.failure = status.error;
   }
 
+  @action.bound
   private putModels(status: ModelsStatus): void {
-    runInAction(() => {
-      this.store.models = status;
-      this.store.modelsFailure = status.error;
-    });
+    this.store.models = status;
+    this.store.modelsFailure = status.error;
   }
 }

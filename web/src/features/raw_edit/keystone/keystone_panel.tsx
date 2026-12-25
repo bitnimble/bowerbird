@@ -10,7 +10,7 @@ import { SegmentedControl } from '../../../ui/segmented_control';
 import { Text } from '../../../ui/text';
 import { Tooltip } from '../../../ui/tooltip';
 import { EditToolsStrings } from '../edit_tools.strings';
-import type { RawEditPanelStyles } from '../raw_edit_panel.stylex';
+import { styles } from '../raw_edit_panel.stylex';
 import { RawEditPanelStrings } from '../raw_edit_panel.strings';
 import type { RawEditPresenter } from '../stage/raw_edit_presenter';
 import type { StageStore } from '../stage/stage_store';
@@ -44,12 +44,10 @@ export const KeystonePanel = observer(function KeystonePanel({
   stage,
   store,
   presenter,
-  styles,
 }: {
   stage: StageStore;
   store: KeystoneStore;
   presenter: RawEditPresenter;
-  styles: RawEditPanelStyles;
 }): JSX.Element {
   const pairs = store.guidePairs;
   const kind = store.guideKind;

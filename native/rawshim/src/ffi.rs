@@ -1,6 +1,6 @@
 // The C surface TypeScript calls.
 //
-// Coarse on purpose, in two directions. One call per job rather than one per
+// Coarse on purpose. One call per job rather than one per
 // operation, because the fit evaluates tens of candidates internally and exposing
 // its pieces would put the boundary back inside the loop this module exists to
 // close. And paths rather than pixels: JS passes a path in, and the samples stay on

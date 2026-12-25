@@ -7,13 +7,13 @@ import { isUniqueViolation, unusedId } from '../../db/constraints';
 import { Logger } from '../../logger';
 import {
   DEFAULT_LIBRARY_SETTINGS,
+  inferredLibraryName,
   type CreateLibraryRequest,
   type Library,
   type UpdateLibraryRequest,
 } from '../../schemas/libraries';
 import { deleteDataDirectory, deleteEmptyBinFolder } from '../../utils/deletions';
 import { ensureDir } from '../../utils/files';
-import { inferredLibraryName } from '../../utils/library_name';
 import { containsPath, getBinPath, getDataPath } from '../../utils/paths';
 import { renditionVariants } from '../processing/renditions/renditions';
 import type { PhotoPathsRepository } from '../photos/paths/photo_paths_repository';

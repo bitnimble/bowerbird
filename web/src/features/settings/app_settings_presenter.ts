@@ -16,7 +16,7 @@ import type { AppSettingsStore } from './app_settings_store';
 export class AppSettingsPresenter {
   constructor(
     private readonly store: AppSettingsStore,
-    private readonly toasts: ToastsPresenter,
+    private readonly toasts: Pick<ToastsPresenter, 'showError'>,
   ) {}
 
   private loaded = false;
@@ -141,7 +141,8 @@ export class AppSettingsPresenter {
     return true;
   }
 
-  private apply(settings: Settings): void {
-    runInAction(() => (this.store.settings = settings));
-  }
+  @action.bound
+  private apply = (settings: Settings): void => {
+    this.store.settings = settings;
+  };
 }

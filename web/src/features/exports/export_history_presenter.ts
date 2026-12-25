@@ -9,7 +9,7 @@ import { ExportsPageStrings } from './exports_page.strings';
 export class ExportHistoryPresenter {
   constructor(
     private readonly store: ExportHistoryStore,
-    private readonly toasts: ToastsPresenter,
+    private readonly toasts: Pick<ToastsPresenter, 'show'>,
   ) {}
 
   @action.bound

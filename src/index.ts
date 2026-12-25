@@ -757,7 +757,7 @@ if (existsSync(webRoot)) {
 }
 
 // Built once and re-configured on every edit, rather than read at startup: these
-// are settings now (§15), and a knob on the settings page that only takes effect
+// are settings (§15), and a knob on the settings page that only takes effect
 // after a restart is a knob nobody trusts.
 const watcher = new LibraryWatcher(
   librariesRepo,

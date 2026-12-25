@@ -30,7 +30,7 @@ export class FeedbackPresenter {
 
   constructor(
     private readonly store: FeedbackStore,
-    private readonly toasts: ToastsPresenter,
+    private readonly toasts: Pick<ToastsPresenter, 'show'>,
   ) {}
 
   /** The form with nothing about a photograph in it, from the sidebar. */

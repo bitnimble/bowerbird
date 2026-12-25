@@ -94,6 +94,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  db.close();
   rmSync(root, { recursive: true, force: true });
 });
 

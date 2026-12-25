@@ -9,7 +9,7 @@ const PairSchema = z.tuple([z.number(), z.number()]);
  * What an open answers with (`edit::PreparedHeader`), which is everything about the photograph the
  * page shows or hands back - and nothing about its pixels, which never leave the worker.
  */
-export const PreparedHeaderSchema = z.object({
+const PreparedHeaderSchema = z.object({
   width: z.number(),
   height: z.number(),
   /** The illuminant the camera balanced the frame for. */

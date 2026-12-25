@@ -13,7 +13,7 @@ const SELECT = `SELECT l.id, l.library_id, l.name, l.colour, l.position,
 // Position alone can tie: two peers each adding a label while apart both append at the same place.
 const ORDER = 'ORDER BY l.library_id, l.position, l.id';
 
-export interface LabelEdit {
+interface LabelEdit {
   id: string;
   name: string;
   colour: string;

@@ -98,7 +98,7 @@ pub fn cancel(id: u32) {
 /// tells a cancel from a failure (`rawshim_job.ts`).
 pub const CANCELLED: &str = "cancelled";
 
-pub fn cancelled() -> bool {
+fn cancelled() -> bool {
     with_current(|cell| cell.cancel_asked.load(Ordering::Relaxed)).unwrap_or(false)
 }
 

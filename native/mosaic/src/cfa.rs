@@ -175,9 +175,7 @@ impl Cfa {
     /// picture rather than an error.** A stage reads a photosite's colour from where it sits inside
     /// the region, so an origin off the period relabels every sample in it - and what comes back has
     /// the right shape, the right exposure, and a lattice of false colour at the pattern's own pitch
-    /// laid over the whole frame. Bayer hid this for as long as it did because aligning to a 2x2
-    /// site is the same arithmetic as making a coordinate even, which several callers were already
-    /// doing for reasons of their own.
+    /// laid over the whole frame.
     pub fn align_origin(&self, left: usize, top: usize) -> (usize, usize) {
         let (w, h) = (self.width as usize, self.height as usize);
         (left / w * w, top / h * h)

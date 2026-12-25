@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
 import { registerDom } from '../../test_dom';
 
 registerDom();
@@ -17,7 +17,11 @@ const COPY = SOURCE.tenBit('mac-video');
 
 let fetched: string[] = [];
 const revoked: string[] = [];
+const realRevoke = URL.revokeObjectURL;
 URL.revokeObjectURL = (url: string): void => void revoked.push(url);
+afterAll(() => {
+  URL.revokeObjectURL = realRevoke;
+});
 
 function serving(bytes: Uint8Array<ArrayBuffer>): (url: string) => Promise<Response> {
   return (url) => {

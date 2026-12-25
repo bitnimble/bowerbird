@@ -93,7 +93,7 @@ export const KeystoneOverlay = observer(function KeystoneOverlay({
   viewport,
 }: {
   store: KeystoneStore;
-  presenter: RawEditPresenter;
+  presenter: Pick<RawEditPresenter, 'setGuides'>;
   /** The stage's box, observed by the zoom hook, so nothing here reads layout. */
   viewport: Size;
 }): JSX.Element | null {
@@ -209,8 +209,7 @@ export const KeystoneOverlay = observer(function KeystoneOverlay({
       Math.hypot(guide.x2 - guide.x1, guide.y2 - guide.y1) >= SHORTEST;
     // The lines that were already there when this one started. Held rather than re-read,
     // because every move of this gesture writes the drawn line into the list and re-reading
-    // would take that one for a settled guide and append another beside it. Nothing else can
-    // change the list meanwhile: `remove` declines while a gesture is in flight.
+    // would take that one for a settled guide and append another beside it.
     const settled = store.guides;
     const drawnOver = (drawn: KeystoneGuide | null): KeystoneGuide[] =>
       drawn == null ? settled : [...settled, drawn];

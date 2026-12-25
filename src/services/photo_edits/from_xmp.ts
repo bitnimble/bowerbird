@@ -205,9 +205,8 @@ export function editsFromXmp(settings: XmpSettings): XmpImport {
   // controls are all where Camera Raw left them has nothing this layer would have
   // to approximate, and refusing it throws away the parts that never had an era:
   // a crop is the same fractions in 2010 and now, and Kelvin is Kelvin. Measured
-  // over a library of 470 real sidecars, every legacy file in it was exactly that
-  // - a crop and nothing else - so the blanket refusal cost eleven importable
-  // crops and explained itself by naming a process version the reader never chose.
+  // over a library of 470 real sidecars, all eleven legacy files in it were exactly
+  // that - a crop and nothing else.
   if (settings.legacy || settings.legacyTone != null) {
     const version = settings.processVersion.raw ?? 'an unstated version';
     if (legacyToneMoved(settings.legacyTone)) {

@@ -18,7 +18,7 @@ import {
 import type { CompositeJobSource, WorkerJob } from '../workers/processing_types';
 import { developed } from './developed';
 import type { RenderTargets } from './render_targets';
-import { LibraryActivity } from '../../activity/library_activity';
+import type { LibraryActivity } from '../../activity/library_activity';
 
 export class PrepareRenderer {
   private preparing: PrepareWorker | null = null;
@@ -32,7 +32,7 @@ export class PrepareRenderer {
       photoId: string,
     ) => { kind: CompositeKind; recipe: unknown; sources: CompositeJobSource[] } | null,
     private readonly targets: RenderTargets,
-    private readonly activity: LibraryActivity = new LibraryActivity(),
+    private readonly activity: LibraryActivity,
   ) {}
 
   /**

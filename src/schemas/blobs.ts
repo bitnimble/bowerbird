@@ -13,7 +13,7 @@ import { PhotoTargetSchema } from './photos';
 // Strict arms, so a request naming two scopes is refused rather than resolved: a
 // loose object matches the first arm and strips the rest, which is the silent
 // precedence this union exists to remove.
-export const BlobScopeSchema = z.union([
+const BlobScopeSchema = z.union([
   z.object({ photo_ids: z.array(IdSchema).min(1) }).strict(),
   z.object({ shoot_id: IdSchema }).strict(),
   z.object({ library: z.literal(true) }).strict(),
@@ -37,16 +37,9 @@ export const BlobCommitRequestSchema = z.object({
 
 export const BlobQueueResponseSchema = z.object({ queued: z.number().int() });
 
-export const TransferDirectionSchema = z.enum(['push', 'pull']);
+const TransferDirectionSchema = z.enum(['push', 'pull']);
 export type TransferDirection = z.infer<typeof TransferDirectionSchema>;
-export const TransferStateSchema = z.enum([
-  'queued',
-  'active',
-  'paused',
-  'done',
-  'failed',
-  'cancelled',
-]);
+const TransferStateSchema = z.enum(['queued', 'active', 'paused', 'done', 'failed', 'cancelled']);
 
 export const TransferSchema = z.object({
   id: z.string(),

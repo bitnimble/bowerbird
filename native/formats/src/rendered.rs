@@ -152,7 +152,7 @@ pub fn probe(bytes: &[u8]) -> Option<Probe> {
         width,
         height,
         turn,
-        orientation: exif_tag(turn),
+        orientation: crate::orientation::exif_tag(turn),
         exif,
         deferred,
     })
@@ -614,12 +614,6 @@ fn interleave(bytes: &[u8], pixels: usize, channels: usize, wide: bool) -> Vec<u
 /// The turn an EXIF block asks for, which is where a PNG's and a JPEG's orientation lives.
 fn exif_turn(exif: Option<&[u8]>) -> Orientation {
     Orientation::from_u16(exif.and_then(crate::header::exif_orientation).unwrap_or(1))
-}
-
-/// Back the other way, since a HEIF's turn comes out of its boxes and the catalogue's column is
-/// the EXIF tag whatever the container was.
-fn exif_tag(turn: Orientation) -> u16 {
-    turn.to_u16().max(1)
 }
 
 #[cfg(test)]

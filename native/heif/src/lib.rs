@@ -706,7 +706,7 @@ impl<'a> Catalogue<'a> {
 }
 
 /// Apple's auxiliary gain map, which is what an iPhone HEIC carried before ISO 21496-1.
-pub const APPLE_GAIN_MAP: &str = "urn:com:apple:photo:2020:aux:hdrgainmap";
+const APPLE_GAIN_MAP: &str = "urn:com:apple:photo:2020:aux:hdrgainmap";
 
 /// `irot` then `imir` as one orientation.
 ///

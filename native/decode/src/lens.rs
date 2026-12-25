@@ -298,7 +298,7 @@ impl Distortion {
 ///
 /// The mark is at offset 0, which is what makes this answerable from any window of the file's
 /// front: a buffer without it is not a buffer that was cut too short.
-pub fn byte_order(bytes: &[u8]) -> Option<bool> {
+fn byte_order(bytes: &[u8]) -> Option<bool> {
     match bytes.get(..2) {
         Some(b"II") => Some(true),
         Some(b"MM") => Some(false),

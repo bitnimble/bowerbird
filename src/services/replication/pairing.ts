@@ -13,7 +13,7 @@ import type { BlobLocations } from '../blobs/blob_locations';
 import { forgetPeer } from './gc';
 import { stamp } from './stamps';
 import { replicates } from './tombstones';
-import { REPLICATED_UNITS } from './units';
+import { unitsByTable } from './units';
 
 // What pairing leaves behind (docs/replication.md §6.5): the paired-peer rows
 // every replication request is checked against, and the library's entry into
@@ -69,10 +69,7 @@ export function linkLibrary(db: Database, libraryId: string): void {
                          AND e.stamp IS NULL AND e.updated_at <= renditions.built_at)`,
     ).run(genesis, libraryId);
 
-    const byTable = new Map<string, typeof REPLICATED_UNITS>();
-    for (const unit of REPLICATED_UNITS) {
-      byTable.set(unit.table, [...(byTable.get(unit.table) ?? []), unit]);
-    }
+    const byTable = unitsByTable();
     for (const units of byTable.values()) {
       const sets = units.map((unit) => `${unit.stamp} = COALESCE(${unit.stamp}, ?)`).join(', ');
       // The unit's library expression with `$.` dropped resolves against the row

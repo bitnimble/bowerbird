@@ -5,13 +5,13 @@ import { OrderingSchema, PhotoIdListSchema, IdSchema } from './common';
 // removing a photo, unstacking - makes it 'manual', and detection leaves it
 // alone from then on (§19.4.4). 'bracket' is a capture the camera ran as one,
 // grouped off the frames' own metadata rather than their likeness.
-export const StackOriginSchema = z.enum(['auto', 'manual', 'bracket']);
+const StackOriginSchema = z.enum(['auto', 'manual', 'bracket']);
 export type StackOrigin = z.infer<typeof StackOriginSchema>;
 
 // Whether a photo is in a stack, and whether detection may put it in one.
 // 'unstacked' is the answer that has to be remembered: it means a human already
 // pulled this photo out, so re-running detection must not simply put it back.
-export const StackStateSchema = z.enum(['none', 'stacked', 'unstacked']);
+const StackStateSchema = z.enum(['none', 'stacked', 'unstacked']);
 export type StackState = z.infer<typeof StackStateSchema>;
 
 export const StackSchema = z.object({

@@ -1160,12 +1160,6 @@ mod tests {
         assert_eq!(is_colour.exposure, was_colour.exposure);
         assert_eq!(is_colour.illuminant, was_colour.illuminant);
         assert_eq!(is_colour.curve, was_colour.curve);
-        for (read, wrote) in is_colour.curve.iter().zip(&was_colour.curve) {
-            assert!(
-                read.iter().zip(wrote).all(|(a, b)| (a - b).abs() < 1e-6),
-                "{read:?} against {wrote:?}"
-            );
-        }
         assert!((is_colour.saturation - was_colour.saturation).abs() < 1e-6);
         assert!((is_colour.delta_e - was_colour.delta_e).abs() < 1e-6);
         assert!((is.lens.crop - was.lens.crop).abs() < 1e-6);

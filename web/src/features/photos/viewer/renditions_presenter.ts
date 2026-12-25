@@ -72,7 +72,7 @@ export class RenditionsPresenter {
     //
     // A copy served whole is there whenever its file is, so there is nothing to wait for and no
     // detail to wait for it to be reported in (`store.servedWhole`).
-    if (rendition === 'camera' || this.store.servedWhole(photoId, rendition) || !(force || !built))
+    if (rendition === 'camera' || this.store.servedWhole(photoId, rendition) || (built && !force))
       return true;
     if (this.store.unreachable(photoId)) return false;
 

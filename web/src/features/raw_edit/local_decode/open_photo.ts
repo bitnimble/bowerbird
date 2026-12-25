@@ -102,7 +102,7 @@ export type Opening =
   | { from: 'here'; longEdge: number; original: Promise<Original> };
 
 /** What a tab's own open reads, fetched before the document it is prepared at has arrived. */
-export type Original = {
+type Original = {
   settings: Settings;
   raw: Uint8Array<ArrayBuffer>;
   photoAnalysis: number[] | undefined;

@@ -131,13 +131,6 @@ export class ViewerPresenter {
     if (chooseRendition && this.store.rendition == null) this.store.rendition = rendition;
   }
 
-  private bumpOrientation(photoId: string): void {
-    this.store.orientationVersions.set(
-      photoId,
-      (this.store.orientationVersions.get(photoId) ?? 0) + 1,
-    );
-  }
-
   @action.bound
   chooseRendition(rendition: ViewerRendition, picked = true): void {
     this.store.rendition = rendition;
@@ -147,6 +140,13 @@ export class ViewerPresenter {
   private clearRendition(): void {
     this.store.rendition = null;
     this.store.renditionPicked = false;
+  }
+
+  private bumpOrientation(photoId: string): void {
+    this.store.orientationVersions.set(
+      photoId,
+      (this.store.orientationVersions.get(photoId) ?? 0) + 1,
+    );
   }
 
   @action.bound

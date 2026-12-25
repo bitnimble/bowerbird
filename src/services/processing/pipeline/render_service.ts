@@ -24,7 +24,7 @@ import { CompositeRenderer } from './composite_renderer';
 import { PrepareRenderer } from './prepare_renderer';
 import { SinglePhotoRenderer } from './single_photo_renderer';
 import { ExportRenderer } from './export_renderer';
-import { LibraryActivity } from '../../activity/library_activity';
+import type { LibraryActivity } from '../../activity/library_activity';
 
 export abstract class RenderService {
   protected readonly targets: RenderTargets;
@@ -49,7 +49,7 @@ export abstract class RenderService {
     protected readonly compositeOf: (
       photoId: string,
     ) => { kind: CompositeKind; recipe: unknown; sources: CompositeJobSource[] } | null,
-    protected readonly activity: LibraryActivity = new LibraryActivity(),
+    protected readonly activity: LibraryActivity,
   ) {
     this.targets = new RenderTargets(settings);
     this.composites = new CompositeRenderer(

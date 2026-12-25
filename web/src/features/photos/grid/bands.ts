@@ -63,7 +63,7 @@ export interface Band {
 }
 
 /** A display row is either a row of the collection or a row inside one band. */
-export type BandRow = { kind: 'grid'; row: number } | { kind: 'band'; band: Band; offset: number };
+type BandRow = { kind: 'grid'; row: number } | { kind: 'band'; band: Band; offset: number };
 
 export function bandRows(members: number, columns: number): number {
   return Math.max(0, Math.ceil(members / Math.max(1, columns)));
@@ -131,7 +131,7 @@ export function rowAt(displayRow: number, bands: readonly Band[], columns: numbe
  * element - so this is the run's name, and the only part of it that does not move
  * when the viewport does.
  */
-export function runStart(gridRow: number, bands: readonly Band[], columns: number): number {
+function runStart(gridRow: number, bands: readonly Band[], columns: number): number {
   let start = 0;
   for (const band of ordered(bands, columns)) {
     const anchor = anchorRow(band, columns);

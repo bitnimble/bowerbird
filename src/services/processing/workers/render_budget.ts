@@ -8,7 +8,7 @@ export class RenderBudget {
   private readonly waiting: (() => void)[] = [];
   private readonly freed = new Set<() => void>();
 
-  constructor(readonly slots: number) {}
+  constructor(private readonly slots: number) {}
 
   static forThisMachine(): RenderBudget {
     return new RenderBudget(Math.max(1, Math.floor(totalmem() / RENDER_PEAK_BYTES)));

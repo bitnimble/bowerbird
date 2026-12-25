@@ -249,7 +249,7 @@ pub fn levels_of(
     levels
 }
 
-/// The graded frame, without running an encoder.
+/// [`graded_as`] at the rolled output.
 pub fn graded(
     source: &Source<'_>,
     options: &EncodeOptions,
@@ -488,7 +488,7 @@ impl Cut {
         // where the editor has always applied it and cannot stop applying it - a crop handle must
         // not cost a re-prepare. What that costs is a second resample of an already resampled
         // frame, measured at mean 0.38 counts of 65535 against one fused gather
-        // (`the_pipeline_places_a_pixel_where_one_fused_gather_would`).
+        // (`the_staged_pipeline_places_a_pixel_where_one_fused_gather_would`).
         let cut = render::base::gather_and_sharpen(
             gpu,
             base,

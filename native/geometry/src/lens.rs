@@ -42,8 +42,8 @@ pub fn registered() -> Channels {
     [Vec::new(), Vec::new(), Vec::new()]
 }
 
-/// Whether no channel asks to be read at its own radius.
-pub fn is_registered(channels: &Channels) -> bool {
+/// Whether no channel is read at a radius of its own.
+fn is_registered(channels: &Channels) -> bool {
     channels
         .iter()
         .all(|knots| knots.iter().all(|knot| *knot == 0.0))

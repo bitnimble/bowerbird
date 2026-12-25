@@ -34,7 +34,7 @@ export class ExportApi {
      * On the stream rather than in this response, because the response *is* the file: the reader
      * is waiting on it, so anything said before it arrives has to reach them another way.
      */
-    private readonly progressed: (progress: ExportProgress) => void = () => {},
+    private readonly progressed: (progress: ExportProgress) => void,
   ) {}
 
   get routes(): Hono {

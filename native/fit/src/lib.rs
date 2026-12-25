@@ -14,8 +14,8 @@ pub mod profile;
 pub mod score;
 pub mod source;
 mod span;
-pub mod tca;
-pub mod tca_device;
+mod tca;
+mod tca_device;
 mod wide;
 
 /// Builds every pipeline the fit dispatches, for a page that must not compile one mid-draw.

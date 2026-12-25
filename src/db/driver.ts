@@ -10,7 +10,7 @@ import LibsqlDatabase from 'libsql';
 // Composed rather than subclassed, so the surface is exactly what the catalogue uses.
 
 /** What a statement may be bound to, which is what SQLite itself stores. */
-export type Bindable = string | number | bigint | boolean | null | undefined | Uint8Array;
+type Bindable = string | number | bigint | boolean | null | undefined | Uint8Array;
 
 /**
  * Every way this codebase binds a statement: a spread, or one array of values. Positional only.
@@ -20,9 +20,9 @@ export type Bindable = string | number | bigint | boolean | null | undefined | U
  * single placeholder reached libSQL as a map of names and panicked it, taking the process down.
  * A value needed twice in an upsert is what `excluded.` is for.
  */
-export type Params = Bindable[] | [Bindable[]];
+type Params = Bindable[] | [Bindable[]];
 
-export interface Statement {
+interface Statement {
   run(...params: Params): { changes: number; lastInsertRowid: number | bigint };
   get(...params: Params): unknown;
   all(...params: Params): unknown[];
@@ -31,7 +31,7 @@ export interface Statement {
 type TransactionBody = (...params: never[]) => unknown;
 
 /** A transaction, and the one mode anything asks for by name. */
-export interface Transaction<F extends TransactionBody> {
+interface Transaction<F extends TransactionBody> {
   (...params: Parameters<F>): ReturnType<F>;
   immediate(...params: Parameters<F>): ReturnType<F>;
 }
@@ -42,7 +42,7 @@ export interface Transaction<F extends TransactionBody> {
  * `create` asks for the file to be made if it is not there, which libSQL does unless told
  * otherwise - so it is accepted and ignored rather than made a caller's problem.
  */
-export interface OpenOptions {
+interface OpenOptions {
   readonly?: boolean;
   create?: boolean;
 }

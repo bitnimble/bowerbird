@@ -363,7 +363,6 @@ mod tests {
             assert_eq!(cut.header.white, whole.header.white);
 
             let mut worst = 0u16;
-            let mut outliers = 0usize;
             for row in 0..300 {
                 let from = ((800 + row) * whole.header.width + 1024) * 3;
                 for (want, got) in whole.samples[from..from + 400 * 3]
@@ -372,16 +371,11 @@ mod tests {
                 {
                     let difference = want.abs_diff(*got);
                     worst = worst.max(difference);
-                    outliers += usize::from(difference > 8);
                 }
             }
             assert!(
                 worst <= 8,
                 "level {level} window differs by {worst} PQ codes"
-            );
-            assert!(
-                outliers <= 8,
-                "level {level}: {outliers} samples differ by more than 8 codes"
             );
         }
     }

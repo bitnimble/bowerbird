@@ -320,8 +320,7 @@ export class TransferService {
    * `blob_locations` replicates, so it names holders this peer has never paired
    * with: a device that joined the library through somebody else is recorded here
    * and has no address anywhere on this machine (§6.4). Asking it is a request
-   * that cannot be honoured, and taking the first name in the table meant a
-   * photograph went unfetched with a copy one hop away.
+   * that cannot be honoured.
    */
   private dialable(holders: readonly string[]): string[] {
     return holders.filter((peer) => this.transport.canReach(peer));

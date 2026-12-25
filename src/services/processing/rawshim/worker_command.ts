@@ -52,7 +52,7 @@ export function toCommand(
   };
 }
 
-export function toTarget(target: RenditionTarget): JobTarget {
+function toTarget(target: RenditionTarget): JobTarget {
   return {
     rendition: target.rendition,
     // The two vocabularies for one decision. `hdr` is the library's - where the rendition

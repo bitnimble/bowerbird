@@ -19,7 +19,7 @@ import {
 import type { HistoryEntry, TriageMode } from './triage_storage';
 
 /** How many members are warmed at all. A fetch cap, for a manual stack of a thousand. */
-export const WARM_LIMIT = 10;
+const WARM_LIMIT = 10;
 
 type TriageStatus = 'loading' | 'error' | 'too-few' | 'running' | 'ended';
 

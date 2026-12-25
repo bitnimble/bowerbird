@@ -309,7 +309,7 @@ pub fn camera_names(make: &str, model: &str) -> (String, String) {
 
 /// The EXIF orientation tag out of a TIFF block, for the two containers that keep their turn
 /// there rather than in a box of their own.
-pub fn exif_orientation(tiff: &[u8]) -> Option<u16> {
+pub(crate) fn exif_orientation(tiff: &[u8]) -> Option<u16> {
     use rawler::formats::tiff::reader::TiffReader;
     let reader =
         rawler::formats::tiff::reader::GenericTiffReader::new_with_buffer(tiff, 0, 0, None).ok()?;

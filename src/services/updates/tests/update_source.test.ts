@@ -48,9 +48,9 @@ test('a filename is encoded into the path', () => {
 });
 
 // The one that would bite an air-gapped deployment silently: an endpoint somewhere else
-// has no relationship to any repository, so a release of its that named no assets used to
-// fall back to a guessed URL on the *public* github.com repo - and fetch a checksum and a
-// payload from a host the operator had configured this precisely never to talk to.
+// has no relationship to any repository, so a release that names no assets has no
+// github.com URL to fall back to; guessing one would fetch a checksum and payload from a
+// host the operator configured never to contact.
 test('a custom endpoint has no github.com to fall back to', () => {
   const source = updateSource({
     BOWERBIRD_UPDATE_URL: 'https://releases.example.invalid/list.json',

@@ -33,7 +33,7 @@ pub const CELLS_ACROSS: f64 = 24.0;
 
 /// The widest feather a repair is offered or falls back to: the most the Blend slider reaches, and
 /// the merge's own (`MOST_FEATHER` in `assembly.ts`).
-pub const MOST_OFFERED_FEATHER: Share = Share::of(3, 200);
+const MOST_OFFERED_FEATHER: Share = Share::of(3, 200);
 
 /// The most a fill's light is scaled by, either way: four stops. Past that the ground it was read
 /// from is not the ground around the hole.

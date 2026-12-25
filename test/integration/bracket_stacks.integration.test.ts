@@ -3,7 +3,7 @@ import { Database } from '../../src/db/driver';
 import { runMigrations } from '../../src/db/migrate';
 import type { CaptureSequence } from '../../src/schemas/capture_sequence';
 import { LibrariesRepository } from '../../src/services/libraries/libraries_repository';
-import { PhotoListingRepository } from '../../src/services/photos/listing/photo_listing_repository';
+import { photoListing } from './helpers/photo_repositories';
 import {
   descriptorFormat,
   descriptorSize,
@@ -34,7 +34,7 @@ beforeEach(() => {
   repo = new StacksRepository(db);
   stacks = new StacksService(
     repo,
-    new PhotoListingRepository(db),
+    photoListing(db),
     new LibrariesRepository(db),
     new SettingsRepository(db),
   );

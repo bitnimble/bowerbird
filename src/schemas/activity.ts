@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { LibrarySchema, LibraryScanStatusSchema } from './libraries';
 
-export const ActivityKindSchema = z.enum([
+const ActivityKindSchema = z.enum([
   'syncing',
   'fetching',
   'sending',
@@ -28,13 +28,13 @@ export const ActivityKindSchema = z.enum([
 ]);
 export type ActivityKind = z.infer<typeof ActivityKindSchema>;
 
-export const ActivitySchema = z.object({
+const ActivitySchema = z.object({
   kind: ActivityKindSchema,
   count: z.number().int().positive(),
 });
 export type Activity = z.infer<typeof ActivitySchema>;
 
-export const LibraryActivitySchema = LibrarySchema.extend({
+const LibraryActivitySchema = LibrarySchema.extend({
   scan: LibraryScanStatusSchema,
   activities: z.array(ActivitySchema),
 });

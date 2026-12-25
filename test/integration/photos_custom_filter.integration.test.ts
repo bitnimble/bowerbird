@@ -3,7 +3,8 @@
 //   docker exec bowerbird-dev bun test test/integration
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createDatabase } from '../../src/db/connection';
-import { PhotoListingRepository } from '../../src/services/photos/listing/photo_listing_repository';
+import type { PhotoListingRepository } from '../../src/services/photos/listing/photo_listing_repository';
+import { photoListing } from './helpers/photo_repositories';
 
 const LIB = 'lib000c5';
 let db: ReturnType<typeof createDatabase>;
@@ -35,7 +36,7 @@ beforeAll(() => {
     'lib',
     'taken_desc',
   );
-  photos = new PhotoListingRepository(db);
+  photos = photoListing(db);
   insert({ id: id(1), taken: '2024-05-01T09:00:00.000Z', rating: 4, triage: 'picked' });
   insert({ id: id(2), taken: '2024-05-03T23:30:00.000Z', rating: 0 });
   insert({ id: id(3), taken: '2024-06-10T09:00:00.000Z', rating: 3, missing: true });

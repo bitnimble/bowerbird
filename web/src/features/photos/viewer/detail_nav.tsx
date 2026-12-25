@@ -314,6 +314,8 @@ export const DetailNav = observer(function DetailNav({
   // middle of one. How the photograph is looked at is the same question in both modes, so
   // the zoom and the fullscreen are the same controls in the same place.
   const viewActions: Option<ViewAction>[] = [
+    // iPhone Safari has no element fullscreen, and a row that does nothing when
+    // pressed is worse than one that is not offered.
     ...(document.fullscreenEnabled ? VIEW_ACTIONS : []),
     // A turn in the mockup would rotate the photograph rather than the sheet on screen,
     // so it is not offered there.
@@ -412,8 +414,6 @@ export const DetailNav = observer(function DetailNav({
     menuSection({
       label: PhotoDetailStrings.sectionView(),
       content: <div ref={zoomRef} />,
-      // iPhone Safari has no element fullscreen, and a row that does nothing when
-      // pressed is worse than one that is not offered.
       options: viewActions,
       onSelect: (action) => {
         if (action === 'fullscreen') {
@@ -643,19 +643,7 @@ export const DetailNav = observer(function DetailNav({
 
       {!mobile && <SoftProofMenu value={proof} hdrOffered={hdrOffered} onChange={onProof} />}
 
-      {stripOpen != null && !mobile && (
-        <Button
-          iconOnly
-          variant={stripOpen ? 'primary' : 'default'}
-          aria-label={
-            stripOpen ? PhotoDetailStrings.hideFilmstrip() : PhotoDetailStrings.showFilmstrip()
-          }
-          aria-expanded={stripOpen}
-          onClick={onToggleStrip}
-        >
-          <GalleryThumbnails size={ICON} />
-        </Button>
-      )}
+      {stripOpen != null && !mobile && <StripToggle open={stripOpen} onToggle={onToggleStrip} />}
 
       {panelsOpen != null && <PanelsToggle open={panelsOpen} onToggle={onTogglePanels} />}
 
@@ -772,7 +760,33 @@ const WayBack = observer(function WayBack({
   );
 });
 
-function PanelsToggle({ open, onToggle }: { open: boolean; onToggle: () => void }): JSX.Element {
+export function StripToggle({
+  open,
+  onToggle,
+}: {
+  open: boolean;
+  onToggle: () => void;
+}): JSX.Element {
+  return (
+    <Button
+      iconOnly
+      variant={open ? 'primary' : 'default'}
+      aria-label={open ? PhotoDetailStrings.hideFilmstrip() : PhotoDetailStrings.showFilmstrip()}
+      aria-expanded={open}
+      onClick={onToggle}
+    >
+      <GalleryThumbnails size={ICON} />
+    </Button>
+  );
+}
+
+export function PanelsToggle({
+  open,
+  onToggle,
+}: {
+  open: boolean;
+  onToggle: () => void;
+}): JSX.Element {
   return (
     <Button
       iconOnly

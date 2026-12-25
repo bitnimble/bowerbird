@@ -69,7 +69,7 @@ function mapRow(row: ShootRow): Shoot {
   };
 }
 
-export interface NewShoot {
+interface NewShoot {
   id: string;
   parent_id: string | null;
   library_id: string;
