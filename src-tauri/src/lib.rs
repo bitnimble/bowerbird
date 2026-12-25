@@ -57,6 +57,8 @@ pub fn run() {
             display::display_range,
             export::pick_export_folder,
             export::export_to_folder,
+            export::export_to_device,
+            export::save_original,
             open_with::open_original_with,
             photos::photo_access,
             photos::ask_photo_access,

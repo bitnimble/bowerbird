@@ -32,8 +32,11 @@ export const ExportStrings = {
   estimateUnknown: () => 'Size unknown',
 
   done: (count: number) => (count === 1 ? 'Photo exported.' : `Exported ${count} photos.`),
-  someFailed: (failed: number, done: number, reason: string | null) =>
+  doneInto: (count: number, folder: string) =>
+    count === 1 ? `Photo exported to ${folder}` : `${count} photos exported to ${folder}`,
+  someFailed: (failed: number, done: number, folder: string | null, reason: string | null) =>
     `We couldn't export ${failed} ${failed === 1 ? 'photo' : 'photos'}. ${done} ${done === 1 ? 'photo was' : 'photos were'} exported` +
+    (folder == null ? '' : ` to ${folder}`) +
     (reason == null ? '. Try again.' : `. ${reason.endsWith('.') ? reason : `${reason}.`}`),
 
   couldNotStart: () => "We couldn't start this export. Check your selection and try again.",

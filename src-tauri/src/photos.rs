@@ -42,6 +42,17 @@ pub async fn ask_photo_access(
     platform::run(&app, command).await
 }
 
+/// Copies `file` into the device's own pictures as `name`, answering with the folder and the name
+/// it landed under.
+pub(crate) async fn save(
+    app: &tauri::AppHandle<crate::Runtime>,
+    file: &std::path::Path,
+    name: &str,
+    media_type: &str,
+) -> Result<String, String> {
+    platform::save(app, file, name, media_type).await
+}
+
 #[cfg(target_os = "android")]
 pub(crate) use platform::{plugin, serve_shell_socket};
 
@@ -76,6 +87,7 @@ mod platform {
         app: &tauri::AppHandle<Runtime>,
         command: &str,
     ) -> Result<Option<T>, String> {
+        let _one_at_a_time = ASKING.lock().await;
         let photos = app.state::<Photos>();
         photos
             .0
@@ -84,6 +96,40 @@ mod platform {
             .map(Some)
             .map_err(|err| format!("could not ask about the device's photos: {err}"))
     }
+
+    pub(super) async fn save(
+        app: &tauri::AppHandle<Runtime>,
+        file: &Path,
+        name: &str,
+        media_type: &str,
+    ) -> Result<String, String> {
+        #[derive(serde::Deserialize)]
+        struct Saved {
+            saved: String,
+        }
+        let args = serde_json::json!({ "path": file, "name": name, "mediaType": media_type });
+        let _one_at_a_time = ASKING.lock().await;
+        let answer = app
+            .state::<Photos>()
+            .0
+            .run_mobile_plugin_async::<Saved>("saveMedia", args)
+            .await;
+        match answer {
+            Ok(saved) => Ok(saved.saved),
+            Err(PluginInvokeError::InvokeRejected(rejection))
+                if rejection.code.as_deref() == Some(DECLINED) =>
+            {
+                Err("This device hasn't allowed Bowerbird to save photos".into())
+            }
+            Err(err) => {
+                crate::app_log::error(format!("could not save {name} to this device: {err}"));
+                Err(format!("We couldn't save {name} to this device"))
+            }
+        }
+    }
+
+    // As `GRANTING`, for the one pending permission request.
+    static ASKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "snake_case")]
@@ -248,5 +294,14 @@ mod platform {
         _command: &str,
     ) -> Result<Option<T>, String> {
         Ok(None)
+    }
+
+    pub(super) async fn save(
+        _app: &tauri::AppHandle<crate::Runtime>,
+        _file: &std::path::Path,
+        name: &str,
+        _media_type: &str,
+    ) -> Result<String, String> {
+        Err(format!("this platform has nowhere to save {name}"))
     }
 }

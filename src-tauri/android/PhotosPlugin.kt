@@ -3,10 +3,12 @@ package photos.bowerbird
 import android.Manifest
 import android.app.Activity
 import android.content.ContentResolver
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.graphics.Point
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,8 +16,10 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
+import android.webkit.MimeTypeMap
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.IntentSenderRequest
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -27,7 +31,9 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.File
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.util.TimeZone
 import org.json.JSONArray
 import org.json.JSONObject
@@ -46,6 +52,13 @@ class ListMediaArgs {
 class ThumbnailArgs {
     var id: Long = 0
     lateinit var path: String
+}
+
+@InvokeArg
+class SaveMediaArgs {
+    lateinit var path: String
+    lateinit var name: String
+    lateinit var mediaType: String
 }
 
 @TauriPlugin
@@ -149,6 +162,48 @@ class PhotosPlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.resolve(JSObject().apply { put("jpeg", Base64.encodeToString(jpeg, Base64.NO_WRAP)) })
             } catch (err: FileNotFoundException) {
                 invoke.reject(err.message ?: err.toString(), GONE)
+            } catch (err: Exception) {
+                invoke.reject(err.message ?: err.toString())
+            }
+        }.start()
+    }
+
+    /** Copies a file of the app's own to where the gallery shows it, or to Download if it's no image. */
+    @Command
+    fun saveMedia(invoke: Invoke) {
+        // From 10 the media store takes an app's own files without leave.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && !granted(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
+            handle!!.requestPermissions(invoke, arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), "saveAnswered")
+            return
+        }
+        save(invoke)
+    }
+
+    @PermissionCallback
+    private fun saveAnswered(invoke: Invoke) {
+        if (granted(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
+            save(invoke)
+        } else {
+            invoke.reject("the reader has not allowed photos to be saved", DECLINED)
+        }
+    }
+
+    private fun save(invoke: Invoke) {
+        val args = invoke.parseArgs(SaveMediaArgs::class.java)
+        Thread {
+            try {
+                // The media store refuses a type Android has no extension for: JPEG XL, some RAWs.
+                val known = MimeTypeMap.getSingleton().hasMimeType(args.mediaType)
+                val mediaType = if (known) args.mediaType else "application/octet-stream"
+                val image = mediaType.startsWith("image/")
+                val parent = if (image) Environment.DIRECTORY_PICTURES else Environment.DIRECTORY_DOWNLOADS
+                val folder = "$parent/Bowerbird"
+                val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    insertMedia(args, mediaType, image, folder)
+                } else {
+                    writeMedia(args, mediaType, folder)
+                }
+                invoke.resolve(JSObject().apply { put("saved", "$folder/$name") })
             } catch (err: Exception) {
                 invoke.reject(err.message ?: err.toString())
             }
@@ -287,8 +342,56 @@ class PhotosPlugin(private val activity: Activity) : Plugin(activity) {
         return media
     }
 
-    private fun pathOf(uri: Uri): String? =
-        activity.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)?.use { rows ->
+    /** Answers the name Android gave it, which it numbers where the folder already holds that one. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun insertMedia(args: SaveMediaArgs, mediaType: String, image: Boolean, folder: String): String {
+        val resolver = activity.contentResolver
+        val collection = if (image) {
+            MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        } else {
+            MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        }
+        val described = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, args.name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mediaType)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(collection, described) ?: throw IOException("Android would not add ${args.name}")
+        try {
+            val out = resolver.openOutputStream(uri) ?: throw IOException("Android would not open $uri")
+            out.use { File(args.path).inputStream().use { file -> file.copyTo(it) } }
+            val finished = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+            if (resolver.update(uri, finished, null, null) == 0) throw IOException("Android would not finish $uri")
+        } catch (err: Exception) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw err
+        }
+        return textOf(uri, MediaStore.MediaColumns.DISPLAY_NAME) ?: args.name
+    }
+
+    private fun writeMedia(args: SaveMediaArgs, mediaType: String, folder: String): String {
+        val directory = File(Environment.getExternalStorageDirectory(), folder)
+        directory.mkdirs()
+        val named = File(args.name)
+        val extension = if (named.extension.isEmpty()) "" else ".${named.extension}"
+        val saved = generateSequence(1) { it + 1 }
+            .map { File(directory, if (it == 1) args.name else "${named.nameWithoutExtension} ($it)$extension") }
+            .first { it.createNewFile() }
+        try {
+            File(args.path).copyTo(saved, overwrite = true)
+        } catch (err: Exception) {
+            saved.delete()
+            throw err
+        }
+        MediaScannerConnection.scanFile(activity, arrayOf(saved.path), arrayOf(mediaType), null)
+        return saved.name
+    }
+
+    private fun pathOf(uri: Uri): String? = textOf(uri, MediaStore.MediaColumns.DATA)
+
+    private fun textOf(uri: Uri, column: String): String? =
+        activity.contentResolver.query(uri, arrayOf(column), null, null, null)?.use { rows ->
             if (rows.moveToFirst() && !rows.isNull(0)) rows.getString(0) else null
         }
 

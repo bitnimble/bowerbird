@@ -931,8 +931,8 @@ export class PhotosPresenter {
   // The file the camera wrote, which is already on disk and needs no render. Everything
   // else a reader can take away goes through the export dialog, which asks for its own
   // size, format and quality rather than serving the viewer's working copies.
-  download(photoId: string): void {
-    this.sharePresenter.download(photoId);
+  async download(photoId: string): Promise<void> {
+    await this.sharePresenter.download(photoId);
   }
 
   async openWith(photoId: string): Promise<void> {

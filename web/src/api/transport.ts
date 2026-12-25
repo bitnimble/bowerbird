@@ -366,6 +366,18 @@ export async function openOriginalWith(photoId: string): Promise<void> {
   await invoke('open_original_with', { photoId });
 }
 
+/** Copies a photo's original among the mobile device's own pictures, answering where it landed. */
+export async function saveOriginal(photoId: string): Promise<string> {
+  const invoke = shellInvoke();
+  if (invoke == null) throw new Error('saving a file to the device is the mobile app’s to do');
+  return z.string().parse(await invoke('save_original', { photoId }));
+}
+
+/** The folder of a file the shell saved. */
+export function folderOf(saved: string): string {
+  return saved.slice(0, saved.lastIndexOf('/'));
+}
+
 /** A subscription to the library's events. */
 export interface EventStream {
   close(): void;

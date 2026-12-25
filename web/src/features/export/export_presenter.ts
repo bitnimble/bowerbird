@@ -2,6 +2,7 @@ import { action, reaction } from 'mobx';
 import type { SidebarStore } from '../../app/sidebar_store';
 import { exportsApi } from '../../api/exports';
 import { photosApi } from '../../api/photos';
+import { folderOf } from '../../api/transport';
 import { describe } from '../../errors';
 import type { ExportOptions } from '../../../../src/schemas/export';
 import type { ExportProgress, QueuedPhoto } from '../../../../src/schemas/exports';
@@ -169,10 +170,12 @@ export class ExportPresenter {
   private async work(job: ExportJob): Promise<void> {
     this.beginning(job);
     let reason: string | null = null;
+    let folder: string | null = null;
     for (const photoId of job.photoIds) {
       if (job.stopping) break;
       try {
         const output = await job.sink.save(photoId, job.options, job.id);
+        if (job.sink.choosesFolder) folder = folderOf(output);
         await this.remember(job.id, photoId, output);
         this.counted(job, null);
       } catch (err) {
@@ -182,7 +185,7 @@ export class ExportPresenter {
         this.counted(job, reason);
       }
     }
-    this.settle(job, reason);
+    this.settle(job, reason, folder);
   }
 
   private async remember(run: string, photoId: string, output: string): Promise<void> {
@@ -249,9 +252,12 @@ export class ExportPresenter {
    * closed. A run stopped before anything landed says nothing: they know, they stopped it.
    */
   @action.bound
-  private settle(job: ExportJob, reason: string | null): void {
+  private settle(job: ExportJob, reason: string | null, folder: string | null): void {
     const { done, failed } = job;
-    if (failed > 0) return this.toasts.show(ExportStrings.someFailed(failed, done, reason));
-    if (done > 0) this.toasts.show(ExportStrings.done(done));
+    if (failed > 0) return this.toasts.show(ExportStrings.someFailed(failed, done, folder, reason));
+    if (done === 0) return;
+    this.toasts.show(
+      folder == null ? ExportStrings.done(done) : ExportStrings.doneInto(done, folder),
+    );
   }
 }

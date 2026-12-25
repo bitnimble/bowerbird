@@ -21,6 +21,9 @@ export const PhotosPresenterStrings = {
   movedToBin: (deleted: number) => `Moved ${plural(deleted, 'photo', 'photos')} to the Bin.`,
   preparingShare: () => 'Preparing to share…',
   shareFailed: () => "We couldn't prepare this photo to share. Try again.",
+  savingOriginal: () => 'Saving original…',
+  savedTo: (folder: string) => `Original saved to ${folder}`,
+  downloadFailed: () => "We couldn't download this photo's original",
   openWithFailed: () => "We couldn't open this photo in another app. Try again.",
   revealFailed: () => "We couldn't open this photo's folder. Check the file is on this device.",
   // What the merge is doing right now, so a minute of nothing visible is a minute the reader can

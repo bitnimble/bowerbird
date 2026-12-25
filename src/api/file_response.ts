@@ -3,10 +3,18 @@ import { soleInputOf } from '../schemas/recipes';
 import type { BasicPhoto } from '../services/photos/paths/photo_paths_repository';
 import { isRendered, originalMediaType } from '../utils/scan';
 
-// Quotes and backslashes would end the header's quoted-string early, and a file
-// on disk is free to contain either.
 export function attachment(filename: string): string {
-  return `attachment; filename="${filename.replace(/["\\]/g, '')}"`;
+  // Quotes and backslashes would end the header's quoted-string early, and a file
+  // on disk is free to contain either.
+  const name = filename.replace(/["\\]/g, '');
+  const ascii = name.replace(/[^\x20-\x7e]/g, '_');
+  const named = `attachment; filename="${ascii}"`;
+  if (ascii === name) return named;
+  const encoded = encodeURIComponent(name.toWellFormed()).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16)}`,
+  );
+  return `${named}; filename*=UTF-8''${encoded}`;
 }
 
 export function embeddedMediaType(photo: BasicPhoto): string {

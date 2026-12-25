@@ -1,7 +1,14 @@
 import { type ViewerRendition } from '../../../../../src/schemas/settings';
 import { REQUEST_ACTIVITY_HEADER } from '../../../../../src/schemas/request_activity';
 import { photosApi } from '../../../api/photos';
-import { openOriginalWith, revealFile, revealOriginal } from '../../../api/transport';
+import {
+  folderOf,
+  inMobileApp,
+  openOriginalWith,
+  revealFile,
+  revealOriginal,
+  saveOriginal,
+} from '../../../api/transport';
 import type { ToastsPresenter } from '../../toasts/toasts_presenter';
 import type { ViewerStore } from './viewer_store';
 import { fileNameOf } from '../photos_store';
@@ -16,8 +23,20 @@ export class SharePresenter {
     private readonly toasts: ToastsPresenter,
   ) {}
 
-  download(photoId: string): void {
-    window.location.href = photosApi.downloadUrl(photoId);
+  async download(photoId: string): Promise<void> {
+    if (inMobileApp()) return this.saveToDevice(photoId);
+    const url = photosApi.downloadUrl(photoId);
+    try {
+      // Asked first: following the link to a refusal would replace the app with its JSON.
+      const answer = await fetch(url, {
+        method: 'HEAD',
+        headers: { [REQUEST_ACTIVITY_HEADER]: 'interactive' },
+      });
+      if (!answer.ok) throw new Error(`${answer.status}`);
+      window.location.href = url;
+    } catch {
+      this.toasts.show(PhotosPresenterStrings.downloadFailed());
+    }
   }
 
   async openWith(photoId: string): Promise<void> {
@@ -77,6 +96,18 @@ export class SharePresenter {
     } finally {
       this.sharing = false;
     }
+  }
+
+  private async saveToDevice(photoId: string): Promise<void> {
+    const saving = this.toasts.showProgress(PhotosPresenterStrings.savingOriginal(), 0);
+    let outcome: string;
+    try {
+      outcome = PhotosPresenterStrings.savedTo(folderOf(await saveOriginal(photoId)));
+    } catch {
+      outcome = PhotosPresenterStrings.downloadFailed();
+    }
+    this.toasts.dismiss(saving);
+    this.toasts.show(outcome);
   }
 
   private async revealed(revealing: Promise<void>): Promise<void> {

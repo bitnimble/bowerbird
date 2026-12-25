@@ -89,6 +89,27 @@ test('every photograph named by id is rendered and written', async () => {
   expect(toasted).toEqual(['Exported 3 photos.']);
 });
 
+test('a reader never asked for a folder is told which one the photos went to', async () => {
+  const presenter = new ExportPresenter(new ExportStore(), sidebar, toasts, () =>
+    Promise.resolve({
+      choosesFolder: true,
+      save: (photoId) =>
+        photoId === 'bad'
+          ? Promise.reject(new Error('No room left'))
+          : Promise.resolve(`Pictures/Bowerbird/${photoId}.jpg`),
+    }),
+  );
+  presenter.openFor({ photo_ids: ['a', 'b'] }, 2, null);
+  await presenter.run();
+  expect(toasted).toEqual(['2 photos exported to Pictures/Bowerbird']);
+
+  presenter.openFor({ photo_ids: ['a', 'bad'] }, 2, null);
+  await presenter.run();
+  expect(toasted[1]).toBe(
+    "We couldn't export 1 photo. 1 photo was exported to Pictures/Bowerbird. No room left.",
+  );
+});
+
 // The dialog is a form, not a progress bar: a selection is one render per photograph, and the
 // reader gets their library back the moment they have said what they want.
 test('the dialog closes on the click that queues the run, before a file is written', async () => {

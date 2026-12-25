@@ -135,7 +135,8 @@ const OPENS_WITH = typeof navigator !== 'undefined' && canOpenOriginalWith();
 
 function sendable(option: Option<Send>, composite: boolean): boolean {
   if (option.value === 'share') return SHAREABLE;
-  // A composite has no RAW of its own to open.
+  // A composite has no file of its own.
+  if (option.value === 'original') return !composite;
   if (option.value === 'openWith') return OPENS_WITH && !composite;
   if (option.value === 'reveal') return canRevealFile() && !composite;
   return true;
@@ -498,7 +499,7 @@ export const DetailNav = observer(function DetailNav({
           return;
         }
         if (form === 'original') {
-          photos.download(photoId);
+          void photos.download(photoId);
           return;
         }
         // The frame the estimate is scaled against, where the detail has landed. Null is a

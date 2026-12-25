@@ -18,6 +18,8 @@ export interface ExportSink {
    * which run this belongs to has to be known before the file exists rather than after.
    */
   save(photoId: string, options: ExportOptions, run: string): Promise<string>;
+  /** Set where the reader was never asked for a folder, and so has to be told it. */
+  readonly choosesFolder?: true;
 }
 
 type Picker = (options?: {
@@ -50,20 +52,22 @@ async function shellFolder(invoke: Invoke): Promise<ExportSink | null> {
     case 'dismissed':
       return null;
     case 'unsupported':
-      return downloads();
+      return {
+        choosesFolder: true,
+        save: async (photoId, options, run) =>
+          z.string().parse(await invoke('export_to_device', { photoId, options, runId: run })),
+      };
     case 'picked':
       return {
         save: async (photoId, options, run) =>
-          z
-            .string()
-            .parse(
-              await invoke('export_to_folder', {
-                folder: folder.path,
-                photoId,
-                options,
-                runId: run,
-              }),
-            ),
+          z.string().parse(
+            await invoke('export_to_folder', {
+              folder: folder.path,
+              photoId,
+              options,
+              runId: run,
+            }),
+          ),
       };
   }
 }

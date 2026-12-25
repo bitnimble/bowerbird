@@ -12,6 +12,8 @@ fn main() {
         "display_range",
         "pick_export_folder",
         "export_to_folder",
+        "export_to_device",
+        "save_original",
         "open_original_with",
         "photo_access",
         "ask_photo_access",

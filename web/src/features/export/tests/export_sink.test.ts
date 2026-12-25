@@ -151,17 +151,37 @@ test.each([1, 2])(
   },
 );
 
-test.each(['dismissed', 'unsupported'])(
-  'the shell’s %s folder answer preserves export behavior',
-  async (kind) => {
-    Object.defineProperty(globalThis, '__TAURI__', {
-      value: { core: { invoke: async () => ({ kind }) } },
-      configurable: true,
-    });
+test('dismissing the shell’s folder dialog exports nothing', async () => {
+  Object.defineProperty(globalThis, '__TAURI__', {
+    value: { core: { invoke: async () => ({ kind: 'dismissed' }) } },
+    configurable: true,
+  });
+  expect(await chooseSink(2)).toBeNull();
+});
 
-    const sink = await chooseSink(2);
+// Android's webview drops a page's downloads without a word.
+test('the mobile app, with no folder to pick, saves through the shell', async () => {
+  const calls: { command: string; args: unknown }[] = [];
+  Object.defineProperty(globalThis, '__TAURI__', {
+    value: {
+      core: {
+        invoke: async (command: string, args: unknown) => {
+          calls.push({ command, args });
+          return command === 'pick_export_folder'
+            ? { kind: 'unsupported' }
+            : 'Pictures/Bowerbird/photo.jpg';
+        },
+      },
+    },
+    configurable: true,
+  });
+  const options = ExportOptionsSchema.parse({});
 
-    if (kind === 'dismissed') expect(sink).toBeNull();
-    else expect(sink).not.toBeNull();
-  },
-);
+  const sink = await chooseSink(1);
+  expect(sink?.choosesFolder).toBe(true);
+  expect(await sink?.save('photo1', options, 'run1')).toBe('Pictures/Bowerbird/photo.jpg');
+  expect(calls.at(-1)).toEqual({
+    command: 'export_to_device',
+    args: { photoId: 'photo1', options, runId: 'run1' },
+  });
+});

@@ -45,13 +45,17 @@ export async function requestFile(
   body?: unknown,
 ): Promise<{ bytes: Uint8Array; mediaType: string; filename: string | null }> {
   const reply = await answered(method, path, body);
-  const disposition = reply.headers['content-disposition'] ?? '';
-  const quoted = /filename="([^"]+)"/.exec(disposition);
   return {
     bytes: reply.bytes,
     mediaType: reply.headers['content-type'] ?? 'application/octet-stream',
-    filename: quoted?.[1] ?? null,
+    filename: filenameFrom(reply.headers['content-disposition'] ?? ''),
   };
+}
+
+export function filenameFrom(disposition: string): string | null {
+  const encoded = /filename\*=UTF-8''([^;]+)/.exec(disposition)?.[1];
+  if (encoded != null) return decodeURIComponent(encoded);
+  return /filename="([^"]+)"/.exec(disposition)?.[1] ?? null;
 }
 
 async function answered(

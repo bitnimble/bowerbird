@@ -1,9 +1,29 @@
 use std::path::{Path, PathBuf};
 
 pub(crate) fn filename_from(disposition: &str) -> Option<String> {
+    if let Some((_, encoded)) = disposition.split_once("filename*=UTF-8''") {
+        return plain(&percent_decoded(encoded)?);
+    }
     let (_, rest) = disposition.split_once("filename=\"")?;
     let (name, _) = rest.split_once('"')?;
     plain(name)
+}
+
+fn percent_decoded(encoded: &str) -> Option<String> {
+    let hex = |digit: u8| {
+        char::from(digit)
+            .to_digit(16)
+            .and_then(|value| u8::try_from(value).ok())
+    };
+    let mut decoded = Vec::with_capacity(encoded.len());
+    let mut bytes = encoded.bytes();
+    while let Some(byte) = bytes.next() {
+        decoded.push(match byte {
+            b'%' => (hex(bytes.next()?)? << 4) | hex(bytes.next()?)?,
+            _ => byte,
+        });
+    }
+    String::from_utf8(decoded).ok()
 }
 
 pub(crate) fn plain(name: &str) -> Option<String> {
@@ -56,6 +76,20 @@ mod tests {
             assert_eq!(named("C:DSC02981.jpg"), None);
             assert_eq!(named(r"..\..\x.jpg"), None);
         }
+    }
+
+    #[test]
+    fn a_name_outside_ascii_is_read_from_its_encoded_form() {
+        let named = |encoded: &str| {
+            filename_from(&format!(
+                "attachment; filename=\"____.ARW\"; filename*=UTF-8''{encoded}"
+            ))
+        };
+
+        assert_eq!(named("Caf%C3%A9.ARW").as_deref(), Some("Café.ARW"));
+        assert_eq!(named("..%2F..%2Fpasswd"), None);
+        assert_eq!(named("Caf%C3"), None);
+        assert_eq!(named("Caf%C"), None);
     }
 
     #[test]
