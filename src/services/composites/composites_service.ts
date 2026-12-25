@@ -32,6 +32,7 @@ import {
   AlignedSchema,
   framingEdits,
   isComposite,
+  soleInputOf,
   type Aligned,
   type Composed,
 } from '../../schemas/recipes';
@@ -46,6 +47,7 @@ import {
   originalPathOf,
   renditionPathFor,
 } from '../../utils/paths';
+import { isRendered } from '../../utils/scan';
 import type { LibrariesRepository } from '../libraries/libraries_repository';
 import { deleteGeneratedFilesFor } from '../maintenance/prune_service';
 import type { Originals } from '../blobs/originals';
@@ -215,7 +217,7 @@ export class CompositesService {
     return this.queueMerge(photoIds, mergeId, 'panorama');
   }
 
-  /** A hand-held burst of one scene, merged on the mosaic onto its sharpest frame. */
+  /** A hand-held burst of one scene, merged onto its sharpest frame. */
   mergeBurst(
     photoIds: readonly string[],
     scale: BurstScale,
@@ -279,6 +281,7 @@ export class CompositesService {
     if (this.merges.has(mergeId)) {
       throw new AppError('CONFLICT', 'a merge with this id is already queued');
     }
+    this.refuseFormats(photoIds, kind, scale);
     let answerCancelled = (): void => {};
     const cancelledWhileQueued = new Promise<never>((_resolve, reject) => {
       answerCancelled = () => reject(new AppError('CANCELLED', JOB_CANCELLED));
@@ -292,6 +295,21 @@ export class CompositesService {
       return this.mergeNow(photoIds, kind, mergeId, scale);
     }).finally(() => this.merges.delete(mergeId));
     return await Promise.race([work, cancelledWhileQueued]);
+  }
+
+  private refuseFormats(photoIds: readonly string[], kind: AlignedKind, scale: BurstScale): void {
+    if (kind === 'panorama') return;
+    const files = photoIds
+      .map((photoId) => soleInputOf(this.frameOf(photoId).recipe))
+      .filter((file) => file != null);
+    const finished = files.filter(isRendered).length;
+    if (finished === 0) return;
+    if (kind !== 'burst' || scale !== 1) {
+      throw new AppError('VALIDATION_ERROR', 'this merge needs RAW photos');
+    }
+    if (finished < files.length) {
+      throw new AppError('VALIDATION_ERROR', 'RAW photos do not merge with other formats');
+    }
   }
 
   /**

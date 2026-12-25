@@ -1,21 +1,29 @@
-//! A burst aligned and merged on the mosaic (`align`, `merge`), searching from where each frame
-//! should sit against the reference: the recipe's placement of it, projected through its lens,
+//! A burst aligned (`align`), then its RAWs merged on the mosaic (`merge`) or its finished pictures
+//! averaged (`average`), searching from where each frame should sit against the reference: the recipe's placement of it, projected through its lens,
 //! less any shift the camera made on purpose.
 
 #![deny(unsafe_code)]
 
 pub mod align;
+pub mod average;
 pub mod merge;
 #[cfg(any(test, feature = "testing"))]
 pub mod scene;
 
 use units::px::{Extent, Sensor};
 
-/// A stack of frames merged on the mosaic: how they were taken, and how they are weighed.
+/// A stack of frames to merge: how they were taken, and how they are weighed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stack {
     pub taken: Taken,
     pub weights: crate::merge::Weights,
+}
+
+impl Stack {
+    pub const HAND_HELD: Stack = Stack {
+        taken: Taken::Placed,
+        weights: crate::merge::Weights::MOMENT,
+    };
 }
 
 /// How a burst's frames were taken, which says where each one's photosites should sit.
@@ -129,6 +137,12 @@ mod tests {
                 "Params",
                 shaders::MERGE.source,
                 crate::merge::block(),
+            ),
+            (
+                "average.wgsl",
+                "Params",
+                shaders::AVERAGE.source,
+                crate::average::block(),
             ),
         ]);
     }

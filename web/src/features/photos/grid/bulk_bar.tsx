@@ -368,6 +368,14 @@ export const BulkBar = observer(function BulkBar({ collection }: Props): JSX.Ele
   const selectedStack = store.selectedStack;
   const mergeCandidate = store.mergeCandidate;
   const selectedBracket = store.selectedBracket;
+  const formats = store.selectedFormats;
+  const rawRefusal = formats === 'raw' ? undefined : MergePageStrings.needsRaw();
+  const reduceNoiseRefusal =
+    mergeRefusal(mergeCandidate) ??
+    (formats === 'mixed' ? MergePageStrings.selectOneFormat() : undefined);
+  const increaseResolutionRefusal = mergeRefusal(mergeCandidate) ?? rawRefusal;
+  const bracketRefusal =
+    rawRefusal ?? (selectedBracket == null ? MergePageStrings.selectABracketStack() : undefined);
   // The banner is the selection's first photograph, so there is nothing to offer
   // when the selection reaches only rows this client is not holding.
   const thumbnail =
@@ -554,27 +562,22 @@ export const BulkBar = observer(function BulkBar({ collection }: Props): JSX.Ele
                         {
                           value: 'reduceNoise' as const,
                           label: MergePageStrings.reduceNoise(),
-                          disabled: mergeCandidate.kind !== 'ready',
-                          tooltip:
-                            mergeRefusal(mergeCandidate) ??
-                            MergePageStrings.reduceNoiseDescription(),
+                          disabled: reduceNoiseRefusal != null,
+                          tooltip: reduceNoiseRefusal ?? MergePageStrings.reduceNoiseDescription(),
                         },
                         {
                           value: 'increaseResolution' as const,
                           label: MergePageStrings.increaseResolution(),
-                          disabled: mergeCandidate.kind !== 'ready',
+                          disabled: increaseResolutionRefusal != null,
                           tooltip:
-                            mergeRefusal(mergeCandidate) ??
+                            increaseResolutionRefusal ??
                             MergePageStrings.increaseResolutionDescription(),
                         },
                         {
                           value: 'bracket' as const,
                           label: MergePageStrings.bracket(selectedBracket),
-                          disabled: selectedBracket == null,
-                          tooltip:
-                            selectedBracket == null
-                              ? MergePageStrings.selectABracketStack()
-                              : undefined,
+                          disabled: bracketRefusal != null,
+                          tooltip: bracketRefusal,
                         },
                       ]}
                       onSelect={(action: MergeAction) => {

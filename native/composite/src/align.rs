@@ -810,14 +810,16 @@ fn shared_lenses(
 
     let mut out = vec![LensSpec::none(); sources.len()];
     let mut seen: Vec<(String, String, i64)> = Vec::new();
-    for source in sources {
+    // A finished picture is already in the corrected geometry, whatever RAWs beside it need.
+    let through_a_lens = |source: &AlignSource<'_>| !formats::rendered::is_rendered(source.path);
+    for source in sources.iter().filter(|source| through_a_lens(source)) {
         let key = group_of(source);
         if seen.contains(&key) {
             continue;
         }
         seen.push(key.clone());
         let members: Vec<usize> = (0..sources.len())
-            .filter(|&i| group_of(&sources[i]) == key)
+            .filter(|&i| through_a_lens(&sources[i]) && group_of(&sources[i]) == key)
             .collect();
         let fits: Vec<&geometry::lens::Lens> =
             members.iter().filter_map(|&i| own[i].as_ref()).collect();
@@ -992,6 +994,20 @@ mod tests {
         );
         assert!(warnings.is_empty(), "{warnings:?}");
         assert!(lenses.iter().all(|lens| lens.distortion.is_none()));
+    }
+
+    /// A phone's JPEGs and HEICs have no lens left to measure, and a RAW beside them on the same
+    /// lens still does.
+    #[test]
+    fn a_finished_picture_needs_no_lens_fitted() {
+        let shared = |names: &[&str]| {
+            let paths: Vec<String> = names.iter().map(|s| (*s).to_string()).collect();
+            let mut lensless = Vec::new();
+            shared_lenses(&offered(&paths), &mut Vec::new(), &mut lensless);
+            lensless
+        };
+        assert!(shared(&["a.jpg", "b.HEIC"]).is_empty());
+        assert_eq!(shared(&["a.jpg", "b.dng"]), vec![1]);
     }
 
     /// A DNG drawn by its own rendering had nothing to fit its lens against, so its identity lens

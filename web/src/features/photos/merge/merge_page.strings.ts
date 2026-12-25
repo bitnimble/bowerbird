@@ -14,6 +14,8 @@ export const MergePageStrings = {
     return 'Bracket';
   },
   selectABracketStack: () => 'Select 1 bracket stack',
+  needsRaw: () => 'Only works with RAW photos',
+  selectOneFormat: () => "Reduce noise can't mix RAW photos with other formats",
 
   takeBestPartsDescription: () => 'Builds 1 photo from the best part of each frame',
   reduceNoiseDescription: () => 'Merges photos of 1 scene to reduce noise',

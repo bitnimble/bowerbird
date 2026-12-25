@@ -17,7 +17,7 @@ import type {
   PhotoSummary,
   PhotoTarget,
 } from '../../../schemas/photos';
-import { isComposite } from '../../../schemas/recipes';
+import { composesCameraView, isComposite } from '../../../schemas/recipes';
 import type { AlbumsRepository } from '../../albums/albums_repository';
 import { isOnDisk } from '../../blobs/blob_store';
 import type { LibrariesRepository } from '../../libraries/libraries_repository';
@@ -109,7 +109,7 @@ export function withShownRendition<T extends UnresolvedSummary>(
       current,
       builtSetFromRow(row),
       false,
-      row.composite_kind != null,
+      composesCameraView(row.composite_kind),
     );
     return {
       ...row,
@@ -154,7 +154,7 @@ export class PhotoReadService {
       this.settings.get(),
       builtSetFrom(renditions),
       true,
-      composed,
+      composesCameraView(photo.recipe.kind),
     );
     const shown = resolveShownRendition(ctx);
     return {

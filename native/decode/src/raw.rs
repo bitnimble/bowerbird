@@ -502,7 +502,7 @@ pub(crate) async fn decode_merged_tile(
 }
 
 /// `view` moved to where `prior` puts its content in a frame of the stack, kept inside the photograph.
-fn placed_at(view: crate::view::View, prior: burst::Offset) -> crate::view::View {
+pub(crate) fn placed_at(view: crate::view::View, prior: burst::Offset) -> crate::view::View {
     let (x, y, width, height) = view.window.raw();
     let (photo_w, photo_h) = view.photograph.raw();
     let moved = |at: usize, by: f64, extent: usize, room: usize| {
@@ -521,7 +521,7 @@ fn placed_at(view: crate::view::View, prior: burst::Offset) -> crate::view::View
 
 /// How far the prior strays across `view`'s window from `prior`, the one it was cut around, in
 /// whole photosites: a roll moves the corners apart.
-fn prior_spread(
+pub(crate) fn prior_spread(
     recipe: &composition::Composition,
     at: usize,
     view: crate::view::View,

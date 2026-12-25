@@ -48,10 +48,13 @@ function Seed({
   readOnly,
   synced,
   photos,
+  finished,
 }: {
   readOnly: boolean;
   synced: boolean;
   photos: number;
+  /** How many of them, from the first, are not RAWs. */
+  finished: number;
 }): null {
   const libraries = useLibrariesStore();
   const listing = useListingStore();
@@ -72,21 +75,27 @@ function Seed({
             library_id: 'lib',
             shoot_id: 'dawn',
             stack_size: 1,
+            is_raw: at >= finished,
           };
           return [at, row as PhotoSummary] as const;
         }),
       );
       marks.selection = SelectionRanges.of(0, photos - 1);
     });
-  }, [libraries, listing, marks, shoots, replication, readOnly, synced, photos]);
+  }, [libraries, listing, marks, shoots, replication, readOnly, synced, photos, finished]);
   return null;
 }
 
-async function openMenu(readOnly: boolean, synced = false, photos = 1): Promise<void> {
+async function openMenu(
+  readOnly: boolean,
+  synced = false,
+  photos = 1,
+  finished = 0,
+): Promise<void> {
   render(
     <MemoryRouter>
       <StoresProvider>
-        <Seed readOnly={readOnly} synced={synced} photos={photos} />
+        <Seed readOnly={readOnly} synced={synced} photos={photos} finished={finished} />
         <BulkBar collection={DAWN} />
       </StoresProvider>
     </MemoryRouter>,
@@ -126,6 +135,33 @@ test('one photo is no burst to merge', async () => {
   for (const name of ['Reduce noise', 'Increase resolution']) {
     expect(screen.getByRole('menuitem', { name }).getAttribute('aria-disabled')).toBe('true');
   }
+});
+
+test('photos that are not RAWs are offered every merge that can read them', async () => {
+  const refusals = async (finished: number): Promise<(string | null)[]> => {
+    await openMenu(false, false, 2, finished);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Merge photos' }));
+    });
+    const names = ['Take best parts', 'Reduce noise', 'Increase resolution', 'Bracket'];
+    const said = names.map((name) => {
+      const item = screen.getByRole('menuitem', { name });
+      return item.getAttribute('aria-disabled') === 'true'
+        ? item.getAttribute('aria-description')
+        : null;
+    });
+    cleanup();
+    return said;
+  };
+  const needsRaw = 'Only works with RAW photos';
+  expect(await refusals(0)).toEqual([null, null, null, 'Select 1 bracket stack']);
+  expect(await refusals(2)).toEqual([null, null, needsRaw, needsRaw]);
+  expect(await refusals(1)).toEqual([
+    null,
+    "Reduce noise can't mix RAW photos with other formats",
+    needsRaw,
+    needsRaw,
+  ]);
 });
 
 test('Reduce noise merges a burst at 1x and Increase resolution at 2x', async () => {

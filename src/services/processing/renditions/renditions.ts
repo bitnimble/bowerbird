@@ -23,7 +23,7 @@
 // rendition and not a route of its own.
 
 import { RENDITIONS, type RenditionSource } from '../../../schemas/common';
-import { type StoredRecipe } from '../../../schemas/recipes';
+import { composesCameraView, isComposite, type StoredRecipe } from '../../../schemas/recipes';
 import { SDR_MATCHES, type SdrMatch, sdrMatchSuffix } from '../../../schemas/sdr_match';
 import { hasEmbeddedJpeg, isRendered } from '../../../utils/scan';
 
@@ -103,8 +103,9 @@ export interface Buildable {
  * panorama's to work out for itself, and a second copy of this rule is a second answer waiting to
  * disagree with the first.
  *
- * Three ways it comes out `render`, and none of them is a preference:
+ * Four ways it comes out `render`, and only the last is a preference:
  *
+ * - **it is a merged stack**, whose reference frame's JPEG is that one frame and none of the merge.
  * - **anything is edited**, because a camera's JPEG cannot carry an edit. A photograph edited on
  *   an `embedded` library would otherwise show the change in the editor and nowhere else,
  *   permanently and with nothing saying why; a composite whose *frame* was edited is the same
@@ -115,6 +116,7 @@ export interface Buildable {
  */
 export function sourceFor(row: Buildable): RenditionSource {
   if (row.edited) return 'render';
+  if (isComposite(row.recipe) && !composesCameraView(row.recipe.kind)) return 'render';
   if (row.inputs.length === 0 || !row.inputs.every(hasEmbeddedJpeg)) return 'render';
   return row.photoSource ?? row.librarySource;
 }

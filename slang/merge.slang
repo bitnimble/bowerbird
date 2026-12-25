@@ -8,6 +8,7 @@
 import px;
 import light;
 import clipped;
+import field;
 import packed;
 
 struct Params {
@@ -63,7 +64,7 @@ struct Params {
 
 [vk::binding(0, 0)] ConstantBuffer<Params> params;
 [vk::binding(1, 0)] StructuredBuffer<float> mosaic;
-[vk::binding(2, 0)] StructuredBuffer<float> field;
+[vk::binding(2, 0)] StructuredBuffer<float> placement;
 [vk::binding(3, 0)] StructuredBuffer<float> luma;
 [vk::binding(4, 0)] RWStructuredBuffer<float> kernels;
 [vk::binding(5, 0)] StructuredBuffer<float> reference_half;
@@ -200,24 +201,13 @@ float exposure_weight(float light)
 float2 displacement(float x, float y)
 {
     if (params.is_reference != 0) { return float2(0.0, 0.0); }
-    let tile_size = float(measured<Sensor>(params.tile).n);
-    let gx = (x - float(params.grid_left)) / tile_size - 0.5;
-    let gy = (y - float(params.grid_top)) / tile_size - 0.5;
-    let ix = int(floor(gx));
-    let iy = int(floor(gy));
-    let fx = gx - float(ix);
-    let fy = gy - float(iy);
-    let x0 = clamp(ix, 0, int(params.grid_width) - 1);
-    let x1 = clamp(ix + 1, 0, int(params.grid_width) - 1);
-    let y0 = clamp(iy, 0, int(params.grid_height) - 1);
-    let y1 = clamp(iy + 1, 0, int(params.grid_height) - 1);
-    let a = (y0 * int(params.grid_width) + x0) * 4;
-    let b = (y0 * int(params.grid_width) + x1) * 4;
-    let c = (y1 * int(params.grid_width) + x0) * 4;
-    let d = (y1 * int(params.grid_width) + x1) * 4;
-    let top = lerp(float2(field[a], field[a + 1]), float2(field[b], field[b + 1]), fx);
-    let bottom = lerp(float2(field[c], field[c + 1]), float2(field[d], field[d + 1]), fx);
-    return lerp(top, bottom, fy);
+    FieldGrid grid;
+    grid.left = params.grid_left;
+    grid.top = params.grid_top;
+    grid.width = params.grid_width;
+    grid.height = params.grid_height;
+    grid.tile = params.tile;
+    return displaced(placement, grid, x, y);
 }
 
 float luma_at(int x, int y)

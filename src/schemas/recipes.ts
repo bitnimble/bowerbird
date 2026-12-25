@@ -140,6 +140,14 @@ export function isComposite(recipe: StoredRecipe): recipe is Composed {
   return sourcesOf(recipe).length > 0;
 }
 
+/**
+ * Whether the cameras' own pictures of a composite's frames can be composited in place of its render.
+ * A stack's cannot: only its render merges the frames, and their pictures would be its reference's.
+ */
+export function composesCameraView(kind: StoredRecipe['kind'] | null): boolean {
+  return kind === 'panorama' || kind === 'assembly';
+}
+
 /** The canvas a composite recipe is composited onto, or null for a recipe with none of its own. */
 export function canvasOf(recipe: StoredRecipe): Composition['canvas'] | null {
   return recipe.kind === 'file' || recipe.kind === 'unreadable' ? null : recipe.canvas;

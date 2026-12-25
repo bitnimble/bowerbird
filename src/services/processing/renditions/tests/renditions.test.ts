@@ -63,6 +63,14 @@ describe('sourceFor', () => {
     );
   });
 
+  it('renders a merged stack, whose frames hold none of the merge', () => {
+    for (const kind of ['burst', 'exposureBracket', 'focusBracket', 'pixelShift'] as const) {
+      const recipe: StoredRecipe = { ...PANORAMA, kind };
+      expect(sourceFor(row({ recipe, inputs: ['a.jpg', 'b.jpg'] }))).toBe('render');
+    }
+    expect(sourceFor(row({ recipe: PANORAMA, inputs: ['a.jpg', 'b.jpg'] }))).toBe('embedded');
+  });
+
   it('renders where an input has no camera rendering to take', () => {
     expect(sourceFor(row({ recipe: fileRecipe('a.png'), inputs: ['a.png'] }))).toBe('render');
     // All or none: a composite missing one frame's JPEG is a canvas with a hole in it.

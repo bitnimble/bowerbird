@@ -585,7 +585,7 @@ stack of one is a photograph.
 `bulk_bar.tsx`'s `OverflowMenu` renders a section's own content above its options. It opens a `Submenu`
 of five rows: **To panorama** joins frames that point in different directions into one wider picture,
 **Take best parts** frames that point at the same thing and disagree about what was in it, **Reduce noise**
-and **Increase resolution** merge frames of the same thing on the mosaic, onto the reference's photosites or
+and **Increase resolution** merge frames of the same thing, onto the reference's pixels or
 a grid twice as fine (rendering §10.9.3), and the bracket row merges an exposure or focus bracket the same
 way. They are not refused the same way: **To panorama** has no page of its own to navigate to, so a click issues the merge
 directly and the service is what refuses a bad selection - fewer than two entries, entries from more than
@@ -594,7 +594,10 @@ the same three plus, for it alone, more than twelve frames, since carving tiles 
 being quick past that - are checked client-side first: a failing selection greys the row rather than letting
 a click navigate anywhere, named in its title. The service refuses the same four again when a request
 reaches it without the page. **Reduce noise** and **Increase resolution** grey on the same four, since every
-frame is decoded for every tile, and the native align refuses frames of different sizes.
+frame is decoded for every tile, and the native align refuses frames of different sizes. **Photos that are
+not RAWs** take To panorama, Take best parts and Reduce noise; Increase resolution and the bracket row grey
+for them, and Reduce noise greys for RAWs and other formats together (rendering §10.9.3). The service refuses
+the same.
 
 ## 20. Stack Triage
 

@@ -70,7 +70,7 @@ pub enum CompositeRecipe {
     FocusBracket(composition::Composition),
     /// Merged on the mosaic from where the sensor moved each frame.
     PixelShift(composition::Composition),
-    /// Merged on the mosaic from wherever each frame's hand put it.
+    /// Merged from wherever each frame's hand put it: RAWs on the mosaic, finished pictures averaged.
     Burst(composition::Composition),
 }
 
@@ -101,7 +101,7 @@ impl CompositeRecipe {
 }
 
 impl Shape {
-    /// How a shape merged on the mosaic is taken and weighed, and which frame it is drawn as, or
+    /// How a shape merged as a stack is taken and weighed, and which frame it is drawn as, or
     /// None for one that is not.
     fn merged(self) -> Option<(burst::Stack, composite::align::Reference)> {
         use burst::merge::Weights;
@@ -112,7 +112,7 @@ impl Shape {
             Shape::ExposureBracket => (Taken::Placed, Weights::MOMENT, Reference::MiddleExposure),
             Shape::FocusBracket => (Taken::Placed, Weights::FOCUS, Reference::Sharpest),
             Shape::PixelShift => (Taken::SensorShift, Weights::MOMENT, Reference::First),
-            Shape::Burst => (Taken::Placed, Weights::MOMENT, Reference::Sharpest),
+            Shape::Burst => return Some((Stack::HAND_HELD, Reference::Sharpest)),
         };
         Some((Stack { taken, weights }, reference))
     }
@@ -160,11 +160,12 @@ const STRIP_BUDGET_BYTES: f64 = 512.0 * 1024.0 * 1024.0;
 /// costs is its own pixels however many photographs reach it.
 const STRIP_BYTES_PER_PIXEL: f64 = 10.0 + 16.0 + 4.0 + 6.0;
 
-fn strip_bytes_per_pixel(recipe: &CompositeRecipe) -> f64 {
+fn strip_bytes_per_pixel(recipe: &CompositeRecipe, finished: bool) -> f64 {
     STRIP_BYTES_PER_PIXEL
-        + match recipe.stack() {
-            Some(_) => burst::merge::WORKING_BYTES_PER_PIXEL,
-            None => 0.0,
+        + match (recipe.stack(), finished) {
+            (Some(_), true) => burst::average::WORKING_BYTES_PER_PIXEL,
+            (Some(_), false) => burst::merge::WORKING_BYTES_PER_PIXEL,
+            (None, _) => 0.0,
         }
 }
 
@@ -328,6 +329,18 @@ pub fn align(gpu: &'static gpu::Gpu, pano: &CompositeJob, shape: Shape) -> Resul
             {
                 return Err("these frames are not one stack".into());
             }
+            let paths: Vec<&str> = sources.iter().map(|source| source.path).collect();
+            let finished = decode::all_finished(&paths);
+            if !finished
+                && paths
+                    .iter()
+                    .any(|path| formats::rendered::is_rendered(path))
+            {
+                return Err("RAW photos do not merge with other formats".into());
+            }
+            if finished && stack != burst::Stack::HAND_HELD {
+                return Err("this merge needs RAW photos".into());
+            }
             let mut aligned = pollster::block_on(composite::align::align(
                 gpu,
                 &sources,
@@ -344,6 +357,16 @@ pub fn align(gpu: &'static gpu::Gpu, pano: &CompositeJob, shape: Shape) -> Resul
             aligned.composition.radians_per_pixel = direct.radians_per_pixel;
             aligned.composition.projection = direct.projection;
             aligned.composition.crop = direct.crop;
+            if finished {
+                let gains = pollster::block_on(decode::average::gains_between(
+                    &paths,
+                    &aligned.composition,
+                ))
+                .ok_or("the frames could not be compared")?;
+                for (source, gain) in aligned.composition.sources.iter_mut().zip(gains) {
+                    source.gain = gain;
+                }
+            }
             aligned
         }
     };
@@ -845,7 +868,9 @@ pub(crate) fn base(
     let _pictures = composite::tile::CameraPictures::fresh();
     // Zeroed by the device, which is what a tile no photograph reaches is left as.
     let whole = colour::resident::Resident::empty(gpu, width, height);
-    let (across, down) = tile_of(spec, width, height, strip_bytes_per_pixel(wanted));
+    let paths: Vec<&str> = files.iter().map(|file| file.path).collect();
+    let finished = decode::all_finished(&paths);
+    let (across, down) = tile_of(spec, width, height, strip_bytes_per_pixel(wanted, finished));
     // The levels below, then a tile at a time. Every tile costs about the same - the same pixels of
     // the same canvas, gathered from whichever sources reach them - so a count of them is the
     // honest measure of how far through this is.
@@ -921,6 +946,14 @@ pub(crate) fn base(
     }
     if known.from_render.set == Some(stamp) {
         fits[spec.reference] = fits[spec.reference].or(known.from_raw.noise);
+    }
+    if from == composite::tile::From::Original
+        && wanted.stack().is_some()
+        && fits[spec.reference].is_none()
+        && finished
+    {
+        let measured = pollster::block_on(decode::average::noise_between(&paths, spec));
+        fits[spec.reference] = Some(measured.ok_or("the frames could not be compared")?);
     }
     let refitted: Vec<Option<fit::photo_analysis::PhotoAnalysis>> = files
         .iter()
@@ -1182,6 +1215,10 @@ pub(crate) fn base(
         // so every window of the canvas sharpens as the rendition does.
         sharpen_noise: match from {
             composite::tile::From::Camera => render::detail::SharpenNoise::NONE,
+            // As a finished picture opened alone: a stack's figure is how far its frames differ.
+            _ if formats::rendered::is_rendered(files[spec.reference].path) => {
+                render::detail::SharpenNoise::NONE
+            }
             composite::tile::From::Original => render::base::sharpen_noise(
                 composite::tile::coded_as(anchored, spec.sources[spec.reference].gain),
                 job.grade.reference_white_nits,
@@ -1526,13 +1563,14 @@ mod tests {
             &spec,
             9504,
             6336,
-            strip_bytes_per_pixel(&CompositeRecipe::Panorama(spec.clone())),
+            strip_bytes_per_pixel(&CompositeRecipe::Panorama(spec.clone()), false),
         );
-        for recipe in [
-            CompositeRecipe::PixelShift(spec.clone()),
-            CompositeRecipe::Burst(spec.clone()),
+        for (recipe, finished) in [
+            (CompositeRecipe::PixelShift(spec.clone()), false),
+            (CompositeRecipe::Burst(spec.clone()), false),
+            (CompositeRecipe::Burst(spec.clone()), true),
         ] {
-            let merged_bytes = strip_bytes_per_pixel(&recipe);
+            let merged_bytes = strip_bytes_per_pixel(&recipe, finished);
             let merged = tile_of(&spec, 9504, 6336, merged_bytes);
             assert!(merged.0 * merged.1 < ordinary.0 * ordinary.1);
             assert!((merged.0 * merged.1) as f64 * merged_bytes <= STRIP_BUDGET_BYTES);
@@ -1633,9 +1671,8 @@ mod tests {
         answer["recipe"].clone()
     }
 
-    /// A job carrying two views and asking to align answers a recipe that names both of them,
-    /// with what the align could not state beside it - a lens nothing has fitted here, since
-    /// neither view carries an analysis.
+    /// A job carrying two finished pictures and asking to align answers a recipe that names both of
+    /// them, and asks for no lens to be fitted.
     #[test]
     fn an_align_job_answers_a_recipe() {
         let paths = views("align-job");
@@ -1653,16 +1690,7 @@ mod tests {
             "{:?}",
             recipe.canvas
         );
-        // By photograph, which is how the caller named them: it has no list to index back into.
-        assert_eq!(answer["lensless"].as_array().expect("a list").len(), 1);
-        assert!(
-            paths.contains(
-                &answer["lensless"][0]
-                    .as_str()
-                    .expect("a photograph")
-                    .to_string()
-            )
-        );
+        assert!(answer["lensless"].as_array().expect("a list").is_empty());
     }
 
     /// What a client is handed is the canvas at the level it asked for, described by its own
@@ -2275,6 +2303,251 @@ mod tests {
                     .and_then(|m| m.colour.as_ref())
                     .is_none()
             );
+        }
+    }
+
+    /// `count` finished pictures of one scene, a hand's shake apart, each with its own grain of
+    /// `sigma` codes.
+    fn hand_held(name: &str, count: usize, sigma: f64) -> Vec<String> {
+        let directory = std::env::temp_dir().join(format!("bowerbird-pano-{name}"));
+        std::fs::create_dir_all(&directory).expect("a fixture directory");
+        let mut seed = 7u64;
+        let mut random = || {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (seed >> 11) as f64 / (1u64 << 53) as f64 - 0.5
+        };
+        (0..count)
+            .map(|at| {
+                let turn = match at {
+                    0 => [0.0; 3],
+                    _ => [(); 3].map(|()| random() * 0.01),
+                };
+                let clean = composite::scene::shot(composition::from_axis_angle(turn));
+                let grained: Vec<u8> = clean
+                    .iter()
+                    .map(|code| (f64::from(*code) + random() * 12f64.sqrt() * sigma) as u8)
+                    .collect();
+                composite::scene::written(&directory, &format!("held{at}.png"), &grained)
+            })
+            .collect()
+    }
+
+    /// Take best parts off finished pictures, which no lens fit ever existed for.
+    #[test]
+    fn finished_pictures_are_analysed_for_an_assembly() {
+        let paths = hand_held("assembly-finished", 3, 0.0);
+        let volume = std::env::temp_dir().join("bowerbird-finished-volume.bin");
+        let _ = std::fs::remove_file(&volume);
+        let asked = job(&paths, serde_json::json!({}), "align");
+        let answered = crate::assembly_job::analyse(
+            asked.composite.as_ref().expect("a composite"),
+            &volume.to_string_lossy(),
+        )
+        .expect("the analysis runs");
+        let answer: serde_json::Value = serde_json::from_str(&answered).expect("an answer parses");
+        assert_eq!(
+            answer["recipe"]["sources"].as_array().map(Vec::len),
+            Some(3),
+            "{answered}"
+        );
+        assert_eq!(answer["unaligned"], false);
+        assert!(volume.exists());
+    }
+
+    /// `paths` drawn as `wanted` says, coded, over the whole canvas or a window of it.
+    fn drawn(
+        paths: &[String],
+        wanted: &CompositeRecipe,
+        window: Option<units::px::Rect<units::px::Composite>>,
+    ) -> Vec<u16> {
+        sized_to(0, paths, wanted, window)
+    }
+
+    /// [`drawn`] at `size` on its long edge.
+    fn sized_to(
+        size: u32,
+        paths: &[String],
+        wanted: &CompositeRecipe,
+        window: Option<units::px::Rect<units::px::Composite>>,
+    ) -> Vec<u16> {
+        let asked = job(paths, serde_json::json!({}), "align");
+        let made = base(
+            &asked,
+            &asked.composite.as_ref().expect("a composite").sources,
+            wanted,
+            size,
+            composite::tile::From::Original,
+            window,
+            &[],
+        )
+        .expect("a render");
+        let Cutting::OnDevice(frame) = made.frame else {
+            panic!("a frame on the device")
+        };
+        pollster::block_on(frame.into_host()).expect("the frame reads back")
+    }
+
+    /// One picture on a canvas its own size.
+    fn alone() -> CompositeRecipe {
+        CompositeRecipe::Panorama(composition::Composition::of_one(
+            [composite::scene::WIDE, composite::scene::TALL],
+            composition::LensSpec::none(),
+        ))
+    }
+
+    /// How many codes `window`, at `(x, y)` and `w` across, strays from the same rectangle of `whole`,
+    /// `wide` across.
+    fn strays(whole: &[u16], wide: usize, window: &[u16], (x, y, w): (usize, usize, usize)) -> u16 {
+        window
+            .iter()
+            .enumerate()
+            .map(|(at, code)| {
+                let (px, py) = (x + at / 3 % w, y + at / 3 / w);
+                code.abs_diff(whole[(py * wide + px) * 3 + at % 3])
+            })
+            .max()
+            .expect("a window with pixels in it")
+    }
+
+    /// A source read from its own corner and one read from inside it put the same content in the same
+    /// place, or neighbouring tiles of one canvas sit a pixel apart.
+    #[test]
+    fn a_window_away_from_a_sources_corner_is_not_shifted() {
+        let paths = hand_held("window-shift", 1, 6.0);
+        // At half size too, where a region of an odd width comes back short of half of it.
+        for wide in [composite::scene::WIDE, composite::scene::WIDE / 2] {
+            let whole = sized_to(wide as u32, &paths, &alone(), None);
+            for (x, y) in [(0, 0), (0, 300), (400, 0), (400, 300), (502, 333)] {
+                let window = Some(units::px::Rect::exact(x, y, 128, 64));
+                let window = sized_to(wide as u32, &paths, &alone(), window);
+                let apart = strays(&whole, wide, &window, (x, y, 128));
+                assert!(
+                    apart <= 8,
+                    "the window at {x},{y} of {wide} is {apart} codes out"
+                );
+            }
+        }
+    }
+
+    /// Only a hand-held burst averages, and only finished pictures with each other.
+    #[test]
+    fn a_stack_finished_pictures_cannot_make_is_refused_by_what_it_needs() {
+        let refused = |paths: &[String], shape: Shape| {
+            let mut asked = job(paths, serde_json::json!({}), "align");
+            let pano = asked.composite.as_mut().expect("a composite");
+            pano.want = Want::Align { shape };
+            align(gpu::device().expect("an adapter"), pano, shape).expect_err("a refusal")
+        };
+        let paths = hand_held("refused", 2, 0.0);
+        assert_eq!(
+            refused(&paths, Shape::FocusBracket),
+            "this merge needs RAW photos"
+        );
+    }
+
+    /// A subject faint enough to pass for grain at full size stands clear of it at half, where the
+    /// grain has averaged down, and must not be let into a reduced render.
+    #[test]
+    fn a_faint_subject_leaves_no_ghost_in_a_reduced_burst() {
+        use composite::scene::{TALL, WIDE};
+        const FRAMES: usize = 6;
+        let directory = std::env::temp_dir().join("bowerbird-pano-faint-subject");
+        std::fs::create_dir_all(&directory).expect("a fixture directory");
+        let mut seed = 11u64;
+        let mut random = || {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (seed >> 11) as f64 / (1u64 << 53) as f64 - 0.5
+        };
+        let on_subject = |x: usize, y: usize| x.abs_diff(640) < 60 && y.abs_diff(400) < 60;
+        let paths: Vec<String> = (0..FRAMES)
+            .map(|at| {
+                let pixels: Vec<u8> = (0..WIDE * TALL * 3)
+                    .map(|sample| {
+                        let (x, y) = (sample / 3 % WIDE, sample / 3 / WIDE);
+                        let lit = if at > 0 && on_subject(x, y) { 6.0 } else { 0.0 };
+                        (90.0 + x as f64 * 0.06 + lit + random() * 12f64.sqrt() * 6.0) as u8
+                    })
+                    .collect();
+                composite::scene::written(&directory, &format!("faint{at}.png"), &pixels)
+            })
+            .collect();
+        let CompositeRecipe::Panorama(mut still) = alone() else {
+            unreachable!()
+        };
+        still.sources = vec![still.sources[0].clone(); FRAMES];
+
+        let (wide, tall) = (WIDE / 2, TALL / 2);
+        // How far the subject stands above the ground either side of it, which the ramp cancels in.
+        let stands = |frame: &[u16]| {
+            let mean = |left: usize| {
+                let mut sum = 0.0;
+                for y in tall / 2 - 20..tall / 2 + 20 {
+                    for x in left..left + 40 {
+                        sum += f64::from(frame[(y * wide + x) * 3 + 1]);
+                    }
+                }
+                sum / 1600.0
+            };
+            mean(wide / 2 - 20) - (mean(wide / 2 - 100) + mean(wide / 2 + 60)) / 2.0
+        };
+        let merged = sized_to(wide as u32, &paths, &CompositeRecipe::Burst(still), None);
+        let subject = sized_to(wide as u32, &paths[1..=1], &alone(), None);
+        let ghost = stands(&merged) / stands(&subject);
+        println!("{ghost:.3} of the subject left");
+        assert!(ghost.abs() < 0.15, "{ghost:.3} of the subject is left");
+    }
+
+    /// Reduce noise off finished pictures: the whole job, whose windows agree with its whole.
+    #[test]
+    fn a_burst_of_finished_pictures_loses_its_grain() {
+        let paths = hand_held("burst-finished", 6, 6.0);
+        let mut aligning = job(&paths, serde_json::json!({}), "align");
+        let pano = aligning.composite.as_mut().expect("a composite");
+        pano.want = Want::Align {
+            shape: Shape::Burst,
+        };
+        let recipe: composition::Composition =
+            serde_json::from_value(recipe_of(&aligning)).expect("a recipe parses");
+        let sources = &aligning.composite.as_ref().expect("a composite").sources;
+        let reference = sources
+            .iter()
+            .position(|source| source.photo_id == recipe.sources[recipe.reference].photo_id)
+            .expect("the reference is a source");
+
+        let burst = CompositeRecipe::Burst(recipe.clone());
+        let merged = drawn(&paths, &burst, None);
+        let grained = drawn(&paths[reference..=reference], &alone(), None);
+        let still = hand_held("burst-clean", 6, 0.0);
+        let clean = drawn(&still[reference..=reference], &alone(), None);
+        // Fine contrast against the pixel beside it, which neither render's own white can move.
+        let wide = recipe.canvas[0];
+        let off = |frame: &[u16]| {
+            let mut sum = 0.0;
+            let mut n = 0.0;
+            for y in 100..recipe.canvas[1] - 100 {
+                for x in 100..wide - 100 {
+                    let at = (y * wide + x) * 3 + 1;
+                    let step = |of: &[u16]| f64::from(of[at + 3]) - f64::from(of[at]);
+                    sum += (step(frame) - step(&clean)).powi(2);
+                    n += 1.0;
+                }
+            }
+            f64::sqrt(sum / n)
+        };
+        let left = off(&merged) / off(&grained);
+        println!("{left:.3} of the grain left");
+        assert!(left < 0.6, "{left:.3} of the grain is left");
+
+        for (x, y) in [(400, 300), (430, 342), (810, 500)] {
+            let window = units::px::Rect::exact(x, y, 256, 128);
+            let window = drawn(&paths, &burst, Some(window));
+            let apart = strays(&merged, wide, &window, (x, y, 256));
+            println!("the window at {x},{y} is {apart} codes from the whole");
+            assert!(apart <= 16, "the window at {x},{y} is {apart} codes out");
         }
     }
 

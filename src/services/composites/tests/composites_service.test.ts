@@ -667,6 +667,46 @@ describe('CompositesService.mergeBurst', () => {
     expect(recipe?.kind === 'burst' && recipe.centre).toEqual([9000, 4200]);
     expect(recipe?.kind === 'burst' && recipe.radiansPerPixel).toBe(1 / 10400);
   });
+
+  function finished(...ids: string[]): void {
+    for (const id of ids) {
+      db.query(
+        `UPDATE photos SET recipe = json_object('kind', 'file', 'path', ?) WHERE id = ?`,
+      ).run(`${id}.jpg`, id);
+    }
+  }
+
+  it('reduces the noise of finished photographs', async () => {
+    finished('photo001', 'photo002');
+    const { photoId } = await panoramas.mergeBurst(['photo001', 'photo002'], 1);
+    expect(photoPaths.getBasicById(photoId)?.recipe.kind).toBe('burst');
+  });
+
+  // The cameras' picture of a burst is its reference frame, with all of the noise.
+  it('shows the merge of a burst in a library that shows the cameras pictures', async () => {
+    db.query('UPDATE libraries SET rendition_source = ? WHERE id = ?').run('embedded', LIB);
+    finished('photo001', 'photo002');
+    const { photoId } = await panoramas.mergeBurst(['photo001', 'photo002'], 1);
+    expect(posted[1]?.targets[0]?.source).toBe('render');
+    const listed = photoListing.listByLibrary(LIB, 'added_desc', 0, 50, { includeDeleted: false });
+    const shown = withShownRendition(listed.photos, libraries, settings());
+    expect(shown.find((row) => row.id === photoId)?.shown_rendition).toBe('full');
+  });
+
+  it('refuses finished photographs where only a sensor holds what the merge reads', async () => {
+    finished('photo001', 'photo002');
+    await expect(panoramas.mergeBurst(['photo001', 'photo002'], 2)).rejects.toThrow(/needs RAW/);
+    bracket('exposureBracket', ['photo001', 'photo002']);
+    await expect(panoramas.mergeBracket(['photo001', 'photo002'])).rejects.toThrow(/needs RAW/);
+    expect(posted).toEqual([]);
+  });
+
+  it('refuses a RAW among finished photographs', async () => {
+    finished('photo001');
+    await expect(panoramas.mergeBurst(['photo001', 'photo002'], 1)).rejects.toThrow(
+      /do not merge with other formats/,
+    );
+  });
 });
 
 async function until(holds: () => boolean): Promise<void> {

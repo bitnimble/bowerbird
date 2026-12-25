@@ -834,7 +834,7 @@ pub async fn prepared(
     prepared_with(spec, request, None).await
 }
 
-/// A stack merged on the mosaic, as [`taken`] decodes its reference.
+/// A merged stack, as [`taken`] decodes its reference.
 #[derive(Clone, Copy)]
 struct Merging<'a> {
     recipe: &'a Composition,
@@ -845,7 +845,7 @@ struct Merging<'a> {
     magnified: usize,
 }
 
-/// [`prepared`] over the reference of a stack merged on the mosaic: `frames` is every frame of it,
+/// [`prepared`] over the reference of a merged stack: `frames` is every frame of it,
 /// in the recipe's order.
 pub async fn merged(
     spec: &Composition,
@@ -1042,10 +1042,15 @@ async fn taken(
     };
     let (frame, full, region_at) = match request.from {
         From::Original => {
+            let scale = decode::view::Scale::for_long_edge(photograph.raw(), wanted as u32);
+            let region = match scale {
+                decode::view::Scale::Full => region,
+                decode::view::Scale::Half => from_even(region),
+            };
             let view = decode::view::View {
                 photograph,
                 window: region,
-                scale: decode::view::Scale::for_long_edge(photograph.raw(), wanted as u32),
+                scale,
             };
             let fit = denoise::galosh::wanted(noise, request.detail);
             let frame = match merging {
@@ -1079,20 +1084,28 @@ async fn taken(
                     .await
                 }
             }
-            .ok_or_else(|| format!("{} could not be decoded", file.path))?;
+            .ok_or_else(|| match merging {
+                None => format!("{} could not be decoded", file.path),
+                Some(merging) => format!("one of {} could not be read", merging.frames.join(", ")),
+            })?;
             // **What came back, not what was asked for.** A region decode answers at the scale
             // it can rather than the one the view names - the halved path wants the region on
             // its own lattice, and a region that is not gets read whole - so a caller that
             // trusted the view describes a 2000px frame while holding a 4000px one, and the
             // gather then reads the top-left quarter of every source it touches. Measured off
-            // the frame instead, all three agree whatever the decoder decided.
-            let came_back = frame.width as f64 / region.raw().2.max(1) as f64;
-            let scaled = |value: usize| ((value as f64 * came_back).round() as usize).max(1);
+            // the frame instead, all three agree whatever the decoder decided. A whole step either
+            // way, not the two widths' ratio: half of an odd width is short of half, and over a
+            // region's distance from the corner that is whole pixels.
+            let finer = (frame.width as f64 / region.raw().2.max(1) as f64)
+                .round()
+                .max(1.0);
+            let came_back = finer / frame.reduced.max(1) as f64;
+            let scaled = |value: usize| (value as f64 * came_back).round() as usize;
             let (photo_w, photo_h) = photograph.raw();
             let (at_x, at_y) = (region.raw().0, region.raw().1);
             (
                 frame,
-                Size::exact(scaled(photo_w), scaled(photo_h)),
+                Size::exact(scaled(photo_w).max(1), scaled(photo_h).max(1)),
                 units::px::At::exact(scaled(at_x), scaled(at_y)),
             )
         }
@@ -1165,7 +1178,8 @@ async fn taken(
                 render::base::Defringe::Measure,
                 render::base::Defringe::Take,
             ),
-        noise,
+        // A finished stack's is how far its frames differ, which says nothing of one picture's grain.
+        noise.filter(|_| !formats::rendered::is_rendered(file.path)),
         frame.matrix,
     )
     .await
@@ -1207,6 +1221,17 @@ async fn taken(
         wb_gains: frame.wb_gains,
         defocus: took_off,
     }))
+}
+
+/// `region` widened to start on an even pixel each way, where a decode at half size has a pixel.
+fn from_even(region: Rect<units::px::Photograph>) -> Rect<units::px::Photograph> {
+    let (left, top, width, height) = region.raw();
+    Rect::exact(
+        left - left % 2,
+        top - top % 2,
+        width + left % 2,
+        height + top % 2,
+    )
 }
 
 /// The levels a source of `gain` is coded against, where the composite's are `anchored`.

@@ -282,6 +282,14 @@ export class MarksStore {
     return this.selectedLoadedRows[0]?.bracket_kind ?? null;
   }
 
+  /** What the loaded part of the selection was shot as, which decides the merges it can take. */
+  @computed get selectedFormats(): 'raw' | 'finished' | 'mixed' {
+    const photos = this.selectedLoadedPhotos;
+    const finished = photos.filter((photo) => photo.is_raw === false).length;
+    if (finished === 0) return 'raw';
+    return finished === photos.length ? 'finished' : 'mixed';
+  }
+
   @computed get mergeCandidate(): MergeCandidate {
     // In photographs, not in rows: a merge is of frames, and one selected stack tile is as many of
     // them as the stack holds.
