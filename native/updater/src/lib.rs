@@ -118,12 +118,7 @@ pub fn main(args: impl IntoIterator<Item = OsString>) -> i32 {
 ///
 /// Whatever happens, the reader is left with an app running: a swap that fails is undone and
 /// the old version started, and a new version that dies on startup is swapped back out.
-fn update(
-    plan: &Plan,
-    wait: u32,
-    relaunch: &[OsString],
-    infancy: Duration,
-) -> Result<(), String> {
+fn update(plan: &Plan, wait: u32, relaunch: &[OsString], infancy: Duration) -> Result<(), String> {
     wait_for_exit(wait, WAIT_FOR_APP)?;
 
     if let Err(why) = in_phase(plan, Phase::Swap) {
