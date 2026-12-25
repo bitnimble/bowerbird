@@ -161,6 +161,14 @@ function patchProject(app: string): void {
     if (!applicationId.test(gradle)) throw new Error(`${gradlePath} has no \`applicationId\``);
     gradle = gradle.replace(applicationId, (line) => `${line}${suffix}`);
   }
+  // What lets `adb shell run-as` read a dev build's logs, and Chrome inspect its page.
+  const debuggable = '            isDebuggable = true // --dev\n';
+  gradle = gradle.replace(debuggable, '');
+  if (dev) {
+    const release = '        getByName("release") {\n';
+    if (!gradle.includes(release)) throw new Error(`${gradlePath} has no release build to patch`);
+    gradle = gradle.replace(release, `${release}${debuggable}`);
+  }
   writeFileSync(gradlePath, gradle);
 
   const label = dev ? 'Bowerbird dev' : 'Bowerbird';
