@@ -95,8 +95,9 @@ import { SettingsApi } from './api/settings/settings_api';
 import { UpdatesApi } from './api/updates/updates_api';
 import { PrinterProfilesApi } from './api/printer_profiles/printer_profiles_api';
 import { ModelsApi } from './api/models/models_api';
-import { modelsDir, originalPathOf, printerProfilesDir } from './utils/paths';
+import { modelsDir, originalPathOf, printerProfilesDir, serverLogPath } from './utils/paths';
 import { UpdateService } from './services/updates/update_service';
+import { UpgradeScreen } from './services/upgrade_screen/upgrade_screen';
 import { REFLECTION_MODEL } from './schemas/models';
 import { ModelsService } from './services/models/models_service';
 import {
@@ -149,7 +150,8 @@ try {
 // four of them together. Loaded once here, theirs is a refcount bump.
 shim();
 
-const db = createDatabase(config.dbPath);
+const upgradeScreen = new UpgradeScreen(config.port, config.host, serverLogPath(config.dbPath));
+const db = createDatabase(config.dbPath, () => upgradeScreen.show());
 
 const settingsRepo = new SettingsRepository(db);
 const activity = new LibraryActivity();
@@ -876,6 +878,8 @@ applyErrorHandler(app);
 // socket closed rather than an error, so this looks like a crash rather than a
 // timeout. 255 is Bun's maximum.
 const IDLE_TIMEOUT_SECONDS = 255;
+
+await upgradeScreen.close();
 
 // Served explicitly rather than by default export, because with the default
 // port of 0 the assigned port is only knowable from the started server.

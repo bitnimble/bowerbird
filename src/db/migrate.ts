@@ -153,8 +153,10 @@ function linkPhotos(db: Database): void {
       ...RENDERED_FORMATS,
     );
   }
+  // CROSS JOIN holds the RAW outermost: the planner otherwise reads every photo in the library per
+  // camera file, which on a phone outlasts the shell's wait for the server, on every launch.
   db.exec(`INSERT OR IGNORE INTO photo_links (library_id, raw_id, camera_file_id)
-    SELECT raw.library_id, raw.id, file.id FROM photos raw, photos file
+    SELECT raw.library_id, raw.id, file.id FROM photos raw CROSS JOIN photos file
      WHERE ${linkedPair('raw', 'file', 'file')}`);
   reconcileLinks(db);
 }
@@ -189,7 +191,7 @@ function rehashFromStat(db: Database): void {
  * keys still enforced, and every cascading child goes with it. The order below is the one that
  * works, and it is three lines.
  */
-function applyMigrations(db: Database): void {
+function applyMigrations(db: Database, onUpgrade?: () => void): void {
   db.exec(`CREATE TABLE IF NOT EXISTS __drizzle_migrations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     hash TEXT NOT NULL,
@@ -202,6 +204,7 @@ function applyMigrations(db: Database): void {
   );
   const owed = journal().filter((entry) => !applied.has(entry.tag));
   if (owed.length === 0) return;
+  if (applied.size > 0) onUpgrade?.();
 
   // Restored rather than turned on afterwards: whether keys are enforced is the connection's
   // business, and `createDatabase` is what decides it. A migration that left them on would enforce
@@ -229,8 +232,9 @@ function applyMigrations(db: Database): void {
   }
 }
 
-export function runMigrations(db: Database): void {
-  applyMigrations(db);
+/** @param onUpgrade called before an existing catalogue is migrated, and not for a new one. */
+export function runMigrations(db: Database, onUpgrade?: () => void): void {
+  applyMigrations(db, onUpgrade);
   db.exec(EXPRESSION_INDEXES);
   // After the migrations, always: a rebuilt table comes back without the triggers it had.
   db.exec(triggers());

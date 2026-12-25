@@ -38,6 +38,22 @@ function beforePhotoLinks(db: Database): void {
 }
 
 describe('opening a catalogue', () => {
+  it('announces an upgrade of an existing catalogue, and neither a new nor a current one', () => {
+    const db = new Database(':memory:');
+    let announced = 0;
+    const announce = (): void => {
+      announced += 1;
+    };
+    runMigrations(db, announce);
+    runMigrations(db, announce);
+    expect(announced).toBe(0);
+
+    db.exec("DELETE FROM __drizzle_migrations WHERE hash = '0023_drop_render_settings'");
+    runMigrations(db, announce);
+    expect(announced).toBe(1);
+    db.close();
+  });
+
   it('makes a dialling device that transferred by hand thumbnails only', () => {
     const db = new Database(':memory:');
     runMigrations(db);
@@ -314,6 +330,35 @@ describe('opening a catalogue', () => {
     ]);
     expect(db.query("SELECT photo_id FROM photo_labels WHERE photo_id = 'raw'").all()).toEqual([
       { photo_id: 'raw' },
+    ]);
+    db.close();
+  });
+
+  it('pairs photos by a seek on the capture second, not a read of the library per photo', () => {
+    const db = new Database(':memory:');
+    runMigrations(db);
+    beforePhotoLinks(db);
+    db.query('INSERT INTO libraries (id, root_path, name) VALUES (?, ?, ?)').run('lib', '/l', 'L');
+    db.exec(
+      `INSERT INTO photos (id, library_id, recipe, format, width, height, date_added)
+         VALUES ('jpeg', 'lib', json_object('kind', 'file', 'path', 'a.JPG'), 'jpeg', 1, 1, '2026-01-01')`,
+    );
+    const linking: string[] = [];
+    const exec = db.exec.bind(db);
+    db.exec = (sql) => {
+      if (sql.startsWith('INSERT OR IGNORE INTO photo_links')) linking.push(sql);
+      exec(sql);
+    };
+
+    runMigrations(db);
+
+    expect(linking).toHaveLength(1);
+    const plan = (db.query(`EXPLAIN QUERY PLAN ${linking[0]}`).all() as { detail: string }[]).map(
+      (row) => row.detail,
+    );
+    expect(plan.filter((step) => /^(SCAN|SEARCH) (raw|file)\b/.test(step))).toEqual([
+      'SCAN raw',
+      expect.stringMatching(/^SEARCH file .*date_taken=\?/),
     ]);
     db.close();
   });

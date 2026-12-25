@@ -19,6 +19,13 @@ All entity IDs are stored as TEXT (§3).
 `connection.ts` sets `PRAGMA foreign_keys = ON` on every connection; enforcement is
 connection-local. The acyclic schema permits migrations in dependency order.
 
+A migration holds the main thread's event loop, so `UpgradeScreen` answers the server's port from
+a worker while an existing catalogue is upgraded: every request gets a 503 carrying a page that
+says so and opens the app once the server answers, except an event stream, which gets a 200 that
+ends, as an `EventSource` never retries any other status. An upgrade over within half a second shows
+nothing. Answering is also what keeps the shell, which gives up on a silent server after a minute,
+from killing a long upgrade and starting it again on the next launch.
+
 ### 4.1 `libraries` table
 
 ```sql

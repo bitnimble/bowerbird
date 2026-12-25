@@ -61,6 +61,7 @@ const ENTRIES = [
   join(ROOT, 'src', 'services', 'processing', 'workers', 'prepare_worker.ts'),
   join(ROOT, 'src', 'services', 'processing', 'rawshim', 'rawshim_command_worker.ts'),
   join(ROOT, 'src', 'services', 'maintenance', 'backup_worker.ts'),
+  join(ROOT, 'src', 'services', 'upgrade_screen', 'upgrade_screen_worker.ts'),
 ];
 
 function flag(name: string): string | undefined {

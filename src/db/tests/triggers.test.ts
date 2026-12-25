@@ -184,7 +184,7 @@ describe('photoLinkTriggers', () => {
         )
         .all() as { detail: string }[]
     ).map((row) => row.detail);
-    expect(plan.some((step) => /SCAN jpeg\b/.test(step))).toBe(false);
+    expect(plan).toContainEqual(expect.stringMatching(/^SEARCH jpeg .*date_taken=\?/));
   });
 });
 

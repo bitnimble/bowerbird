@@ -134,7 +134,7 @@ function refuseToReplaceAMissingCatalogue(dbPath: string): void {
 // relies on, and applies migrations. FK enforcement is off by default and must be
 // set per connection (DESIGN §4). WAL + a busy timeout let concurrent per-library
 // syncs read while writes serialize.
-export function createDatabase(dbPath: string): Database {
+export function createDatabase(dbPath: string, onUpgrade?: () => void): Database {
   refuseToReplaceAMissingCatalogue(dbPath);
   if (dbPath !== ':memory:') refuseAMismatchedWal(dbPath);
   const db = new Database(dbPath);
@@ -152,6 +152,6 @@ export function createDatabase(dbPath: string): Database {
   // Four times the autocheckpoint threshold at this build's page size, so ordinary
   // load never reaches it. Per connection rather than a property of the database.
   db.exec('PRAGMA journal_size_limit = 16777216;');
-  runMigrations(db);
+  runMigrations(db, onUpgrade);
   return db;
 }

@@ -424,8 +424,8 @@ fn watch_for_update(app: tauri::AppHandle<crate::Runtime>, stderr_log: Option<Pa
 /// Waits for the port to accept a connection.
 ///
 /// A TCP connect rather than a request, because that is the whole of what is being
-/// asked here - the server binds its port once it is ready to answer, and a client
-/// would drag `reqwest`'s blocking feature (and a second Tokio runtime) into a
+/// asked here - the server binds its port once it is ready to answer, or to show that it
+/// is upgrading the catalogue (`UpgradeScreen`), and a client would drag `reqwest`'s blocking feature (and a second Tokio runtime) into a
 /// startup path that needs neither.
 fn wait_until_answering(origin: &str, stderr_log: Option<&Path>) -> Result<(), String> {
     let address = origin.trim_start_matches("http://").to_string();
