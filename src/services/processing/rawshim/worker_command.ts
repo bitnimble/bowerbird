@@ -1,3 +1,4 @@
+import { statfsSync } from 'node:fs';
 import { readPhotoAnalysis } from '../analysis/photo_analysis_store';
 import type { CompositeWant, Job, JobTarget } from '../../../schemas/jobs';
 import type {
@@ -104,6 +105,8 @@ export function toCompositeCommand(job: CompositeJob): Job {
     grade: job.grade,
     targets: job.targets.map(toTarget),
     progressId: job.progressId,
+    scratchDir: job.dataPath,
+    scratchBytes: spareBytes(job.dataPath),
     composite: {
       ...wantOf(job),
       sources: job.sources.map((source) => ({
@@ -114,6 +117,16 @@ export function toCompositeCommand(job: CompositeJob): Job {
       })),
     },
   };
+}
+
+/** Half of what is free where `dir` is, since the catalogue is usually on the same disk. */
+function spareBytes(dir: string): number | undefined {
+  try {
+    const { bavail, bsize } = statfsSync(dir);
+    return Math.floor((bavail * bsize) / 2);
+  } catch {
+    return undefined;
+  }
 }
 
 function wantOf(job: CompositeJob): CompositeWant {

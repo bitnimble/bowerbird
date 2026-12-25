@@ -10,6 +10,7 @@
 //! re-prepares a photograph a band at a time, a loupe asks for tile after tile of one open, and a
 //! rendition job asks for every size in turn. Each of those is this pass over a rectangle.
 
+use crate::scratch::Plane;
 use formats::gain_map::{GainMap, Reconstruction};
 use gpu::dispatch::Whole;
 use units::px::{At, Photograph, Rect, Size};
@@ -74,6 +75,8 @@ enum Raster {
     Float(gpu::Buffer),
     HostCodes(Vec<u16>),
     HostFloat(Vec<f32>),
+    /// Codes in a scratch file, a byte each where the picture's depth fits one.
+    DiskCodes(Plane),
 }
 
 const DEVICE_RASTER_BYTES: u64 = 1 << 30;
@@ -127,31 +130,38 @@ impl Samples {
     }
 
     /// The raster's `rect` where a dispatch can bind it, and the rectangle the binding holds: all of
-    /// it for a raster on the device, `rect` alone for one on the host.
+    /// it for a raster on the device, `rect` alone for one anywhere else.
     fn strip(
         &self,
         gpu: &'static gpu::Gpu,
         rect: formats::orientation::Tile,
-    ) -> (gpu::Buffer, formats::orientation::Tile) {
+    ) -> std::io::Result<(gpu::Buffer, formats::orientation::Tile)> {
         let whole = formats::orientation::Tile {
             left: 0,
             top: 0,
             width: self.width,
             height: self.height,
         };
-        match &self.raster {
+        let uploaded = |rows: &[u16]| {
+            let strip = colour::resident::Resident::upload(gpu, rows, rect.width, rect.height);
+            (strip.buffer().clone(), rect)
+        };
+        Ok(match &self.raster {
             Raster::Codes(codes) => (codes.buffer().clone(), whole),
             Raster::Float(buffer) => (buffer.clone(), whole),
-            Raster::HostCodes(codes) => {
-                let rows = Samples::rows_of(codes, self.width, rect);
-                let strip = colour::resident::Resident::upload(gpu, &rows, rect.width, rect.height);
-                (strip.buffer().clone(), rect)
-            }
+            Raster::HostCodes(codes) => uploaded(&Samples::rows_of(codes, self.width, rect)),
             Raster::HostFloat(samples) => (
                 float_buffer(gpu, &Samples::rows_of(samples, self.width, rect)),
                 rect,
             ),
-        }
+            Raster::DiskCodes(plane) => {
+                let tile = (rect.left, rect.top, rect.width, rect.height);
+                uploaded(&match plane.pixel_bytes() {
+                    BYTE_CODES => plane.read::<u8>(tile)?.into_iter().map(u16::from).collect(),
+                    _ => plane.read::<u16>(tile)?,
+                })
+            }
+        })
     }
 
     fn rows_of<T: Copy>(samples: &[T], width: usize, rect: formats::orientation::Tile) -> Vec<T> {
@@ -161,6 +171,17 @@ impl Samples {
             out.extend_from_slice(&samples[at..at + rect.width * 3]);
         }
         out
+    }
+}
+
+/// A pixel of [`Raster::DiskCodes`] in bytes, at a depth of 8 bits or fewer and above it.
+pub(crate) const BYTE_CODES: usize = 3;
+pub(crate) const WORD_CODES: usize = 6;
+
+fn disk_pixel_bytes(coding: &colour::transfer::Coding) -> usize {
+    match coding.depth <= 8 {
+        true => BYTE_CODES,
+        false => WORD_CODES,
     }
 }
 
@@ -206,6 +227,51 @@ impl Picture {
             &coding.table(),
             upright,
             gain,
+        ))
+    }
+
+    /// The same, for codes kept in a scratch file under `dir` rather than in memory.
+    pub(crate) fn on_disk(
+        gpu: &'static gpu::Gpu,
+        read: formats::rendered::Read,
+        dir: &std::path::Path,
+    ) -> std::io::Result<Picture> {
+        const ROWS: usize = 64;
+        let (width, height) = (read.width, read.height);
+        if width == 0 || height == 0 || read.codes.len() < width * height * 3 {
+            return Err(std::io::ErrorKind::InvalidData.into());
+        }
+        let pixel_bytes = disk_pixel_bytes(&read.coding);
+        let mut plane = Plane::on_disk(dir, width, pixel_bytes)?;
+        for (at, rows) in read.codes[..width * height * 3]
+            .chunks(ROWS * width * 3)
+            .enumerate()
+        {
+            let tile = (0, at * ROWS, width, rows.len() / (width * 3));
+            match pixel_bytes {
+                BYTE_CODES => {
+                    let narrow: Vec<u8> = rows.iter().map(|code| *code as u8).collect();
+                    plane.write(tile, &narrow)?;
+                }
+                _ => plane.write(tile, rows)?,
+            }
+        }
+        let samples = Samples {
+            raster: Raster::DiskCodes(plane),
+            width,
+            height,
+            float: None,
+        };
+        let whole = Rect::exact(0, 0, width, height);
+        let table = read.coding.table();
+        Ok(Picture::built(
+            gpu,
+            samples,
+            whole,
+            read.coding,
+            &table,
+            read.turn,
+            read.gain,
         ))
     }
 
@@ -269,17 +335,17 @@ impl Picture {
         upright: rawler::decoders::Orientation,
         gain: Option<GainMap>,
     ) -> Picture {
-        let terms = gain.filter(GainMap::does_anything);
+        let mut terms = gain.filter(GainMap::does_anything);
         // One word either way, because a binding may not be empty and the kernel's `gain_width`
         // is what says whether it is read at all.
-        let (gain_size, map) = match &terms {
-            Some(map) => ((map.width, map.height), map.samples.as_slice()),
-            None => ((0, 0), [0u16, 0].as_slice()),
+        let (gain_size, map) = match &mut terms {
+            Some(map) => ((map.width, map.height), std::mem::take(&mut map.samples)),
+            None => ((0, 0), vec![0u16, 0]),
         };
         Picture {
             samples,
             table: float_storage(gpu, table),
-            gain: packed_storage(gpu, map),
+            gain: packed_storage(gpu, &map),
             gain_size,
             terms,
             stored: crop.size,
@@ -373,7 +439,7 @@ impl Picture {
                 top: origin_y + read.top,
                 ..read
             };
-            let (strip, held) = self.samples.strip(gpu, read);
+            let (strip, held) = self.samples.strip(gpu, read).ok()?;
             // Whole words: a band starts on an even row, so its first sample is too.
             let words = (top * out_w * 3 / 2, ((top + rows) * out_w * 3).div_ceil(2));
 
@@ -433,8 +499,8 @@ impl Picture {
         Some(out)
     }
 
-    /// Output rows a dispatch writes: all of them for a raster on the device, and for one on the
-    /// host as many as read `strip_bytes` of it, or what the adapter binds if that is less. Even,
+    /// Output rows a dispatch writes: all of them for a raster on the device, and for one anywhere
+    /// else as many as read `strip_bytes` of it, or what the adapter binds if that is less. Even,
     /// so every band starts on a whole word.
     fn band_rows(&self, gpu: &gpu::Gpu, out_w: usize, out_h: usize, step: usize) -> usize {
         if let Raster::Codes(_) | Raster::Float(_) = self.samples.raster {
@@ -740,7 +806,8 @@ mod tests {
             O::HorizontalFlip,
         ] {
             for scale in [crate::view::Scale::Full, crate::view::Scale::Half] {
-                let read = |host: bool| {
+                let bands = width * 3 * 2 * 4;
+                let read = |raster: Option<Raster>| {
                     let mut picture = Picture::camera(
                         gpu,
                         codes.clone(),
@@ -751,10 +818,10 @@ mod tests {
                         &coding.table(),
                         upright,
                     );
-                    if host {
-                        picture.samples.raster = Raster::HostCodes(codes.clone());
+                    if let Some(raster) = raster {
+                        picture.samples.raster = raster;
                         // A row or two of the raster a band, so every band boundary is exercised.
-                        picture.strip_bytes = width * 3 * 2 * 4;
+                        picture.strip_bytes = bands;
                     }
                     let window = Rect {
                         at: At::ORIGIN,
@@ -765,7 +832,25 @@ mod tests {
                         .expect("the pass runs");
                     pollster::block_on(frame.into_host()).expect("the frame reads back")
                 };
-                assert_eq!(read(true), read(false), "{upright:?} at {scale:?}");
+                let on_disk = |depth: u32| {
+                    let read = formats::rendered::Read {
+                        codes: codes.clone(),
+                        width,
+                        height,
+                        coding: Coding::of(Primaries::REC709, Curve::Srgb, depth),
+                        turn: upright,
+                        gain: None,
+                        exif: None,
+                    };
+                    Picture::on_disk(gpu, read, &std::env::temp_dir())
+                        .expect("a scratch file")
+                        .samples
+                        .raster
+                };
+                let whole = read(None);
+                assert_eq!(read(Some(Raster::HostCodes(codes.clone()))), whole);
+                assert_eq!(read(Some(on_disk(8))), whole, "{upright:?} at {scale:?}");
+                assert_eq!(read(Some(on_disk(10))), whole, "{upright:?} at {scale:?}");
             }
         }
     }

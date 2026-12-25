@@ -75,6 +75,15 @@ pub fn holding(read: Read) -> Result<Held, String> {
     })
 }
 
+/// The same, its samples in a scratch file under `dir` until this is dropped.
+pub(crate) fn holding_on_disk(read: Read, dir: &std::path::Path) -> std::io::Result<Held> {
+    let gpu = gpu::device().ok_or(std::io::ErrorKind::Unsupported)?;
+    Ok(Held {
+        picture: crate::linearise::Picture::on_disk(gpu, read, dir)?,
+        camera: None,
+    })
+}
+
 /// An AVIF the page decoded itself: `avif` for what the container says around the pixels, and the
 /// planes its `ImageDecoder` handed back.
 ///
@@ -129,51 +138,51 @@ impl Held {
         let resident = self
             .picture
             .window(gpu, crate::linearise::device(gpu), window, scale)?;
-        Some(crate::frame::Frame {
-            width: resident.width,
-            height: resident.height,
-            pixels: crate::frame::Pixels::Resident(resident),
-            // **Reported, and it has to be.** What every reader of this field does with it is
-            // scale a blur sigma back to the photograph's own pixels, and that pair is kept
-            // beside the photograph and reused by every later rendition - so a frame that halved
-            // and did not say would have its sigma stored at twice the width it was measured at,
-            // and the next render at full size would sharpen through it.
-            // A finished picture has no mosaic, so this is the resample's own factor rather than a
-            // pattern's: the scale asked for and nothing to do with 2x2 sites.
-            reduced: match scale == crate::view::Scale::Half {
-                true => 2,
-                false => 1,
-            },
-            as_shot: self
-                .camera
-                .as_ref()
-                .map_or(Some(colour::white_balance::RENDERED_WHITE), |camera| {
-                    camera.as_shot
-                }),
-            noise: None,
-            noise_left: 1.0,
-            dust: None,
-            // RCD did not run, so there is no reconstruction matrix for the defringe to propagate
-            // its channel correlations through; it falls back to its own estimate.
-            matrix: None,
-            // One, which is what the field means for a frame whose white balance was applied by
-            // somebody else's camera: all three channels clip at full scale together. A linear
-            // DNG's balance is the table's, so its channels keep a RAW's separate ceilings.
-            neutral_ceiling: self
-                .camera
-                .as_ref()
-                .map_or(1.0, |camera| crate::raw::neutral_ceiling_of(camera.ceiling)),
-            wb_gains: self
-                .camera
-                .as_ref()
-                .map_or([1.0; 3], |camera| camera.ceiling),
-            // A finished picture states its white at full scale; a linear DNG's is a quantile of
-            // its scene, as a RAW's is.
-            stated_white: match self.camera {
-                Some(_) => None,
-                None => Some(units::light::Light::measured(colour::transfer::FULL_SCALE)),
-            },
-        })
+        Some(frame_of(self.camera.as_ref(), resident, scale))
     }
 }
 
+/// `resident` as the frame a finished picture decodes to, or a linear DNG's where it has a `camera`.
+pub(crate) fn frame_of(
+    camera: Option<&Camera>,
+    resident: colour::resident::Resident,
+    scale: crate::view::Scale,
+) -> crate::frame::Frame {
+    crate::frame::Frame {
+        width: resident.width,
+        height: resident.height,
+        pixels: crate::frame::Pixels::Resident(resident),
+        // **Reported, and it has to be.** What every reader of this field does with it is
+        // scale a blur sigma back to the photograph's own pixels, and that pair is kept
+        // beside the photograph and reused by every later rendition - so a frame that halved
+        // and did not say would have its sigma stored at twice the width it was measured at,
+        // and the next render at full size would sharpen through it.
+        // A finished picture has no mosaic, so this is the resample's own factor rather than a
+        // pattern's: the scale asked for and nothing to do with 2x2 sites.
+        reduced: match scale == crate::view::Scale::Half {
+            true => 2,
+            false => 1,
+        },
+        as_shot: camera.map_or(Some(colour::white_balance::RENDERED_WHITE), |camera| {
+            camera.as_shot
+        }),
+        noise: None,
+        noise_left: 1.0,
+        dust: None,
+        // RCD did not run, so there is no reconstruction matrix for the defringe to propagate
+        // its channel correlations through; it falls back to its own estimate.
+        matrix: None,
+        // One, which is what the field means for a frame whose white balance was applied by
+        // somebody else's camera: all three channels clip at full scale together. A linear
+        // DNG's balance is the table's, so its channels keep a RAW's separate ceilings.
+        neutral_ceiling: camera
+            .map_or(1.0, |camera| crate::raw::neutral_ceiling_of(camera.ceiling)),
+        wb_gains: camera.map_or([1.0; 3], |camera| camera.ceiling),
+        // A finished picture states its white at full scale; a linear DNG's is a quantile of
+        // its scene, as a RAW's is.
+        stated_white: match camera {
+            Some(_) => None,
+            None => Some(units::light::Light::measured(colour::transfer::FULL_SCALE)),
+        },
+    }
+}

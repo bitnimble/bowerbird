@@ -101,20 +101,25 @@ void average_luma(uint3 gid : SV_DispatchThreadID)
         dot(LUMA, frame_at(int(gid.x), int(gid.y)));
 }
 
-[shader("compute")]
-[numthreads(8, 8, 1)]
-void average_warp(uint3 gid : SV_DispatchThreadID)
+FieldGrid field_grid()
 {
-    if (gid.x >= params.width || gid.y >= params.height) { return; }
     FieldGrid grid;
     grid.left = params.grid_left;
     grid.top = params.grid_top;
     grid.width = params.grid_width;
     grid.height = params.grid_height;
     grid.tile = params.tile;
+    return grid;
+}
+
+[shader("compute")]
+[numthreads(8, 8, 1)]
+void average_warp(uint3 gid : SV_DispatchThreadID)
+{
+    if (gid.x >= params.width || gid.y >= params.height) { return; }
     let x = float(params.reference_left) + float(gid.x);
     let y = float(params.reference_top) + float(gid.y);
-    let moved = displaced(placement, grid, x, y);
+    let moved = displaced(placement, field_grid(), x, y);
     let qx = x + moved.x - float(params.frame_left);
     let qy = y + moved.y - float(params.frame_top);
     let at = wide_at<Drawn>(gid.x, gid.y, measured<Drawn>(params.width)) * 3;
@@ -139,6 +144,85 @@ void average_warp(uint3 gid : SV_DispatchThreadID)
     warped[at + 2] = params.gain * sum.z;
 }
 
+// How far between the frame's pixels `at` was read, up to half of one either way.
+float2 phase_at(uint2 at)
+{
+    let x = float(params.reference_left) + float(at.x);
+    let y = float(params.reference_top) + float(at.y);
+    let moved = displaced(placement, field_grid(), x, y);
+    return moved - round(moved);
+}
+
+// The window's rows and the one below it.
+static const int ROWS = WINDOW_SIDE + 1;
+
+// The squared steps between a window's neighbours, summed.
+float detail_of(float lumas[ROWS][WINDOW_SIDE])
+{
+    float detail = 0.0;
+    for (int row = 0; row < WINDOW_SIDE; row++) {
+        for (int column = 0; column < WINDOW_SIDE; column++) {
+            let below = lumas[row + 1][column] - lumas[row][column];
+            detail += below * below;
+            if (column == 0) { continue; }
+            let across = lumas[row][column] - lumas[row][column - 1];
+            detail += across * across;
+        }
+    }
+    return detail;
+}
+
+static const int REACH = 2;
+static const int TAPS = 2 * REACH + 1;
+
+float[TAPS] taps_at(float phase)
+{
+    let w = cubic_weights(phase < 0.0 ? phase + 1.0 : phase);
+    float before[TAPS] = { w.x, w.y, w.z, w.w, 0.0 };
+    float after[TAPS] = { 0.0, w.x, w.y, w.z, w.w };
+    if (phase < 0.0) { return before; }
+    return after;
+}
+
+// The reference's detail once resampled as the frame was. Reading between pixels smooths grain and
+// texture alike, and against the untouched reference that is a frame having lost its detail: patches
+// of noise stay wherever frames land half a pixel off. Both ways, so the window stays centred.
+float detail_resampled(int2 at, float2 phase)
+{
+    float lumas[ROWS + 2 * REACH][WINDOW_SIDE + 2 * REACH];
+    for (int row = 0; row < ROWS + 2 * REACH; row++) {
+        for (int column = 0; column < WINDOW_SIDE + 2 * REACH; column++) {
+            lumas[row][column] =
+                dot(LUMA, reference_at(at.x + column - WINDOW - REACH, at.y + row - WINDOW - REACH));
+        }
+    }
+    float detail = 0.0;
+    for (int way = -1; way <= 1; way += 2) {
+        let across = taps_at(float(way) * phase.x);
+        let down = taps_at(float(way) * phase.y);
+        float rows[ROWS + 2 * REACH][WINDOW_SIDE];
+        for (int row = 0; row < ROWS + 2 * REACH; row++) {
+            for (int column = 0; column < WINDOW_SIDE; column++) {
+                rows[row][column] = 0.0;
+                for (int tap = 0; tap < TAPS; tap++) {
+                    rows[row][column] += across[tap] * lumas[row][column + tap];
+                }
+            }
+        }
+        float resampled[ROWS][WINDOW_SIDE];
+        for (int row = 0; row < ROWS; row++) {
+            for (int column = 0; column < WINDOW_SIDE; column++) {
+                resampled[row][column] = 0.0;
+                for (int tap = 0; tap < TAPS; tap++) {
+                    resampled[row][column] += down[tap] * rows[row + tap][column];
+                }
+            }
+        }
+        detail += 0.5 * detail_of(resampled);
+    }
+    return detail;
+}
+
 [shader("compute")]
 [numthreads(8, 8, 1)]
 void average_trust(uint3 gid : SV_DispatchThreadID)
@@ -148,45 +232,32 @@ void average_trust(uint3 gid : SV_DispatchThreadID)
     float3 ours = float3(0.0);
     float3 ours_squared = float3(0.0);
     float3 theirs = float3(0.0);
-    float our_detail = 0.0;
-    float their_detail = 0.0;
-    for (int j = -WINDOW; j <= WINDOW; j++) {
-        float our_left = 0.0;
-        float their_left = 0.0;
-        for (int i = -WINDOW; i <= WINDOW; i++) {
-            let x = int(gid.x) + i;
-            let y = int(gid.y) + j;
-            let r = reference_at(x, y);
+    float their_lumas[ROWS][WINDOW_SIDE];
+    for (int row = 0; row < ROWS; row++) {
+        for (int column = 0; column < WINDOW_SIDE; column++) {
+            let x = int(gid.x) + column - WINDOW;
+            let y = int(gid.y) + row - WINDOW;
             let f = warped_at(x, y);
             if (!usable(f.x)) {
                 trust[here] = 0.0;
                 return;
             }
+            their_lumas[row][column] = dot(LUMA, f);
+            if (row == WINDOW_SIDE) { continue; }
+            let r = reference_at(x, y);
             ours += r;
             ours_squared += r * r;
             theirs += f;
-            let our_luma = dot(LUMA, r);
-            let their_luma = dot(LUMA, f);
-            if (i > -WINDOW) {
-                our_detail += (our_luma - our_left) * (our_luma - our_left);
-                their_detail += (their_luma - their_left) * (their_luma - their_left);
-            }
-            let our_below = our_luma - dot(LUMA, reference_at(x, y + 1));
-            let their_next = warped_at(x, y + 1);
-            let their_below = usable(their_next.x) ? their_luma - dot(LUMA, their_next) : our_below;
-            our_detail += our_below * our_below;
-            their_detail += their_below * their_below;
-            our_left = our_luma;
-            their_left = their_luma;
         }
     }
+    let their_detail = detail_of(their_lumas);
+    let our_detail = detail_resampled(int2(gid.xy), phase_at(gid.xy));
     let mean = ours / WINDOW_PIXELS;
     let texture = max(ours_squared / WINDOW_PIXELS - mean * mean, float3(0.0));
     let apart = theirs / WINDOW_PIXELS - mean;
     let spread = params.alpha * max(mean, float3(0.0)) + params.sigma_sq + ALIASING * texture + 1e-12;
     let strays = apart * apart / spread;
     let agrees = 1.0 - smoothstep(MOVED_FROM, MOVED_AT, sqrt(max(strays.x, max(strays.y, strays.z))));
-    // Resampling between pixels smooths grain, which would read as a frame's lost detail.
     let grain = dot(LUMA, params.alpha * max(mean, float3(0.0)) + params.sigma_sq) * GRAIN_DETAIL;
     let detail = our_detail - grain;
     let kept = detail > 0.0 ? saturate(their_detail / (detail * SHARP_ENOUGH)) : 1.0;

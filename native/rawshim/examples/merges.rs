@@ -77,7 +77,9 @@ fn main() {
 
     let mut merged = rendition(&frames[reference], &format!("{out}/merged.avif"));
     merged["composite"] = json!({ "sources": sources, "want": "render", "recipe": recipe });
+    let started = std::time::Instant::now();
     rawshim::job::run(&job(merged)).expect("the merge");
+    eprintln!("merged in {:.1}s", started.elapsed().as_secs_f64());
     rawshim::job::run(&job(rendition(
         &frames[reference],
         &format!("{out}/reference.avif"),

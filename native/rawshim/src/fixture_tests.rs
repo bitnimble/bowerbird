@@ -227,6 +227,8 @@ fn tile_job(
         half_size: false,
         header: false,
         composite: None,
+        scratch_dir: None,
+        scratch_bytes: None,
         tile,
         noise_fit: None,
         levels,

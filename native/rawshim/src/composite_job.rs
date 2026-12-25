@@ -160,12 +160,12 @@ const STRIP_BUDGET_BYTES: f64 = 512.0 * 1024.0 * 1024.0;
 /// costs is its own pixels however many photographs reach it.
 const STRIP_BYTES_PER_PIXEL: f64 = 10.0 + 16.0 + 4.0 + 6.0;
 
-fn strip_bytes_per_pixel(recipe: &CompositeRecipe, finished: bool) -> f64 {
+/// `averaged` is a stack merged before its strips, which then cost what one photograph's do.
+fn strip_bytes_per_pixel(recipe: &CompositeRecipe, averaged: bool) -> f64 {
     STRIP_BYTES_PER_PIXEL
-        + match (recipe.stack(), finished) {
-            (Some(_), true) => burst::average::WORKING_BYTES_PER_PIXEL,
-            (Some(_), false) => burst::merge::WORKING_BYTES_PER_PIXEL,
-            (None, _) => 0.0,
+        + match recipe.stack().filter(|_| !averaged) {
+            Some(_) => burst::merge::WORKING_BYTES_PER_PIXEL,
+            None => 0.0,
         }
 }
 
@@ -361,8 +361,7 @@ pub fn align(gpu: &'static gpu::Gpu, pano: &CompositeJob, shape: Shape) -> Resul
                 let gains = pollster::block_on(decode::average::gains_between(
                     &paths,
                     &aligned.composition,
-                ))
-                .ok_or("the frames could not be compared")?;
+                ))?;
                 for (source, gain) in aligned.composition.sources.iter_mut().zip(gains) {
                     source.gain = gain;
                 }
@@ -869,12 +868,32 @@ pub(crate) fn base(
     // Zeroed by the device, which is what a tile no photograph reaches is left as.
     let whole = colour::resident::Resident::empty(gpu, width, height);
     let paths: Vec<&str> = files.iter().map(|file| file.path).collect();
-    let finished = decode::all_finished(&paths);
-    let (across, down) = tile_of(spec, width, height, strip_bytes_per_pixel(wanted, finished));
+    let everything = composite::tile::CompositeRequest {
+        window: asked,
+        parts,
+        scale,
+        white_quantile: job.grade.white_quantile,
+        levels: None,
+        reference_white_nits: job.grade.reference_white_nits,
+        strengths: job.strengths(),
+        detail: job.detail(),
+        sources: &files,
+        from,
+        weight: composite::tile::Weight::Feather,
+    };
+    let averaged_over = match from == composite::tile::From::Original
+        && wanted.stack() == Some(burst::Stack::HAND_HELD)
+        && decode::all_finished(&paths)
+    {
+        true => Some(composite::tile::averaged_over(spec, &everything)?),
+        false => None,
+    };
+    let strip_bytes = strip_bytes_per_pixel(wanted, averaged_over.is_some());
+    let (across, down) = tile_of(spec, width, height, strip_bytes);
     // The levels below, then a tile at a time. Every tile costs about the same - the same pixels of
     // the same canvas, gathered from whichever sources reach them - so a count of them is the
     // honest measure of how far through this is.
-    trace::progress::begin(1 + width.div_ceil(across) * height.div_ceil(down));
+    trace::progress::expect(1 + width.div_ceil(across) * height.div_ceil(down));
     // **Once, before the first strip, and the same for every one of them.** A strip measuring its
     // own diffuse white is coded against the sky where it holds sky and against a headland where
     // it holds one, and the joins between them are bands across the finished picture - which is
@@ -947,13 +966,21 @@ pub(crate) fn base(
     if known.from_render.set == Some(stamp) {
         fits[spec.reference] = fits[spec.reference].or(known.from_raw.noise);
     }
-    if from == composite::tile::From::Original
-        && wanted.stack().is_some()
-        && fits[spec.reference].is_none()
-        && finished
-    {
-        let measured = pollster::block_on(decode::average::noise_between(&paths, spec));
-        fits[spec.reference] = Some(measured.ok_or("the frames could not be compared")?);
+    let averaged = match averaged_over {
+        Some(view) => Some(pollster::block_on(decode::average::average(
+            &paths,
+            spec,
+            view,
+            fits[spec.reference],
+            &job.scratch_dir(),
+            job.scratch_bytes
+                .unwrap_or(u64::MAX)
+                .min(decode::average::MOST_DISK_BYTES),
+        ))?),
+        None => None,
+    };
+    if let Some(averaged) = &averaged {
+        fits[spec.reference] = Some(averaged.noise);
     }
     let refitted: Vec<Option<fit::photo_analysis::PhotoAnalysis>> = files
         .iter()
@@ -1032,7 +1059,6 @@ pub(crate) fn base(
         (_, Some(stack)) => Drawn::Merged(spec.clone(), stack),
         (_, None) => Drawn::Blended,
     };
-    let frames: Vec<&str> = files.iter().map(|file| file.path).collect();
     let mut top = 0;
     while top < height {
         let deep = down.min(height - top);
@@ -1060,15 +1086,9 @@ pub(crate) fn base(
             let request = composite::tile::CompositeRequest {
                 window: strip,
                 parts: &here,
-                scale,
-                white_quantile: job.grade.white_quantile,
                 levels,
-                reference_white_nits: job.grade.reference_white_nits,
-                strengths: job.strengths(),
-                detail: job.detail(),
                 sources: &files,
-                from,
-                weight: composite::tile::Weight::Feather,
+                ..everything.clone()
             };
             // **A tile of a canvas can hold no photograph at all.** The canvas is framed to what
             // the sources cover between them, and a hand-held pan leaves wedges of nothing at its
@@ -1082,9 +1102,13 @@ pub(crate) fn base(
             }
             let (tile, prepared) = match &drawn {
                 Drawn::Blended => pollster::block_on(composite::tile::prepared(spec, &request))?,
-                Drawn::Merged(first, stack) => {
-                    pollster::block_on(composite::tile::merged(first, &request, &frames, *stack))?
-                }
+                Drawn::Merged(first, stack) => pollster::block_on(composite::tile::merged(
+                    first,
+                    &request,
+                    &paths,
+                    *stack,
+                    averaged.as_ref(),
+                ))?,
                 Drawn::Assembly(assembly) => {
                     let held = match &hold {
                         Some(held) => held,
@@ -1565,12 +1589,11 @@ mod tests {
             6336,
             strip_bytes_per_pixel(&CompositeRecipe::Panorama(spec.clone()), false),
         );
-        for (recipe, finished) in [
-            (CompositeRecipe::PixelShift(spec.clone()), false),
-            (CompositeRecipe::Burst(spec.clone()), false),
-            (CompositeRecipe::Burst(spec.clone()), true),
+        for recipe in [
+            CompositeRecipe::PixelShift(spec.clone()),
+            CompositeRecipe::Burst(spec.clone()),
         ] {
-            let merged_bytes = strip_bytes_per_pixel(&recipe, finished);
+            let merged_bytes = strip_bytes_per_pixel(&recipe, false);
             let merged = tile_of(&spec, 9504, 6336, merged_bytes);
             assert!(merged.0 * merged.1 < ordinary.0 * ordinary.1);
             assert!((merged.0 * merged.1) as f64 * merged_bytes <= STRIP_BUDGET_BYTES);

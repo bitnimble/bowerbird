@@ -29,6 +29,7 @@ pub mod raw;
 pub mod raw_cache;
 /// The photographs that arrive already rendered: PNG, JPEG, HEIC and AVIF.
 pub mod rendered;
+mod scratch;
 pub mod view;
 
 use units::px::{At, Photograph, Rect, Size};
@@ -179,9 +180,7 @@ pub async fn tile_from(
     crate::raw::decode_tile_source(&raw, view, detail, fit, halo, dust).await
 }
 
-/// [`tile_from`] over a stack: RAWs merged on the mosaic, finished pictures averaged, which adds no
-/// resolution, so only at a `scale` of 1 and given `average::noise_between` as its `fit`. None for a
-/// stack of both.
+/// [`tile_from`] over a stack's RAWs, merged on the mosaic (`merge`).
 #[allow(clippy::too_many_arguments)]
 pub async fn merged_tile_from(
     paths: &[&str],
@@ -198,13 +197,7 @@ pub async fn merged_tile_from(
         .iter()
         .any(|path| formats::rendered::is_rendered(path))
     {
-        if scale != 1 || stack != burst::Stack::HAND_HELD || !all_finished(paths) {
-            return None;
-        }
-        let denoise::galosh::Fit::Given(noise) = fit else {
-            return None;
-        };
-        return average::decode_averaged_tile(paths, view, noise.model(), prior, recipe);
+        return None;
     }
     let sources = paths
         .iter()

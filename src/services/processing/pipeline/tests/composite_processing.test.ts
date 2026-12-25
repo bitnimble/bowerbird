@@ -1,5 +1,6 @@
 import { describe, it, expect, jest } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statfsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Settings } from '../../../../schemas/settings';
 import { canvasLongEdgeFor } from '../../../../schemas/composition';
@@ -12,6 +13,7 @@ import { JOB_CANCELLED } from '../../rawshim/rawshim_job';
 import type { CompositeJob, RenditionJob } from '../../workers/processing_types';
 import { toCompositeCommand } from '../../rawshim/worker_command';
 import type { CameraMatch } from '../../../../schemas/render_stages';
+import { dataPathForLibraryId } from '../../../../utils/paths';
 import {
   built,
   CRASH,
@@ -264,6 +266,34 @@ describe('the composites a batch finds owed', () => {
         if (job.kind !== 'composite') throw new Error('Expected a composite job');
         expect(toCompositeCommand(job).cameraMatch).toBe('lensAndColour');
       }
+    } finally {
+      on.close();
+    }
+  });
+
+  it("keeps a merge's scratch files with the library's generated data", async () => {
+    if (ASSEMBLY.kind !== 'assembly') throw new Error('Expected an assembly recipe');
+    const service = new ProcessingService(
+      {} as PhotoProcessingRepository,
+      NO_PATHS,
+      NO_LISTING,
+      settingsWith(),
+    );
+    const library = { id: LIB, root_path: '/nowhere' } as never;
+    const on = service.openComposite();
+    try {
+      await service.buildAssemblyPreview([], ASSEMBLY, library, '/nowhere/preview.avif', on);
+      const job = posted.at(-1);
+      if (job?.kind !== 'composite') throw new Error('Expected a composite job');
+      expect(toCompositeCommand(job).scratchDir).toBe(dataPathForLibraryId(LIB));
+
+      const { bavail, bsize } = statfsSync(tmpdir());
+      const free = bavail * bsize;
+      const spare = toCompositeCommand({ ...job, dataPath: tmpdir() }).scratchBytes ?? 0;
+      expect(spare).toBeGreaterThan(free * 0.4);
+      expect(spare).toBeLessThan(free * 0.6);
+      const nowhere = { ...job, dataPath: '/nowhere/at/all' };
+      expect(toCompositeCommand(nowhere).scratchBytes).toBeUndefined();
     } finally {
       on.close();
     }

@@ -70,6 +70,8 @@ pub fn frame_margin() -> Span<Sensor> {
     Span::exact(crate::align::frame_margin(Search::AROUND_PRIOR).raw() + FIELD_MARGIN.raw())
 }
 
+pub const SUMS_PER_PIXEL: usize = 4;
+
 /// What averaging holds on the device per pixel of a window: both frames' halves, their lumas and
 /// pyramids, the warped frame, its trust, the sums and the average.
 pub const WORKING_BYTES_PER_PIXEL: f64 =
@@ -107,7 +109,7 @@ fn kernel(gpu: &'static Gpu, entry: Entry) -> &'static Kernel {
         ),
         Entry::Trust => (
             "average_trust",
-            &[(0, UNIFORM), (1, READ), (5, WRITE), (6, WRITE)],
+            &[(0, UNIFORM), (1, READ), (3, READ), (5, WRITE), (6, WRITE)],
         ),
         Entry::Accumulate => (
             "average_accumulate",
@@ -223,10 +225,29 @@ impl<'a> Average<'a> {
         let (_, _, width, height) = window.raw();
         Average {
             pyramid: Pyramid::of(gpu, &luma_of(gpu, reference), unclipped(1.0)),
-            sums: storage(gpu, "average sums", width * height * 4),
+            sums: storage(gpu, "average sums", width * height * SUMS_PER_PIXEL),
             reference,
             window,
         }
+    }
+
+    /// This average with the frames another one's [`Average::sums`] counted already in it: a stack
+    /// comes out the same however it is split.
+    pub fn counting_on(self, gpu: &'static Gpu, sums: &[f32]) -> Average<'a> {
+        Average {
+            sums: gpu.own_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("average sums"),
+                contents: bytemuck::cast_slice(sums),
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+            }),
+            ..self
+        }
+    }
+
+    /// `SUMS_PER_PIXEL` a pixel of the window: every frame's weighed light, and its weight.
+    pub async fn sums(&self, gpu: &'static Gpu) -> Option<Vec<f32>> {
+        let (_, _, width, height) = self.window.raw();
+        gpu::read_floats(gpu, &self.sums, width * height * SUMS_PER_PIXEL).await
     }
 
     /// Counts `frame` in where the aligner puts it, `gain` carrying its light onto the reference's.
@@ -238,7 +259,7 @@ impl<'a> Average<'a> {
         noise: NoiseModel,
         prior_at: impl Fn(f64, f64) -> Offset,
     ) {
-        let (params, warped) = self.warped(gpu, frame, gain, prior_at);
+        let (params, warped, field) = self.warped(gpu, frame, gain, prior_at);
         let params = Params {
             alpha: noise.alpha,
             sigma_sq: noise.sigma_sq,
@@ -250,7 +271,12 @@ impl<'a> Average<'a> {
             gpu,
             Entry::Trust,
             &params,
-            &[(1, self.reference.samples), (5, &warped), (6, &trust)],
+            &[
+                (1, self.reference.samples),
+                (3, &field),
+                (5, &warped),
+                (6, &trust),
+            ],
             over(width, height),
         );
         dispatch(
@@ -286,7 +312,7 @@ impl<'a> Average<'a> {
         gain: f32,
         prior_at: impl Fn(f64, f64) -> Offset,
     ) -> Option<NoiseModel> {
-        let (params, warped) = self.warped(gpu, frame, gain, prior_at);
+        let (params, warped, _) = self.warped(gpu, frame, gain, prior_at);
         let counts = self
             .counted(gpu, Entry::Differences, &params, &warped, LIGHTS * STEPS)
             .await?;
@@ -301,7 +327,7 @@ impl<'a> Average<'a> {
         frame: Frame<'_>,
         prior_at: impl Fn(f64, f64) -> Offset,
     ) -> Option<f64> {
-        let (params, warped) = self.warped(gpu, frame, 1.0, prior_at);
+        let (params, warped, _) = self.warped(gpu, frame, 1.0, prior_at);
         let counts = self
             .counted(gpu, Entry::Ratios, &params, &warped, RATIO_STEPS)
             .await?;
@@ -349,13 +375,14 @@ impl<'a> Average<'a> {
         }
     }
 
+    /// `frame` on the reference's pixels, and the field that put it there.
     fn warped(
         &self,
         gpu: &'static Gpu,
         frame: Frame<'_>,
         gain: f32,
         prior_at: impl Fn(f64, f64) -> Offset,
-    ) -> (Params, Buffer) {
+    ) -> (Params, Buffer, Buffer) {
         let (left, top, width, height) = self.window.raw();
         let margin = FIELD_MARGIN.raw();
         let (before_x, before_y) = (left.min(margin), top.min(margin));
@@ -400,7 +427,7 @@ impl<'a> Average<'a> {
             &[(2, frame.samples), (3, &field.buffer), (5, &warped)],
             over(width, height),
         );
-        (params, warped)
+        (params, warped, field.buffer)
     }
 }
 
@@ -527,11 +554,28 @@ mod tests {
                 shaders_half(exposure * light + sigma * noise)
             })
             .collect();
+        uploaded(gpu, &samples)
+    }
+
+    fn uploaded(gpu: &'static Gpu, samples: &[u16]) -> Buffer {
         gpu.own_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("a finished frame"),
-            contents: bytemuck::cast_slice(&samples),
+            contents: bytemuck::cast_slice(samples),
             usage: wgpu::BufferUsages::STORAGE,
         })
+    }
+
+    /// `light` under white grain, the same in every channel.
+    fn grainy(gpu: &'static Gpu, sigma: f64, seed: u64, light: impl Fn(f64, f64) -> f64) -> Buffer {
+        let mut seed = seed;
+        let samples: Vec<u16> = (0..WIDTH * HEIGHT)
+            .flat_map(|at| {
+                let noise = (hashed(&mut seed) - 0.5) * 12f64.sqrt();
+                let (x, y) = ((at % WIDTH) as f64, (at / WIDTH) as f64);
+                [shaders_half(light(x, y) + sigma * noise); 3]
+            })
+            .collect();
+        uploaded(gpu, &samples)
     }
 
     fn of(samples: &Buffer) -> Frame<'_> {
@@ -568,17 +612,7 @@ mod tests {
             average.add(gpu, of(&frame), 1.0, noise.expect("a noise"), still);
         }
         let (_, _, width, height) = window.raw();
-        let out = storage(gpu, "averaged", (width * height * 3).div_ceil(2));
-        average.settle(gpu, &out);
-        let read = |buffer: &Buffer, count: usize| -> Vec<f64> {
-            pollster::block_on(gpu::read_pod::<u32>(gpu, buffer, count.div_ceil(2)))
-                .expect("a readback")
-                .into_iter()
-                .flat_map(|word| [word as u16, (word >> 16) as u16])
-                .map(value_of)
-                .collect()
-        };
-        let merged = read(&out, width * height * 3);
+        let merged = settled(gpu, &average);
         let mut seeded = Vec::with_capacity(merged.len());
         for y in 0..height {
             for x in 0..width {
@@ -588,6 +622,27 @@ mod tests {
             }
         }
         (merged, seeded)
+    }
+
+    /// What [`Average::noise_against`] states for white grain of `sigma` a pixel.
+    fn between_windows(sigma: f64) -> NoiseModel {
+        NoiseModel {
+            alpha: 0.0,
+            sigma_sq: (2.0 * sigma * sigma / (WINDOW_SIDE * WINDOW_SIDE) as f64) as f32,
+        }
+    }
+
+    fn settled(gpu: &'static Gpu, average: &Average<'_>) -> Vec<f64> {
+        let (_, _, width, height) = average.window.raw();
+        let words = (width * height * 3).div_ceil(2);
+        let out = storage(gpu, "averaged", words);
+        average.settle(gpu, &out);
+        pollster::block_on(gpu::read_pod::<u32>(gpu, &out, words))
+            .expect("a readback")
+            .into_iter()
+            .flat_map(|word| [word as u16, (word >> 16) as u16])
+            .map(value_of)
+            .collect()
     }
 
     fn rms(ours: &[f64], truth: &[f64]) -> f64 {
@@ -605,6 +660,63 @@ mod tests {
             let left = rms(&merged, &truth) / sigma;
             println!("sigma {sigma}: {left:.3} of the noise left");
             assert!(left < 0.5, "{left:.3} of the noise is left at {sigma}");
+        }
+    }
+
+    /// Grain landing between pixels comes out smoothed, which is not a frame having lost its detail,
+    /// even where the noise model states only part of the grain there is.
+    #[test]
+    fn grain_half_a_pixel_off_still_counts() {
+        let Some(gpu) = gpu::device() else {
+            return;
+        };
+        let sigma = 0.02;
+        let slow = |x: f64, y: f64| 0.4 + 0.1 * (x * 0.08).sin() * (y * 0.07).cos();
+        let window = Rect::exact(64, 64, WIDTH - 128, HEIGHT - 128);
+        let first = grainy(gpu, sigma, 1, slow);
+        let average = Average::new(gpu, of(&first), window);
+        let stated = between_windows(sigma);
+        let understated = NoiseModel {
+            sigma_sq: stated.sigma_sq / 3.0,
+            ..stated
+        };
+        for seed in 2..9 {
+            let frame = grainy(gpu, sigma, seed, |x, y| slow(x - 0.5, y - 0.5));
+            let half = |_: f64, _: f64| Offset::exactly(0.5, 0.5);
+            average.add(gpu, of(&frame), 1.0, understated, half);
+        }
+        let merged = settled(gpu, &average);
+        let (_, _, width, _) = window.raw();
+        let truth: Vec<f64> = (0..merged.len())
+            .map(|at| slow((at / 3 % width + 64) as f64, (at / 3 / width + 64) as f64))
+            .collect();
+        let left = rms(&merged, &truth) / sigma;
+        println!("{left:.3} of the noise left");
+        assert!(left < 0.3, "{left:.3} of the noise is left");
+    }
+
+    #[test]
+    fn frames_that_lost_the_references_detail_do_not_soften_it() {
+        let Some(gpu) = gpu::device() else {
+            return;
+        };
+        let texture = |contrast: f64| {
+            move |x: f64, y: f64| 0.4 + contrast * (x * 1.3).sin() * (y * 1.1).cos()
+        };
+        // The second is texture not far clear of its grain.
+        for sigma in [0.005, 0.012] {
+            let window = Rect::exact(64, 64, WIDTH - 128, HEIGHT - 128);
+            let first = grainy(gpu, sigma, 1, texture(0.1));
+            let average = Average::new(gpu, of(&first), window);
+            for seed in 2..9 {
+                let shaken = grainy(gpu, sigma, seed, texture(0.02));
+                let still = |_: f64, _: f64| Offset::exactly(0.0, 0.0);
+                average.add(gpu, of(&shaken), 1.0, between_windows(sigma), still);
+            }
+            let merged = settled(gpu, &average);
+            let kept = rms(&merged, &vec![0.4; merged.len()]) / 0.05;
+            println!("{kept:.3} of the contrast kept at {sigma}");
+            assert!(kept > 0.9, "{kept:.3} of the contrast is kept at {sigma}");
         }
     }
 

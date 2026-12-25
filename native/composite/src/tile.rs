@@ -843,23 +843,23 @@ struct Merging<'a> {
     frames: &'a [&'a str],
     /// Canvas pixels a side per photosite: 2 for a merge drawn finer than the sensor.
     magnified: usize,
+    /// The stack already averaged, where its frames are finished pictures.
+    averaged: Option<&'a decode::average::Averaged>,
 }
 
-/// [`prepared`] over the reference of a merged stack: `frames` is every frame of it,
-/// in the recipe's order.
-pub async fn merged(
+/// The reference of `spec` drawn alone as the stack's own canvas, and how far that is magnified.
+fn direct_of(
     spec: &Composition,
     request: &CompositeRequest<'_>,
-    frames: &[&str],
-    stack: burst::Stack,
-) -> Result<(Resident, decode::Prepared), String> {
-    if spec.sources.len() != frames.len() || request.sources.len() != frames.len() {
-        return Err("the stack's recipe and its frames disagree".into());
-    }
-    let at = spec.reference;
-    let first = spec.sources.get(at).ok_or("the stack names no reference")?;
-    let lens = request.sources[at]
-        .analysis
+) -> Result<(Composition, usize), String> {
+    let first = spec
+        .sources
+        .get(spec.reference)
+        .ok_or("the stack names no reference")?;
+    let lens = request
+        .sources
+        .get(spec.reference)
+        .and_then(|file| file.analysis)
         .and_then(|analysis| analysis.from_raw.matched.as_ref())
         .map_or_else(
             || first.lens.clone(),
@@ -868,8 +868,82 @@ pub async fn merged(
     let magnified = (spec.canvas[0] as f64 / first.size[0] as f64)
         .round()
         .max(1.0) as usize;
-    let mut direct = composition::Composition::of_one(first.size, lens).magnified(magnified);
+    let mut direct = Composition::of_one(first.size, lens).magnified(magnified);
     direct.sources[0].photo_id = first.photo_id.clone();
+    Ok((direct, magnified))
+}
+
+/// What [`merged`] reads of a stack's reference for `request`: the window to average it over.
+pub fn averaged_over(
+    spec: &Composition,
+    request: &CompositeRequest<'_>,
+) -> Result<decode::view::View, String> {
+    let (direct, magnified) = direct_of(spec, request)?;
+    if magnified != 1 {
+        return Err("only RAW photos merge at a higher resolution".into());
+    }
+    let source = &direct.sources[0];
+    footprint(&direct, source, request, None)
+        .map(|region| {
+            // A strip samples its footprint in other places than the whole does, and through a lens
+            // can find an edge the whole's samples stepped over.
+            let missed = FOOTPRINT_STEP * request.scale.max(1.0).ceil() as usize;
+            let (left, top, width, height) = region.raw();
+            let (first_x, first_y) = (left.saturating_sub(missed), top.saturating_sub(missed));
+            let last_x = (left + width + missed).min(source.size[0]);
+            let last_y = (top + height + missed).min(source.size[1]);
+            let grown = Rect::exact(first_x, first_y, last_x - first_x, last_y - first_y);
+            viewed(source, grown, request.scale, 1)
+        })
+        .ok_or_else(|| "the reference does not reach this window".into())
+}
+
+/// `region` of `source`, at the resolution a canvas drawn at `scale` wants of it.
+fn viewed(
+    source: &SourceSpec,
+    region: Rect<units::px::Photograph>,
+    scale: f64,
+    magnified: usize,
+) -> decode::view::View {
+    let photograph = Size::exact(source.size[0], source.size[1]);
+    let scale = decode::view::Scale::for_long_edge(
+        photograph.raw(),
+        wanted(source, scale, magnified) as u32,
+    );
+    decode::view::View {
+        photograph,
+        window: match scale {
+            decode::view::Scale::Full => region,
+            decode::view::Scale::Half => from_even(region),
+        },
+        scale,
+    }
+}
+
+/// The long edge a canvas drawn at `scale` wants `source` at.
+///
+/// At least one pixel: a window scaled down far enough rounds this to zero, and a decode of no pixels
+/// reaches `Placement::oriented_rect` as an empty frame, where `frame_w - 1` underflows and takes the
+/// whole render down with it.
+fn wanted(source: &SourceSpec, scale: f64, magnified: usize) -> f64 {
+    let long = source.size[0].max(source.size[1]) as f64;
+    (long * magnified as f64 / scale).round().max(1.0)
+}
+
+/// [`prepared`] over the reference of a merged stack: `frames` is every frame of it,
+/// in the recipe's order, and `averaged` theirs over [`averaged_over`] where they are finished pictures.
+pub async fn merged(
+    spec: &Composition,
+    request: &CompositeRequest<'_>,
+    frames: &[&str],
+    stack: burst::Stack,
+    averaged: Option<&decode::average::Averaged>,
+) -> Result<(Resident, decode::Prepared), String> {
+    if spec.sources.len() != frames.len() || request.sources.len() != frames.len() {
+        return Err("the stack's recipe and its frames disagree".into());
+    }
+    let at = spec.reference;
+    let (direct, magnified) = direct_of(spec, request)?;
     let request = CompositeRequest {
         sources: &request.sources[at..at + 1],
         ..request.clone()
@@ -879,6 +953,7 @@ pub async fn merged(
         stack,
         frames,
         magnified,
+        averaged,
     };
     prepared_with(&direct, &request, Some(merging)).await
 }
@@ -1027,13 +1102,10 @@ async fn taken(
         return Ok(None);
     };
 
-    let photograph = Size::exact(source.size[0], source.size[1]);
+    let photograph: Size<units::px::Photograph> = Size::exact(source.size[0], source.size[1]);
     let long = photograph.raw().0.max(photograph.raw().1) as f64;
-    let magnified = merging.map_or(1, |merging| merging.magnified) as f64;
-    // At least one pixel: a window scaled down far enough rounds this to zero, and a decode of
-    // no pixels reaches `Placement::oriented_rect` as an empty frame, where `frame_w - 1`
-    // underflows and takes the whole render down with it.
-    let wanted = ((long * magnified / request.scale).round()).max(1.0);
+    let magnified = merging.map_or(1, |merging| merging.magnified);
+    let wanted = wanted(source, request.scale, magnified);
     let stored = file.analysis;
     let noise = match request.from {
         // A camera's JPEG has no mosaic and so no noise fit of the photograph's to hand it.
@@ -1042,16 +1114,8 @@ async fn taken(
     };
     let (frame, full, region_at) = match request.from {
         From::Original => {
-            let scale = decode::view::Scale::for_long_edge(photograph.raw(), wanted as u32);
-            let region = match scale {
-                decode::view::Scale::Full => region,
-                decode::view::Scale::Half => from_even(region),
-            };
-            let view = decode::view::View {
-                photograph,
-                window: region,
-                scale,
-            };
+            let view = viewed(source, region, request.scale, magnified);
+            let region = view.window;
             let fit = denoise::galosh::wanted(noise, request.detail);
             let frame = match merging {
                 None => {
@@ -1066,10 +1130,14 @@ async fn taken(
                     )
                     .await
                 }
+                Some(Merging {
+                    averaged: Some(averaged),
+                    ..
+                }) => Some(averaged.tile(view)?),
                 Some(merging) => {
                     let prior = burst::prior(merging.recipe, view.window, merging.stack.taken)
                         .ok_or("a stack's frame cannot be projected")?;
-                    let finer = (wanted / long).ceil().clamp(1.0, magnified);
+                    let finer = (wanted / long).ceil().clamp(1.0, magnified as f64);
                     decode::merged_tile_from(
                         merging.frames,
                         view,
@@ -2173,6 +2241,54 @@ mod tests {
                 }
             };
             assert_eq!(pair.map(|r| r.raw()), bound.map(|r| r.raw()));
+        }
+    }
+
+    #[test]
+    fn a_stack_is_averaged_over_all_its_strips_read_through_a_lens() {
+        // Bent hard and drawn small: an ordinary lens slips a pixel once in thousands of windows.
+        for (bend, scale) in [(-0.1, 4.0), (0.1, 4.0), (-0.1, 6.5), (0.1, 6.5)] {
+            let corner = bend * geometry::lens::SPLINE_UNIT;
+            let bent = LensSpec {
+                distortion: Some(
+                    (0..5)
+                        .map(|knot| corner * f64::from(knot * knot) / 16.0)
+                        .collect(),
+                ),
+                ..lens()
+            };
+            let spec = Composition::of_one(SOURCE, bent);
+            for from in 0..400 {
+                let (left, top) = (40 + from % 8, 40 + from / 8);
+                let (width, height) = (801 + from / 8, 403 + from / 4);
+                let whole = asking(Rect::exact(left, top, width, height), scale);
+                let averaged = averaged_over(&spec, &whole).expect("a window");
+                let (x, y, wide, tall) = averaged.window.raw();
+                for down in (0..height).step_by(211) {
+                    for across in (0..width).step_by(307) {
+                        let strip = asking(
+                            Rect::exact(
+                                left + across,
+                                top + down,
+                                307.min(width - across),
+                                211.min(height - down),
+                            ),
+                            scale,
+                        );
+                        let source = &spec.sources[0];
+                        let region = footprint(&spec, source, &strip, None).expect("a strip");
+                        let view = viewed(source, region, scale, 1);
+                        let (sx, sy, sw, sh) = view.window.raw();
+                        assert_eq!(view.scale, averaged.scale);
+                        assert!(
+                            sx >= x && sy >= y && sx + sw <= x + wide && sy + sh <= y + tall,
+                            "strip {:?} is outside {:?} at {scale}",
+                            view.window.raw(),
+                            averaged.window.raw(),
+                        );
+                    }
+                }
+            }
         }
     }
 

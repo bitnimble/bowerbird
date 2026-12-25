@@ -249,6 +249,9 @@ export const JobSchema = z.object({
    * every other job, nothing about the job changes.
    */
   composite: JobCompositeSchema.optional(),
+  /** Where a merge keeps its scratch files: a disk, where the system's own may be memory. */
+  scratchDir: z.string().optional(),
+  scratchBytes: z.number().int().optional(),
 });
 export type Job = z.infer<typeof JobSchema>;
 

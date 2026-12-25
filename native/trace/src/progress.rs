@@ -67,6 +67,18 @@ pub fn begin(total: usize) {
     });
 }
 
+/// Adds `more` steps to the pass running, or starts one of them.
+pub fn expect(more: usize) {
+    with_current(|cell| {
+        let _ = cell
+            .packed
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |packed| {
+                let total = u64::from(packed as u32) + more as u64;
+                Some(packed >> 32 << 32 | total.min(u64::from(u32::MAX)))
+            });
+    });
+}
+
 pub fn advance() {
     with_current(|cell| {
         let _ = cell
@@ -139,6 +151,9 @@ mod tests {
             });
             other.join().expect("the other job");
             assert_eq!(packed(2), 1 << 32 | 10, "a job nobody watches moved the count");
+
+            expect(4);
+            assert_eq!(packed(2), 1 << 32 | 14, "a stage's own steps are not counted");
         });
     }
 

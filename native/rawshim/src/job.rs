@@ -225,6 +225,13 @@ pub struct Job {
     #[cfg(feature = "renditions")]
     #[serde(default)]
     pub composite: Option<crate::composite_job::CompositeJob>,
+    /// Where a merge keeps its scratch files. The system's temporary directory where unset, which is
+    /// often a `tmpfs`.
+    #[serde(default)]
+    pub scratch_dir: Option<String>,
+    /// The most of that disk a merge may take, where less than `decode::average::MOST_DISK_BYTES`.
+    #[serde(default)]
+    pub scratch_bytes: Option<u64>,
     /// Measure this photograph and write nothing: no target, no picture, no file.
     ///
     /// The camera match is fitted inside the base every render builds (`open::measure`), and a
@@ -265,6 +272,13 @@ impl Job {
             denoiser: self.denoiser,
             highlight_recovery: self.highlight_recovery,
         }
+    }
+
+    #[cfg(feature = "renditions")]
+    pub(crate) fn scratch_dir(&self) -> std::path::PathBuf {
+        self.scratch_dir
+            .as_ref()
+            .map_or_else(std::env::temp_dir, std::path::PathBuf::from)
     }
 
     /// What the caller already knows about this photograph, as far as this build can read it.
