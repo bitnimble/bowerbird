@@ -712,10 +712,17 @@ jobs:
           hdiutil convert "$dmg" -format UDSP -o "$RUNNER_TEMP/rw"
           hdiutil resize -size 2g "$RUNNER_TEMP/rw.sparseimage"
           mount="$RUNNER_TEMP/dmg"
-          hdiutil attach "$RUNNER_TEMP/rw.sparseimage" -nobrowse -noautoopen -mountpoint "$mount"
+          attached=$(hdiutil attach "$RUNNER_TEMP/rw.sparseimage" -nobrowse -noautoopen -mountpoint "$mount")
+          echo "$attached"
+          device=$(awk 'NR == 1 { print $1 }' <<<"$attached")
           sign "$mount/Bowerbird.app"
-          # Spotlight indexing a fresh mount can hold it busy.
-          hdiutil detach "$mount" || { sleep 5; hdiutil detach -force "$mount"; }
+          # Spotlight indexing a fresh mount can hold it busy. By device: a detach that fails to eject
+          # has still unmounted the volume, so the mount point is gone for the next try.
+          for wait in 2 5 10 20; do
+            hdiutil detach "$device" && break
+            sleep "$wait"
+          done
+          if hdiutil info | grep -q "^$device[[:space:]]"; then hdiutil detach -force "$device"; fi
           hdiutil resize -sectors min "$RUNNER_TEMP/rw.sparseimage"
           rm "$dmg"
           hdiutil convert "$RUNNER_TEMP/rw.sparseimage" -format UDZO -o "$dmg"
