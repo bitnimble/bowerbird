@@ -154,14 +154,14 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/docker-mounts
-          key: docker-mounts-${{ hashFiles('Dockerfile', 'native/Cargo.lock', 'bun.lock', 'web/bun.lock', 'scripts/get-*/index.ts', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'native/rawshim/vcpkg/**') }}
+          key: docker-mounts-${{ hashFiles('Dockerfile', 'native/Cargo.lock', 'bun.lock', 'web/bun.lock', 'scripts/get-*/index.ts', 'src/services/models/bundled_models.json', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'native/rawshim/vcpkg/**') }}
           restore-keys: docker-mounts-
       - name: The image's cache mounts, from last time
         if: env.SAVE_CACHES != 'true'
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/docker-mounts
-          key: docker-mounts-${{ hashFiles('Dockerfile', 'native/Cargo.lock', 'bun.lock', 'web/bun.lock', 'scripts/get-*/index.ts', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'native/rawshim/vcpkg/**') }}
+          key: docker-mounts-${{ hashFiles('Dockerfile', 'native/Cargo.lock', 'bun.lock', 'web/bun.lock', 'scripts/get-*/index.ts', 'src/services/models/bundled_models.json', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'native/rawshim/vcpkg/**') }}
           restore-keys: docker-mounts-
       # Outside the checkout, which is the build context and would otherwise send all of it.
       - uses: reproducible-containers/buildkit-cache-dance@v3.4.0
@@ -254,7 +254,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/bowerbird
-          key: pinned-${{ runner.os }}-wasm-${{ hashFiles('scripts/get-*/index.ts', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'native/rawshim/vcpkg/**') }}
+          key: pinned-${{ runner.os }}-wasm-${{ hashFiles('scripts/get-*/index.ts', 'src/services/models/bundled_models.json', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'native/rawshim/vcpkg/**') }}
           restore-keys: pinned-${{ runner.os }}-wasm-
       - run: |
           bun run get:shell
@@ -346,7 +346,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/bowerbird
-          key: pinned-${{ runner.os }}-desktop-${{ hashFiles('scripts/get-*/index.ts', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'native/rawshim/vcpkg/**', 'src-tauri/Cargo.toml') }}
+          key: pinned-${{ runner.os }}-desktop-${{ hashFiles('scripts/get-*/index.ts', 'src/services/models/bundled_models.json', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'native/rawshim/vcpkg/**', 'src-tauri/Cargo.toml') }}
           restore-keys: pinned-${{ runner.os }}-desktop-
 
       # vcpkg's archive of each port it built, for when the trees above miss: a recipe change then
@@ -503,7 +503,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/bowerbird
-          key: pinned-${{ runner.os }}-android-${{ hashFiles('scripts/get-*/index.ts', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'scripts/base/android-ndk.ts', '.android-ndk-version', 'native/rawshim/vcpkg/**', '.bun-version', 'rust-toolchain.toml', 'bun.lock', 'src-tauri/Cargo.toml') }}
+          key: pinned-${{ runner.os }}-android-${{ hashFiles('scripts/get-*/index.ts', 'src/services/models/bundled_models.json', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'scripts/base/android-ndk.ts', '.android-ndk-version', 'native/rawshim/vcpkg/**', '.bun-version', 'rust-toolchain.toml', 'bun.lock', 'src-tauri/Cargo.toml') }}
           restore-keys: pinned-${{ runner.os }}-android-
       - run: |
           bun run get:shell
