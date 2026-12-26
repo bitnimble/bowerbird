@@ -160,7 +160,7 @@ test('dismissing the shell’s folder dialog exports nothing', async () => {
 });
 
 // Android's webview drops a page's downloads without a word.
-test('the mobile app, with no folder to pick, saves through the shell', async () => {
+test('a device with no folder picker saves through the shell', async () => {
   const calls: { command: string; args: unknown }[] = [];
   Object.defineProperty(globalThis, '__TAURI__', {
     value: {

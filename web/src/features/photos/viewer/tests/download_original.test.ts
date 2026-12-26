@@ -31,13 +31,17 @@ const presenter = (): InstanceType<typeof SharePresenter> => {
 };
 const shown = (): string[] => toasts.toasts.map((toast) => toast.message);
 
-function onAPhone(answer: () => Promise<unknown>): { command: string; args: unknown }[] {
+function onAPhone(
+  folder: { kind: string; path?: string },
+  answer: () => Promise<unknown>,
+): { command: string; args: unknown }[] {
   const calls: { command: string; args: unknown }[] = [];
   Object.defineProperty(navigator, 'userAgent', { value: 'Android 16', configurable: true });
   Object.defineProperty(globalThis, '__TAURI__', {
     value: {
       core: {
         invoke: (command: string, args: unknown) => {
+          if (command === 'pick_export_folder') return Promise.resolve(folder);
           calls.push({ command, args });
           return answer();
         },
@@ -63,15 +67,43 @@ test('a refused download says so and leaves the app on screen', async () => {
   expect(shown()).toEqual([PhotosPresenterStrings.downloadFailed()]);
 });
 
-test('a phone saves the original through the shell and says where', async () => {
-  const calls = onAPhone(() => Promise.resolve('Pictures/Bowerbird/DSC1.ARW'));
+test('a phone saves the original into the folder picked and says which', async () => {
+  const path = 'content://com.android.externalstorage.documents/tree/primary%3ATrip';
+  const calls = onAPhone({ kind: 'picked', path }, () => Promise.resolve('Trip/DSC1.ARW'));
   await presenter().download('p0');
-  expect(calls).toEqual([{ command: 'save_original', args: { photoId: 'p0' } }]);
+  expect(calls).toEqual([{ command: 'save_original', args: { photoId: 'p0', folder: path } }]);
+  expect(shown()).toEqual(['Original saved to Trip']);
+});
+
+test('a device with no folder picker saves among its own pictures', async () => {
+  const calls = onAPhone({ kind: 'unsupported' }, () =>
+    Promise.resolve('Pictures/Bowerbird/DSC1.ARW'),
+  );
+  await presenter().download('p0');
+  expect(calls).toEqual([{ command: 'save_original', args: { photoId: 'p0', folder: null } }]);
   expect(shown()).toEqual(['Original saved to Pictures/Bowerbird']);
 });
 
+test('a second press while the picker opens saves nothing twice', async () => {
+  const calls = onAPhone({ kind: 'picked', path: 'content://trip' }, () =>
+    Promise.resolve('Trip/DSC1.ARW'),
+  );
+  const pressed = presenter();
+  await Promise.all([pressed.download('p0'), pressed.download('p0')]);
+  expect(calls).toHaveLength(1);
+  await pressed.download('p0');
+  expect(calls).toHaveLength(2);
+});
+
+test('dismissing the folder picker saves nothing and says nothing', async () => {
+  const calls = onAPhone({ kind: 'dismissed' }, () => Promise.reject('unasked'));
+  await presenter().download('p0');
+  expect(calls).toEqual([]);
+  expect(shown()).toEqual([]);
+});
+
 test('a phone that could not save it is not shown why in the shell’s words', async () => {
-  onAPhone(() => Promise.reject('p0 has no file of its own'));
+  onAPhone({ kind: 'unsupported' }, () => Promise.reject('p0 has no file of its own'));
   await presenter().download('p0');
   expect(shown()).toEqual([PhotosPresenterStrings.downloadFailed()]);
 });

@@ -188,7 +188,7 @@ export const SettingsStrings = {
   libraries: () => 'Libraries',
   noLibrariesYet: () => 'No libraries yet',
   noLibrariesHint: () => 'Add a folder of RAW files to start your library',
-  /** The mobile app's, which has no folder to pick. */
+  /** The mobile app's, which can't open a folder as a library. */
   noPhoneLibrariesHint: () => "Add your phone's photos, or sync a library from another device",
   groupGeneral: () => 'General',
   groupRendering: () => 'Rendering',

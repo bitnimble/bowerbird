@@ -573,7 +573,8 @@ The polyfill's cost was almost entirely the PNG it had to produce: a 121 MB 16-b
 |                 | Where it writes                            | Picked with                                  |
 | --------------- | ------------------------------------------ | -------------------------------------------- |
 | Desktop shell   | A folder, straight from the shell's Rust   | `rfd`, the crate `tauri-plugin-dialog` wraps |
-| Android app     | `Pictures/Bowerbird`, by the media store   | Nothing to pick, so the toast names it       |
+| Android app     | A folder, by the plugin's Kotlin           | `ACTION_OPEN_DOCUMENT_TREE`                  |
+| Android TV      | `Pictures/Bowerbird`, by the media store   | Nothing to pick, so the toast names it       |
 | Chromium        | A directory handle the page writes through | `showDirectoryPicker`                        |
 | Firefox, Safari | The downloads folder, a file at a time     | Nothing to pick                              |
 
@@ -583,9 +584,9 @@ The polyfill's cost was almost entirely the PNG it had to produce: a 121 MB 16-b
 
 **The shell fetches and writes the render itself** (`src-tauri/src/export.rs`) rather than letting the page fetch it and hand it to a writer command. A command's _arguments_ are JSON, so the page-to-shell leg of that alternative would put a 60MP TIFF through as an array of decimal numbers. `tauri-plugin-dialog` is not what opens the picker for the same reason nothing else here is a plugin: it takes `tauri` from crates.io where this build takes it from git, and cargo does not unify two sources - so it is `rfd` directly, which is what the plugin is.
 
-**On Android nothing the page downloads arrives**: its WebView hands a download to the app or drops it without a word. So an export and Download original are both fetched by the shell into the app's cache, and `PhotosPlugin.kt` copies them into the media store, where the gallery finds them. The store refuses an image type Android has no extension for, JPEG XL and some RAWs among them, so those go to `Download/Bowerbird`.
+**On Android nothing the page downloads arrives**: its WebView hands a download to the app or drops it without a word. So an export and Download original are both fetched by the shell into the app's cache, and `PhotosPlugin.kt` copies them into the folder the reader picks. The picker opens for every export and every original, and the grant is not kept. A television answers the picker with a stub that does nothing, so there, and wherever no picker answers, they go to the media store, where the gallery finds them: `Pictures/Bowerbird`, or `Download/Bowerbird` for a type Android has no extension for, JPEG XL and some RAWs among them.
 
-**Neither folder is written over.** A name already in the destination is numbered rather than truncated, checked against the folder rather than tracked across the run, so a second export into the same place is safe too. Two bodies both number their frames from one, so a selection spanning cameras holds `DSC02981` twice, and an export is a reader's own files - the one place a silent overwrite cannot be undone.
+**Neither folder is written over.** A name already in the destination is numbered rather than truncated, checked against the folder rather than tracked across the run, so a second export into the same place is safe too. Two bodies both number their frames from one, so a selection spanning cameras holds `DSC02981` twice, and an export is a reader's own files - the one place a silent overwrite cannot be undone. On Android the numbering is the folder's own provider's, which for a cloud drive's is that app's to get right.
 
 **No zip anywhere.** A reader who asked for JPEGs wants JPEGs, and on the two browsers with no picker a zip would be a second thing to undo before they have them.
 
@@ -629,7 +630,7 @@ The default for newly indexed photos is the library's `rendition_source` (§10.1
 
 An export leaves the app entirely, so the only record of one is a row in `exports`: one per photograph, grouped by the run id the client mints, written by the render and completed by the client (below). `GET /api/exports` is what the Exports page lists, newest run first. `DELETE /api/exports/:id` drops one row and `DELETE /api/exports/runs/:runId` drops a whole run - which is what the page offers over a selection's export, that being one row there. Neither touches a file, the files being the reader's.
 
-**The client supplies the destination:** shell path, directory-handle folder and filename, or downloads filename. That finishes the row. Failure to record history must not report a failed export: the file is already on disk, and retrying would duplicate it.
+**The client supplies the destination:** shell path, folder and filename from a directory handle or on Android, or downloads filename. That finishes the row. Failure to record history must not report a failed export: the file is already on disk, and retrying would duplicate it.
 
 **Every column is a copy taken at the time**, including the develop settings the render carried. A row that read the photograph's _current_ edits would answer the one question this page exists for wrongly: exporting, moving a slider and exporting again lists two files, and what each was written with is what tells them apart. The `edits` column follows the request's own `includeEdits`, so an export that deliberately left them out records none rather than the ones it ignored.
 

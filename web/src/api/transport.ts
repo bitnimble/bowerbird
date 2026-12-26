@@ -366,11 +366,14 @@ export async function openOriginalWith(photoId: string): Promise<void> {
   await invoke('open_original_with', { photoId });
 }
 
-/** Copies a photo's original among the mobile device's own pictures, answering where it landed. */
-export async function saveOriginal(photoId: string): Promise<string> {
+/**
+ * Copies a photo's original into a folder `pickFolder` answered, or with null among the mobile
+ * device's own pictures, answering where it landed.
+ */
+export async function saveOriginal(photoId: string, folder: string | null): Promise<string> {
   const invoke = shellInvoke();
   if (invoke == null) throw new Error('saving a file to the device is the mobile app’s to do');
-  return z.string().parse(await invoke('save_original', { photoId }));
+  return z.string().parse(await invoke('save_original', { photoId, folder }));
 }
 
 /** The folder of a file the shell saved. */

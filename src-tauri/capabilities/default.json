@@ -14,6 +14,7 @@
     "allow-write-device-file",
     "allow-display-range",
     "allow-pick-export-folder",
+    "allow-export-to-folder",
     "allow-export-to-device",
     "allow-save-original",
     "allow-photo-access",

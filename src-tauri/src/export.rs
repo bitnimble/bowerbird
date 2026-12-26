@@ -22,16 +22,15 @@ use crate::export_paths::{filename_from, free};
 /// Three answers rather than an `Option`, because the page does something different with
 /// each: `Unsupported` saves among the device's own pictures, `Dismissed` is a reader
 /// saying no and reports nothing at all.
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum Folder {
-    /// Built only off the desktop, so a desktop build is where it reads as dead.
-    #[cfg_attr(desktop, allow(dead_code))]
     Unsupported,
-    #[cfg_attr(not(desktop), allow(dead_code))]
     Dismissed,
-    #[cfg_attr(not(desktop), allow(dead_code))]
-    Picked { path: String },
+    /// On Android the `content://` tree the reader granted, which no path stands for.
+    Picked {
+        path: String,
+    },
 }
 
 /// The reader's own folder dialog.
@@ -39,41 +38,42 @@ pub enum Folder {
 /// Asynchronous because the portal on Linux is a D-Bus round trip: the blocking form would
 /// hold the IPC thread for as long as the reader took to choose.
 #[tauri::command]
-pub async fn pick_export_folder() -> Folder {
-    picked().await
+pub async fn pick_export_folder(app: tauri::AppHandle<crate::Runtime>) -> Result<Folder, String> {
+    picked(&app).await
 }
 
 #[cfg(desktop)]
-async fn picked() -> Folder {
-    rfd::AsyncFileDialog::new()
-        .pick_folder()
-        .await
-        .map_or(Folder::Dismissed, |folder| Folder::Picked {
-            path: folder.path().to_string_lossy().into_owned(),
-        })
+async fn picked(_app: &tauri::AppHandle<crate::Runtime>) -> Result<Folder, String> {
+    let folder = rfd::AsyncFileDialog::new().pick_folder().await;
+    Ok(folder.map_or(Folder::Dismissed, |folder| Folder::Picked {
+        path: folder.path().to_string_lossy().into_owned(),
+    }))
 }
 
-/// The mobile app has no folder to pick: storage is scoped, a folder is a granted tree rather
-/// than a path, and `rfd` has no mobile backend at all.
-#[cfg(not(desktop))]
-async fn picked() -> Folder {
-    Folder::Unsupported
+#[cfg(mobile)]
+async fn picked(app: &tauri::AppHandle<crate::Runtime>) -> Result<Folder, String> {
+    crate::photos::pick_folder(app).await
 }
 
 /// Renders one photograph at the reader's settings and writes it into `folder`, answering
-/// with the path it was written to.
+/// with the path it was written to, or on Android the folder's name and the file's.
 ///
 /// `options` is carried through opaquely: what a container can hold is the server's table
 /// (`schemas/export.ts`), and a second copy of it here would be a second answer to the same
 /// question.
 #[tauri::command]
 pub async fn export_to_folder(
+    app: tauri::AppHandle<crate::Runtime>,
     folder: String,
     photo_id: String,
     options: serde_json::Value,
     run_id: String,
 ) -> Result<String, String> {
-    let (reply, named) = answered(rendered(&photo_id, &options, &run_id)?).await?;
+    let request = rendered(&photo_id, &options, &run_id)?;
+    if cfg!(mobile) {
+        return onto_device(&app, request, Some(&folder)).await;
+    }
+    let (reply, named) = answered(request).await?;
     let bytes = reply
         .bytes()
         .await
@@ -83,7 +83,7 @@ pub async fn export_to_folder(
     Ok(path.to_string_lossy().into_owned())
 }
 
-/// The same, among the device's own pictures, for a phone or a tablet, which has no folder to pick.
+/// The same, among the device's own pictures, for a device with no folder picker, as a television.
 #[tauri::command]
 pub async fn export_to_device(
     app: tauri::AppHandle<crate::Runtime>,
@@ -91,17 +91,20 @@ pub async fn export_to_device(
     options: serde_json::Value,
     run_id: String,
 ) -> Result<String, String> {
-    onto_device(&app, rendered(&photo_id, &options, &run_id)?).await
+    onto_device(&app, rendered(&photo_id, &options, &run_id)?, None).await
 }
 
-/// Copies the file the camera wrote to the device's own pictures, answering with where it landed.
+/// Copies the file the camera wrote into `folder`, or without one to the device's own pictures,
+/// answering with where it landed.
 #[tauri::command]
 pub async fn save_original(
     app: tauri::AppHandle<crate::Runtime>,
     photo_id: String,
+    folder: Option<String>,
 ) -> Result<String, String> {
     let url = format!("/image/{photo_id}/download/original");
-    onto_device(&app, crate::server::request(reqwest::Method::GET, &url)?).await
+    let request = crate::server::request(reqwest::Method::GET, &url)?;
+    onto_device(&app, request, folder.as_deref()).await
 }
 
 fn rendered(
@@ -146,10 +149,12 @@ fn refusal(body: &[u8]) -> Option<String> {
     Some(envelope["error"]["message"].as_str()?.to_owned())
 }
 
-/// Through a file in the app's cache, since only Android's own code may write to its media store.
+/// Through a file in the app's cache, since only Android's own code may write to its media store
+/// or to a folder the reader picked.
 async fn onto_device(
     app: &tauri::AppHandle<crate::Runtime>,
     request: reqwest::RequestBuilder,
+    folder: Option<&str>,
 ) -> Result<String, String> {
     let (mut reply, named) = answered(request).await?;
     let media_type = reply
@@ -169,7 +174,7 @@ async fn onto_device(
         file.write_all(&chunk).map_err(unwritten)?;
     }
     drop(file);
-    crate::photos::save(app, &staged.0, &named, &media_type).await
+    crate::photos::save(app, &staged.0, &named, &media_type, folder).await
 }
 
 /// A file in the app's cache that goes when this does.

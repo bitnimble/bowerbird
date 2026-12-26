@@ -33,7 +33,7 @@ type Picker = (options?: {
  *
  * `count` is how many files are coming: one, in a browser, is a download, which is where a
  * single file goes without being asked about anywhere else on the web. The shell asks either
- * way - it writes with the reader's own filesystem, and its dialog remembers where.
+ * way, where the device has a picker to ask with.
  *
  * **Must be reached inside the click that started the export.** `showDirectoryPicker` needs
  * transient activation, so anything awaited before this runs turns the picker into a silent

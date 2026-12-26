@@ -69,6 +69,9 @@ const FEATURES = [
   '<uses-feature android:name="android.software.leanback" android:required="false" />',
   '<uses-feature android:name="android.hardware.touchscreen" android:required="false" />',
 ];
+// From 11 an app sees no other that it doesn't name, so `PhotosPlugin.kt` would find no folder picker.
+const QUERIES =
+  '<queries><intent><action android:name="android.intent.action.OPEN_DOCUMENT_TREE" /></intent></queries>';
 const LAUNCHER = '<category android:name="android.intent.category.LAUNCHER" />';
 const TV_LAUNCHER = '<category android:name="android.intent.category.LEANBACK_LAUNCHER" />';
 
@@ -215,7 +218,7 @@ function patchProject(app: string): void {
       manifest = manifest.replace('<application', `<application\n        ${attribute}`);
     }
   }
-  for (const declaration of [...MEDIA_PERMISSIONS, ...FEATURES]) {
+  for (const declaration of [...MEDIA_PERMISSIONS, ...FEATURES, QUERIES]) {
     if (!manifest.includes(declaration)) {
       manifest = manifest.replace('<application', `${declaration}\n    <application`);
     }

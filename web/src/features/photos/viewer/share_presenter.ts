@@ -1,6 +1,7 @@
 import { type ViewerRendition } from '../../../../../src/schemas/settings';
 import { REQUEST_ACTIVITY_HEADER } from '../../../../../src/schemas/request_activity';
 import { photosApi } from '../../../api/photos';
+import { pickFolder } from '../../../api/pick_folder';
 import {
   folderOf,
   inMobileApp,
@@ -17,6 +18,7 @@ import { PhotosPresenterStrings } from '../photos_presenter.strings';
 export class SharePresenter {
   private shareable: { key: string; file: Promise<File> } | null = null;
   private sharing = false;
+  private choosing = false;
 
   constructor(
     private readonly store: ViewerStore,
@@ -99,14 +101,22 @@ export class SharePresenter {
   }
 
   private async saveToDevice(photoId: string): Promise<void> {
-    const saving = this.toasts.showProgress(PhotosPresenterStrings.savingOriginal(), 0);
+    if (this.choosing) return;
+    this.choosing = true;
+    let saving: number | null = null;
     let outcome: string;
     try {
-      outcome = PhotosPresenterStrings.savedTo(folderOf(await saveOriginal(photoId)));
+      const folder = await pickFolder().finally(() => {
+        this.choosing = false;
+      });
+      if (folder.kind === 'dismissed') return;
+      saving = this.toasts.showProgress(PhotosPresenterStrings.savingOriginal(), 0);
+      const saved = await saveOriginal(photoId, folder.kind === 'picked' ? folder.path : null);
+      outcome = PhotosPresenterStrings.savedTo(folderOf(saved));
     } catch {
       outcome = PhotosPresenterStrings.downloadFailed();
     }
-    this.toasts.dismiss(saving);
+    if (saving != null) this.toasts.dismiss(saving);
     this.toasts.show(outcome);
   }
 

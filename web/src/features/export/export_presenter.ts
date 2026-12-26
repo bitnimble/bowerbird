@@ -27,6 +27,7 @@ export class ExportPresenter {
   }
 
   private toast: number | null = null;
+  private choosing = false;
 
   /**
    * Opens over one photograph or a selection.
@@ -102,7 +103,9 @@ export class ExportPresenter {
   @action.bound
   async run(): Promise<void> {
     const target = this.store.target;
-    if (target == null) return;
+    // The dialog can still be pressed until the picker covers it, which would open a second.
+    if (target == null || this.choosing) return;
+    this.choosing = true;
     const chosen = this.sink(this.store.count);
     const options = this.store.effective;
     let job: ExportJob;
@@ -120,6 +123,8 @@ export class ExportPresenter {
     } catch {
       this.failed(ExportStrings.couldNotStart());
       return;
+    } finally {
+      this.choosing = false;
     }
     this.queued(job);
     this.close();

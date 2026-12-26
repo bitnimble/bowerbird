@@ -110,6 +110,19 @@ test('a reader never asked for a folder is told which one the photos went to', a
   );
 });
 
+test('a second press while the folder is being chosen does not ask again', async () => {
+  let asked = 0;
+  const presenter = new ExportPresenter(new ExportStore(), sidebar, toasts, () => {
+    asked += 1;
+    return Promise.resolve(null);
+  });
+  presenter.openFor({ photo_ids: ['a'] }, 1, null);
+  await Promise.all([presenter.run(), presenter.run()]);
+  expect(asked).toBe(1);
+  await presenter.run();
+  expect(asked).toBe(2);
+});
+
 // The dialog is a form, not a progress bar: a selection is one render per photograph, and the
 // reader gets their library back the moment they have said what they want.
 test('the dialog closes on the click that queues the run, before a file is written', async () => {

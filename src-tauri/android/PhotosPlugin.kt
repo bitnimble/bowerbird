@@ -13,6 +13,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
@@ -20,9 +21,8 @@ import android.webkit.MimeTypeMap
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.annotation.RequiresApi
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -59,10 +59,24 @@ class SaveMediaArgs {
     lateinit var path: String
     lateinit var name: String
     lateinit var mediaType: String
+    /** The tree [PhotosPlugin.pickFolder] answered, or null for the device's own pictures. */
+    var folder: String? = null
 }
 
 @TauriPlugin
 class PhotosPlugin(private val activity: Activity) : Plugin(activity) {
+    // Android drops an activity launched from the background, and its request would never answer.
+    // Tracked, not read off `activity`, which a change of font size replaces under this plugin.
+    private var onScreen = true
+
+    override fun onResume(activity: AppCompatActivity) {
+        onScreen = true
+    }
+
+    override fun onStop(activity: AppCompatActivity) {
+        onScreen = false
+    }
+
     @Command
     fun access(invoke: Invoke) {
         invoke.resolve(state())
@@ -105,8 +119,7 @@ class PhotosPlugin(private val activity: Activity) : Plugin(activity) {
             invoke.resolve()
             return
         }
-        // Android drops activity launches from the background, and the request would never answer.
-        if (!(activity as LifecycleOwner).lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+        if (!onScreen) {
             invoke.reject("the app is in the background, so Android can't be asked to change these photos")
             return
         }
@@ -168,11 +181,45 @@ class PhotosPlugin(private val activity: Activity) : Plugin(activity) {
         }.start()
     }
 
-    /** Copies a file of the app's own to where the gallery shows it, or to Download if it's no image. */
+    @Command
+    fun pickFolder(invoke: Invoke) {
+        val asking = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        val picker = activity.packageManager.resolveActivity(asking, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+        // A television's stub says "not supported" and finishes, which reads as the reader declining.
+        if (picker == null || picker.endsWith(TV_STUBS)) {
+            invoke.resolve(JSObject().apply { put("kind", "unsupported") })
+            return
+        }
+        if (!onScreen) {
+            invoke.reject("the app is in the background, so Android can't show its folder picker")
+            return
+        }
+        startActivityForResult(invoke, asking, "folderAnswered")
+    }
+
+    @ActivityCallback
+    private fun folderAnswered(invoke: Invoke, result: ActivityResult) {
+        val folder = result.data?.data
+        invoke.resolve(
+            JSObject().apply {
+                put("kind", if (folder == null) "dismissed" else "picked")
+                if (folder != null) put("path", folder.toString())
+            },
+        )
+    }
+
+    /**
+     * Copies a file of the app's own into the folder picked, or without one to where the gallery
+     * shows it, or to Download if it's no image.
+     */
     @Command
     fun saveMedia(invoke: Invoke) {
+        val picked = invoke.parseArgs(SaveMediaArgs::class.java).folder != null
         // From 10 the media store takes an app's own files without leave.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && !granted(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
+        if (!picked && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            !granted(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        ) {
             handle!!.requestPermissions(invoke, arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), "saveAnswered")
             return
         }
@@ -192,18 +239,17 @@ class PhotosPlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(SaveMediaArgs::class.java)
         Thread {
             try {
-                // The media store refuses a type Android has no extension for: JPEG XL, some RAWs.
+                // Under a type Android has no extension for (JPEG XL, some RAWs) a repeated name is
+                // numbered past its own, `IMG.CR3 (1)`, and the media store is reported to refuse it.
                 val known = MimeTypeMap.getSingleton().hasMimeType(args.mediaType)
                 val mediaType = if (known) args.mediaType else "application/octet-stream"
-                val image = mediaType.startsWith("image/")
-                val parent = if (image) Environment.DIRECTORY_PICTURES else Environment.DIRECTORY_DOWNLOADS
-                val folder = "$parent/Bowerbird"
-                val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    insertMedia(args, mediaType, image, folder)
+                val picked = args.folder
+                val saved = if (picked == null) {
+                    saveAmongMedia(args, mediaType)
                 } else {
-                    writeMedia(args, mediaType, folder)
+                    createDocument(args, mediaType, Uri.parse(picked))
                 }
-                invoke.resolve(JSObject().apply { put("saved", "$folder/$name") })
+                invoke.resolve(JSObject().apply { put("saved", saved) })
             } catch (err: Exception) {
                 invoke.reject(err.message ?: err.toString())
             }
@@ -342,6 +388,43 @@ class PhotosPlugin(private val activity: Activity) : Plugin(activity) {
         return media
     }
 
+    /** A name the folder already holds is its provider's to number, as Android's own does. */
+    private fun createDocument(args: SaveMediaArgs, mediaType: String, tree: Uri): String {
+        val resolver = activity.contentResolver
+        val id = DocumentsContract.getTreeDocumentId(tree)
+        val folder = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+        val document = DocumentsContract.createDocument(resolver, folder, mediaType, args.name)
+            ?: throw IOException("Android would not add ${args.name} to $folder")
+        try {
+            copyInto(document, args.path)
+        } catch (err: Exception) {
+            runCatching { DocumentsContract.deleteDocument(resolver, document) }
+            throw err
+        }
+        // The file is saved by here, so a provider that won't name it is no failure to retry.
+        val nameOf = { uri: Uri ->
+            runCatching { textOf(uri, DocumentsContract.Document.COLUMN_DISPLAY_NAME) }.getOrNull()
+        }
+        return "${nameOf(folder) ?: id}/${nameOf(document) ?: args.name}"
+    }
+
+    private fun copyInto(uri: Uri, path: String) {
+        val out = activity.contentResolver.openOutputStream(uri) ?: throw IOException("Android would not open $uri")
+        out.use { File(path).inputStream().use { file -> file.copyTo(it) } }
+    }
+
+    private fun saveAmongMedia(args: SaveMediaArgs, mediaType: String): String {
+        val image = mediaType.startsWith("image/")
+        val parent = if (image) Environment.DIRECTORY_PICTURES else Environment.DIRECTORY_DOWNLOADS
+        val folder = "$parent/Bowerbird"
+        val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            insertMedia(args, mediaType, image, folder)
+        } else {
+            writeMedia(args, mediaType, folder)
+        }
+        return "$folder/$name"
+    }
+
     /** Answers the name Android gave it, which it numbers where the folder already holds that one. */
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun insertMedia(args: SaveMediaArgs, mediaType: String, image: Boolean, folder: String): String {
@@ -359,8 +442,7 @@ class PhotosPlugin(private val activity: Activity) : Plugin(activity) {
         }
         val uri = resolver.insert(collection, described) ?: throw IOException("Android would not add ${args.name}")
         try {
-            val out = resolver.openOutputStream(uri) ?: throw IOException("Android would not open $uri")
-            out.use { File(args.path).inputStream().use { file -> file.copyTo(it) } }
+            copyInto(uri, args.path)
             val finished = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
             if (resolver.update(uri, finished, null, null) == 0) throw IOException("Android would not finish $uri")
         } catch (err: Exception) {
@@ -403,5 +485,7 @@ class PhotosPlugin(private val activity: Activity) : Plugin(activity) {
         const val THUMBNAIL_EDGE = 512
         const val GONE = "gone"
         const val DECLINED = "declined"
+        // A suffix: Google renames the packages of AOSP apps it ships, `com.google.android.…`.
+        const val TV_STUBS = ".android.tv.frameworkpackagestubs"
     }
 }

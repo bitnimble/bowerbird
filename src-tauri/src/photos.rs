@@ -42,15 +42,30 @@ pub async fn ask_photo_access(
     platform::run(&app, command).await
 }
 
-/// Copies `file` into the device's own pictures as `name`, answering with the folder and the name
-/// it landed under.
+/// Asks the reader for a folder, where the device has a picker to ask with.
+#[cfg(mobile)]
+pub(crate) async fn pick_folder(
+    app: &tauri::AppHandle<crate::Runtime>,
+) -> Result<crate::export::Folder, String> {
+    match platform::run(app, "pickFolder").await {
+        Ok(folder) => Ok(folder.unwrap_or(crate::export::Folder::Unsupported)),
+        Err(err) => {
+            crate::app_log::error(format!("could not open the folder picker: {err}"));
+            Err(err)
+        }
+    }
+}
+
+/// Copies `file` into `folder`, one [`pick_folder`] answered, or without one into the device's own
+/// pictures, as `name`. Answers with the folder's name and the one the file landed under.
 pub(crate) async fn save(
     app: &tauri::AppHandle<crate::Runtime>,
     file: &std::path::Path,
     name: &str,
     media_type: &str,
+    folder: Option<&str>,
 ) -> Result<String, String> {
-    platform::save(app, file, name, media_type).await
+    platform::save(app, file, name, media_type, folder).await
 }
 
 #[cfg(target_os = "android")]
@@ -94,7 +109,7 @@ mod platform {
             .run_mobile_plugin_async(command, ())
             .await
             .map(Some)
-            .map_err(|err| format!("could not ask about the device's photos: {err}"))
+            .map_err(|err| format!("{command} failed: {err}"))
     }
 
     pub(super) async fn save(
@@ -102,13 +117,21 @@ mod platform {
         file: &Path,
         name: &str,
         media_type: &str,
+        folder: Option<&str>,
     ) -> Result<String, String> {
         #[derive(serde::Deserialize)]
         struct Saved {
             saved: String,
         }
-        let args = serde_json::json!({ "path": file, "name": name, "mediaType": media_type });
-        let _one_at_a_time = ASKING.lock().await;
+        let args = serde_json::json!({
+            "path": file, "name": name, "mediaType": media_type, "folder": folder,
+        });
+        // Into a picked folder Android asks for nothing, so a run already saving isn't held up by
+        // the picker open for the next.
+        let _one_at_a_time = match folder {
+            Some(_) => None,
+            None => Some(ASKING.lock().await),
+        };
         let answer = app
             .state::<Photos>()
             .0
@@ -122,13 +145,16 @@ mod platform {
                 Err("This device hasn't allowed Bowerbird to save photos".into())
             }
             Err(err) => {
-                crate::app_log::error(format!("could not save {name} to this device: {err}"));
-                Err(format!("We couldn't save {name} to this device"))
+                crate::app_log::error(format!("could not save {name}: {err}"));
+                Err(match folder {
+                    Some(_) => format!("We couldn't save {name} to that folder"),
+                    None => format!("We couldn't save {name} to this device"),
+                })
             }
         }
     }
 
-    // As `GRANTING`, for the one pending permission request.
+    // As `GRANTING`, for the one pending permission request and the one pending activity.
     static ASKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     #[derive(serde::Deserialize)]
@@ -301,6 +327,7 @@ mod platform {
         _file: &std::path::Path,
         name: &str,
         _media_type: &str,
+        _folder: Option<&str>,
     ) -> Result<String, String> {
         Err(format!("this platform has nowhere to save {name}"))
     }
