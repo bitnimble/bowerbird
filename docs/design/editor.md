@@ -222,7 +222,7 @@ The room is a photographed one: an equirectangular HDR map from Poly Haven, CC0,
 `bun run get:environments` and chosen from the Lighting panel - a room lit by its windows at midday
 (`poly_haven_studio`), open grass under a clear sun (`meadow_2`), and a hotel bedroom at dusk under
 warm downlights (`hotel_room`). The editor fetches the one a reader picks, from a hashed name beside
-the module as PMRID's weights are (`scripts/hash-pkg.ts`); the native tests read the getter's tree.
+the module as PMRID's weights are (`scripts/build-wasm/hash-pkg.ts`); the native tests read the getter's tree.
 Each map's brightest light is the lamp. `print_environment_build.slang` turns the map so that light
 hangs where the preset puts it, takes it out - every texel within a few degrees of it brighter than a
 threshold clipped to the threshold - and builds a mip chain, so the lamp is drawn once, by the direct
@@ -399,7 +399,7 @@ The landing site's HDR page makes the case for HDR in pictures: four raw files, 
 
 **Its copy never names this app.** The argument about 8-bit photographs applies wherever readers develop raws and should be checkable against their experience. The closing section defines each pair - one raw, same settings, different container - without naming its producer. Copy addresses photographers through stops, clipping and channels, not PQ, transfer curves or nits.
 
-**The HDR arm comes out of `runJob`** (`scripts/demo-assets.ts`) at the settings the app ships with - `SettingsSchema.parse({})`, not a table of numbers copied into the script - with only the size changed, 1200px rather than 3840.
+**The HDR arm comes out of `runJob`** (`scripts/demo-assets/index.ts`) at the settings the app ships with - `SettingsSchema.parse({})`, not a table of numbers copied into the script - with only the size changed, 1200px rather than 3840.
 
 **The 8-bit arm is derived from that file rather than asked for as a second target**, and getting this wrong is what the first version of the page did. A library's SDR rendition is _not_ the HDR one with its highlights removed: it came off LibRaw's sRGB output, auto-brightened and fitted to the camera's JPEG (§10.8), where the HDR one is a scene-linear decode graded against a quantile (§10.7.1). On a daylight frame those land in nearly the same place. On a night frame they do not - measured on the neon sign, the SDR arm sat at a black level of 0.059 with a red cast where the HDR arm was at 0.003 and neutral, and on the WC sign it was darker everywhere rather than only in the highlights. Both are defensible renderings and neither is a bug. But a page whose entire claim is _the same picture with less room at the top_ cannot be built from two pictures that disagree at the bottom, and a reader looking at those pairs correctly reported that the 8-bit one was simply broken.
 

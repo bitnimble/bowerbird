@@ -542,7 +542,7 @@ fn rotate_samples(
 ///
 /// **libavif reads it, which took the pinned build.** The API arrived in 1.1 behind a compile flag
 /// and settled in 1.2; Ubuntu's 1.0.4 and Debian's 1.1.1 have no gain map symbols at all, so
-/// `scripts/get-codecs.ts` builds the version this needs.
+/// `scripts/get-codecs/index.ts` builds the version this needs.
 ///
 /// The terms come back in ISO 21496-1's own shape, which is the shape `linearise` applies, so
 /// nothing here re-derives them. None where the file carries no map, which is most AVIFs.

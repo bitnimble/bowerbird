@@ -8,7 +8,7 @@ import { APP_BINARY, CDP_URL, SHELL_ARGS } from './shell';
 // Attached to over CDP rather than driven through WebDriver, since a Chromium already speaks it.
 //
 // `webServer` launches the binary and waits for the CDP port to answer, then kills it. On a
-// headless box the webview still needs a display, so `scripts/e2e-tauri-full.ts` wraps the
+// headless box the webview still needs a display, so `scripts/e2e-tauri-full/index.ts` wraps the
 // whole run in `xvfb-run`, and the launch inherits it.
 //
 // Specs are `*.desktop.ts`, a suffix neither the `web/e2e` Playwright runner nor `bun test

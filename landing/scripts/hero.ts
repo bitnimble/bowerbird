@@ -5,12 +5,12 @@
 //   bun run landing/scripts/hero.ts
 //
 // Run by the hero capture itself, under bun for the FFI. `ffmpeg` and `avifenc` are needed, as for
-// `scripts/demo-assets.ts`, and `bun run build:native` for the 10-bit copy.
+// `scripts/demo-assets/index.ts`, and `bun run build:native` for the 10-bit copy.
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { exited, run } from '../../scripts/spawned';
+import { exited, run } from '../../scripts/base/spawned';
 import { SDR_MATCHES, sdrMatchSuffix, type SdrMatch } from '../../src/schemas/sdr_match';
 import { SettingsSchema } from '../../src/schemas/settings';
 import { encoderQuality } from '../../src/services/processing/analysis/quality';
@@ -90,7 +90,7 @@ async function writeSdr(): Promise<void> {
  * The shot taken to PQ with SDR white at `WHITE_NITS`, and the rendition laid over the photo.
  *
  * Tagged and subsampled like a rendition, 9/16/9 4:2:0 10-bit, so it is its own Firefox copy where
- * the platform shows video as a still (`demo-assets.ts`'s swatches).
+ * the platform shows video as a still (`scripts/demo-assets/index.ts`'s swatches).
  */
 async function writeHdr(rect: Rect): Promise<void> {
   const pq = `t=smpte2084:p=bt2020:m=bt2020nc:r=limited:npl=${WHITE_NITS}`;

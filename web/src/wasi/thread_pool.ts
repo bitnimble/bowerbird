@@ -25,7 +25,7 @@ export interface ThreadedExports {
   __wasm_call_ctors(): void;
 }
 
-/** The module's own `--max-memory` (`scripts/build-wasi-modules.ts`), in 64KiB pages. */
+/** The module's own `--max-memory` (`scripts/build-wasm/build-wasi-modules.ts`), in 64KiB pages. */
 const MAX_PAGES = 16384;
 
 /** How long a spawn waits for a thread that is still returning to free its slot. */

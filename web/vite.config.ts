@@ -3,7 +3,7 @@ import { type ViteDevServer, defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import stylex from '@stylexjs/unplugin';
 import { SLANG, buildWebShaders } from '../scripts/build-web-shaders';
-import { viteAllowedHosts } from '../scripts/vite_allowed_hosts';
+import { viteAllowedHosts } from '../scripts/base/vite_allowed_hosts';
 import { PathSegment, route } from '../src/schemas/route';
 import { CROSS_ORIGIN_ISOLATION } from '../src/schemas/isolation';
 

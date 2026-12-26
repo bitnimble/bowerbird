@@ -20,7 +20,7 @@
     },
     {
       "commands": ["Bash(cargo:*)", "Bash(cargo)"],
-      "reason": "We have a blessed scripts/cargo.ts that you should use instead, which automatically cleans up superceded build files."
+      "reason": "We have a blessed scripts/cargo/index.ts that you should use instead, which automatically cleans up superceded build files."
     },
     {
       "commands": [

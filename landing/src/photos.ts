@@ -1,7 +1,7 @@
 import type { SdrMatch } from '../../src/schemas/sdr_match';
 import type { HdrSource } from '../../web/src/avif/hdr_pictures';
 
-/** The photographs the HDR demo and page compare, in both ranges. Built by `scripts/demo-assets.ts`. */
+/** The photographs the HDR demo and page compare, in both ranges. Built by `scripts/demo-assets/index.ts`. */
 export type Scene = 'gamut' | 'whites' | 'sun' | 'saturated';
 
 export const SCENES: readonly Scene[] = ['gamut', 'whites', 'sun', 'saturated'];

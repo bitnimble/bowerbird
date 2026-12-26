@@ -2553,7 +2553,7 @@ impl HeldRaw {
 }
 
 /// The 2x upscaler over one mosaic held on the page's device, for measuring the WGSL arms in a
-/// browser (`scripts/upscale-bench-browser.ts`).
+/// browser (`scripts/upscale-bench-browser/index.ts`).
 #[wasm_bindgen]
 pub struct UpscaleTrial {
     upscaler: denoise::upscale::Upscaler,

@@ -46,7 +46,7 @@ RUN --mount=type=cache,id=bowerbird-cross-pinned,target=/root/.cache,sharing=loc
   rm -f /root/.cache/bowerbird/*/*.lock \
   && bun run get:shell \
   && bun run get:vpx \
-  && bun run scripts/prune-pinned.ts \
+  && bun run scripts/prune-pinned/index.ts \
   && for name in slangc pmrid upscaler environments vpx; do \
        tree="$(readlink "native/rawshim/.$name")" \
        && rm "native/rawshim/.$name" \
@@ -85,15 +85,15 @@ RUN --mount=type=cache,target=/root/.cargo/registry \
     --mount=type=cache,target=/app/src-tauri/target \
   bun run build:wasm \
   && bun run get:tauri \
-  && BOWERBIRD_ANDROID_DIST_DIR=/out/installer/android-arm64 bun run scripts/android-build.ts --dev
+  && BOWERBIRD_ANDROID_DIST_DIR=/out/installer/android-arm64 bun run scripts/android-build/index.ts --dev
 
 FROM scratch AS android-dist
 COPY --from=android /out/ /
 
 # macOS from Linux, through osxcross and an SDK packaged from Xcode, which Apple does not let
-# anyone redistribute: `release-check.ts` hands it in as the `macos-sdk` build context. The
+# anyone redistribute: `scripts/release-check/index.ts` hands it in as the `macos-sdk` build context. The
 # native library is built without `renditions`, since the codecs are built by vcpkg for the
-# machine it runs on and not cross; and the `.app` is `mac-build.ts`'s, without the `.dmg`.
+# machine it runs on and not cross; and the `.app` is `scripts/mac-build/index.ts`'s, without the `.dmg`.
 FROM cross AS osxcross
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
@@ -123,10 +123,10 @@ RUN --mount=type=cache,target=/root/.cargo/registry \
     --mount=type=cache,target=/app/src-tauri/target \
   bun run build:wasm \
   && bun run get:tauri \
-  && bun run scripts/osxcross.ts bun run build:native:release --target aarch64-apple-darwin --no-default-features \
+  && bun run scripts/osxcross/index.ts bun run build:native:release --target aarch64-apple-darwin --no-default-features \
   && bun run build:sidecar --target aarch64-apple-darwin \
-  && bun run scripts/mac-build.ts \
-  && bun run scripts/build-payload.ts --target aarch64-apple-darwin --out /out/payload
+  && bun run scripts/mac-build/index.ts \
+  && bun run scripts/build-payload/index.ts --target aarch64-apple-darwin --out /out/payload
 
 FROM scratch AS macos-dist
 COPY --from=macos /out/ /
@@ -157,8 +157,8 @@ RUN --mount=type=cache,target=/root/.cargo/registry \
   && eval "$xwin_env" \
   && bun run build:native:release --target x86_64-pc-windows-msvc --no-default-features \
   && bun run build:sidecar --target x86_64-pc-windows-msvc \
-  && bun run scripts/bundle-app.ts --target x86_64-pc-windows-msvc --bundles nsis --runner cargo-xwin \
-  && bun run scripts/build-payload.ts --target x86_64-pc-windows-msvc --out /out/payload \
+  && bun run scripts/bundle-app/index.ts --target x86_64-pc-windows-msvc --bundles nsis --runner cargo-xwin \
+  && bun run scripts/build-payload/index.ts --target x86_64-pc-windows-msvc --out /out/payload \
   && mkdir -p /out/installer/windows-x86_64 \
   && cp src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe /out/installer/windows-x86_64/
 

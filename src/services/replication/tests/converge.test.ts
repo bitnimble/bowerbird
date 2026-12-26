@@ -37,7 +37,7 @@ const fileOf = (id: string): string =>
   id.endsWith('-jpeg') ? `${id.slice(0, -'-jpeg'.length)}.jpg` : `${id}.arw`;
 const SHOOTS = ['s1', 's2'];
 // Where this process's seeds start, so a long run can be split across several of them
-// (`scripts/converge.ts`, which is what `bun run converge` drives).
+// (`scripts/converge/index.ts`, which is what `bun run converge` drives).
 const FIRST_SEED = Number(process.env.BOWERBIRD_CONVERGE_FIRST_SEED ?? 1);
 const SEEDS = Array.from(
   { length: Number(process.env.BOWERBIRD_CONVERGE_SEEDS ?? 40) },

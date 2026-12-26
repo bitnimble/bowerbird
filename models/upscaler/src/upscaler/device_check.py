@@ -1,6 +1,6 @@
 """Every arm of the device upscaler (`native/denoise/src/upscale.rs`) held against torch on one cached
 crop, without grain and at full strength: natively through `examples/upscale_bench.rs`, whole and in
-tiles small enough to cross, and in Chromium through `scripts/upscale-bench-browser.ts`.
+tiles small enough to cross, and in Chromium through `scripts/upscale-bench-browser/index.ts`.
 
     uv run python -m upscaler.device_check <record stem> <crop> [weights dir]
 """
@@ -54,7 +54,7 @@ def main() -> None:
             subprocess.run(
                 native + [str(folder)] + ([str(tile)] if tile else []), check=True, capture_output=True, env=environment
             )
-        browser = ["bun", "run", "scripts/upscale-bench-browser.ts", str(weights), "check", str(given)]
+        browser = ["bun", "run", "scripts/upscale-bench-browser/index.ts", str(weights), "check", str(given)]
         subprocess.run(
             browser + [str(width), str(height), *sensor, str(Path(scratch) / "tile-whole")],
             check=True,

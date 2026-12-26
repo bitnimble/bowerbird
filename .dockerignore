@@ -26,7 +26,7 @@ core.[0-9]*
 **/target
 # Built by the image's own stages, from the version of the source the image has.
 # A host copy arrives ahead of the build that would produce it: the `slangc`
-# stage's `get-slangc.ts` finds a compiler and skips the fetch, `.codecs` is a
+# stage's `scripts/get-slangc/index.ts` finds a compiler and skips the fetch, `.codecs` is a
 # symlink into the host's cache that `native` then copies the image's tree onto,
 # and `COPY web ./web` lands host-built assets on top of the ones vite just wrote.
 native/rawshim/.slangc
@@ -40,7 +40,7 @@ native/rawshim/.swiftshader
 native/rawshim/.vpx
 native/rawshim/pkg
 assets/reference_frame.ARW
-# Generated with this machine's SDK paths baked in (`android-build.ts`), and the build
+# Generated with this machine's SDK paths baked in (`scripts/android-build/index.ts`), and the build
 # outputs a desktop build leaves beside it.
 src-tauri/gen/android
 src-tauri/binaries

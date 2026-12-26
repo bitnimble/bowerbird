@@ -2,9 +2,9 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "ignorePatterns": ["node_modules", "web/dist", "landing/dist", "native", ".scratch-*.ts"],
   "jsPlugins": [
-    "./scripts/oxlint-plugin-strings.ts",
-    "./scripts/oxlint-plugin-ids.ts",
-    "./scripts/oxlint-plugin-deletions.ts"
+    "./scripts/oxlint-plugins/strings.ts",
+    "./scripts/oxlint-plugins/ids.ts",
+    "./scripts/oxlint-plugins/deletions.ts"
   ],
   "rules": {
     "no-console": "error",

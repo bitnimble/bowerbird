@@ -117,7 +117,7 @@ const AT_RUNTIME = new Set([
   'release.yml',
   'installed.json',
 ]);
-// Files the getters download into trees outside the checkout (`scripts/pinned.ts`).
+// Files the getters download into trees outside the checkout (`scripts/base/pinned.ts`).
 const FETCHED = new Set(['weights.json', 'upscaler.json']);
 
 function named(token: string): boolean {
@@ -130,9 +130,11 @@ function named(token: string): boolean {
 }
 
 function exists(token: string): boolean {
-  const path = token.replace(/^\.\//, '');
+  const path = token.replace(/^(\.\.?\/)+/, '');
   if (everyPath.has(path)) return true;
   if (existsSync(join(ROOT, 'node_modules', 'typescript', 'lib', path))) return true;
+  // Every directory's `index.ts` shares the name, so only its path says which one is meant.
+  if (/\/index\.\w+$/.test(path)) return [...everyPath].some((it) => it.endsWith(`/${path}`));
   // A comment usually says `rawshim_job.ts`, or a partial path from wherever the reader is
   // assumed to be standing. Either resolves by name; the point is that the file is still
   // there under that name, not that the comment spelled its whole path.

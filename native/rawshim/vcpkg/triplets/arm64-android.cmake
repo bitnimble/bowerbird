@@ -3,7 +3,7 @@ set(VCPKG_CRT_LINKAGE static)
 set(VCPKG_LIBRARY_LINKAGE static)
 
 set(VCPKG_CMAKE_SYSTEM_NAME Android)
-# The app's `minSdk` (`scripts/android-ndk.ts`).
+# The app's `minSdk` (`scripts/base/android-ndk.ts`).
 set(VCPKG_CMAKE_SYSTEM_VERSION 24)
 set(VCPKG_MAKE_BUILD_TRIPLET "--host=aarch64-linux-android")
 # The NDK's libc++ linked in rather than shipped as `libc++_shared.so` beside `librawshim`.

@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, rmSync, utimesSync } from 'node:fs';
 import path from 'node:path';
-import { PANORAMA_VIEW_NAMES, panoramaViews } from '../../scripts/pano-views';
 import { PathSegment, route } from '../../src/schemas/route';
+import { PANORAMA_VIEW_NAMES, panoramaViews } from './pano_views';
 
 const E2E_DIR = path.dirname(new URL(import.meta.url).pathname);
 
@@ -87,7 +87,7 @@ export const XTRANS_PHOTOS_DIR = path.join(E2E_ROOT, 'xtrans-photos');
 export const XTRANS_PHOTO_NAMES = ['xtrans.raf'];
 // The panorama's, whose files are not copies of the RAW fixture: a composite needs
 // frames that overlap, and no RAW fixture is a pan. Six synthetic views of one
-// world instead, written by the crate that aligns them (`scripts/pano-views.ts`).
+// world instead, written by the crate that aligns them (`pano_views.ts`).
 //
 // Its own root for the ordinary reason and one of its own: merging writes a composite row into
 // the library, so a spec counting photographs in a shared root would see a seventh appear.
@@ -144,7 +144,7 @@ function mergeBurst(directory: string): void {
     'bun',
     [
       'run',
-      path.join(REPO_ROOT, 'scripts/cargo.ts'),
+      path.join(REPO_ROOT, 'scripts/cargo/index.ts'),
       'run',
       '--profile',
       'quick',

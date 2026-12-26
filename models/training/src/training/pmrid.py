@@ -18,7 +18,7 @@ T = TypeVar("T")
 REPOSITORY = Path(__file__).resolve().parents[4]
 SERVER = REPOSITORY / "native" / "target" / "quick" / "examples" / "pmrid_server"
 BUILD = (
-    "bun run scripts/cargo.ts build --profile quick --manifest-path native/rawshim/Cargo.toml"
+    "bun run scripts/cargo/index.ts build --profile quick --manifest-path native/rawshim/Cargo.toml"
     " --example pmrid_server"
 )
 RGGB = [0, 1, 1, 2]

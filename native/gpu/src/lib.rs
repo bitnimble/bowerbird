@@ -137,7 +137,7 @@ fn reopened(lost: &'static Gpu) -> Opened {
 /// Leaving a cargo-run process without unwinding a driver that will not survive it.
 ///
 /// **A test target that opened a device on NVIDIA faults at exit about one run in eight**, after
-/// every test has printed `ok`, which cargo reports as a target that failed and `bench.ts` reads
+/// every test has printed `ok`, which cargo reports as a target that failed and `bun run bench` reads
 /// as a stage that did not run. `LD_DEBUG=libs` puts the fault *after* the loader has called every
 /// fini including libc's and ld.so's, so nothing of ours is running: the ICD keeps threads, this
 /// device lives in a `static` that Rust never drops, and `exit` unmaps the address space out from
@@ -1157,7 +1157,7 @@ impl Gpu {
         /// the fastest and there is no option that asks for the other one, so a box with an
         /// integrated GPU beside a discrete card can only ever be measured on the card - and the
         /// two answer very differently, a small stage paying a round trip on the discrete part
-        /// that shared memory does not charge. `scripts/bench.ts` records a table for each.
+        /// that shared memory does not charge. `scripts/bench/index.ts` records a table for each.
         ///
         /// Matched on the description this prints below, case-folded, so `radv`, `3080` or
         /// `IntegratedGpu` all reach one. A name that matches nothing **panics** rather than

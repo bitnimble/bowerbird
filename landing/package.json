@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun run ../scripts/vite.ts",
-    "build": "tsc --noEmit && bun run ../scripts/vite.ts build",
-    "preview": "bun run ../scripts/vite.ts preview",
+    "dev": "bun run ../scripts/vite/index.ts",
+    "build": "tsc --noEmit && bun run ../scripts/vite/index.ts build",
+    "preview": "bun run ../scripts/vite/index.ts preview",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

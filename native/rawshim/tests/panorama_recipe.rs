@@ -16,7 +16,7 @@
 //! so a pair exchanged between two fields of the same type fails rather than passing on symmetry.
 //!
 //! ```text
-//! BOWERBIRD_WRITE_FIXTURES=1 bun run scripts/cargo.ts test --manifest-path native/rawshim/Cargo.toml --test panorama_recipe
+//! BOWERBIRD_WRITE_FIXTURES=1 bun run scripts/cargo/index.ts test --manifest-path native/rawshim/Cargo.toml --test panorama_recipe
 //! ```
 
 use composition::{Composition, LensSpec, Projection, SourceSpec, VERSION};

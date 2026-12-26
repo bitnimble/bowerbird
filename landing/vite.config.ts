@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 import remarkFrontmatter from 'remark-frontmatter';
 import remarkMdxFrontmatter from 'remark-mdx-frontmatter';
 import { defineConfig } from 'vite';
-import { viteAllowedHosts } from '../scripts/vite_allowed_hosts';
+import { viteAllowedHosts } from '../scripts/base/vite_allowed_hosts';
 
 const page = (name: string): string => fileURLToPath(new URL(name, import.meta.url));
 

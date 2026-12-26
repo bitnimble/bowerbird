@@ -17,7 +17,7 @@ for its platform, and hands off to an updater that swaps it in and restarts.
 
 The GitHub release body is the changelog, rendered from markdown in `release_notes.tsx`.
 `bun run release` writes it into `changelog.json` under the new tag, in the same commit as
-`VERSION`: `scripts/changelog.ts` has `claude -p` sort the commits since the last tag into
+`VERSION`: `scripts/changelog/index.ts` has `claude -p` sort the commits since the last tag into
 New, Improved and Fixed, keeping only what a user would notice. Without claude, or when the
 call fails, the entry is "Bug fixes and performance improvements". The workflow publishes the
 tag's entry as the release description.
@@ -54,9 +54,9 @@ install. Either may appear alone: Android and containers cannot replace themselv
 a payload without an installer is reachable only by existing installs. Failed platforms
 are absent, so their installs report no available build instead of a 404.
 The image is named only when the container job pushed it
-(`write-release-manifest.ts --image-repo`).
+(`scripts/write-release-manifest/index.ts --image-repo`).
 
-It is **generated from upload files** (`scripts/write-release-manifest.ts`). Reader and
+It is **generated from upload files** (`scripts/write-release-manifest/index.ts`). Reader and
 writer share a module and round-trip test (`release_manifest.ts`); no format library
 protects their agreement, so that test prevents unreadable releases.
 
@@ -218,9 +218,9 @@ brotli and lcms2 under libjxl - on `arm64-osx`, `x64-windows-static-md` and `x64
 phone. On Windows `-static-md` is the load-bearing half of the name: static archives against the
 _dynamic_ C runtime, which is the runtime Rust's MSVC target links.
 
-**Every version is written down once, in one vcpkg commit** (`scripts/get-codecs.ts`), which fixes
+**Every version is written down once, in one vcpkg commit** (`scripts/base/vcpkg.ts`), which fixes
 each port and the vcpkg tool alike. The tree in `~/.cache/bowerbird` is named for the hash of that
-commit and of `native/rawshim/vcpkg/` (`scripts/pinned.ts`), so moving the commit or editing an
+commit and of `native/rawshim/vcpkg/` (`scripts/base/pinned.ts`), so moving the commit or editing an
 overlay rebuilds rather than reusing. So the aom that encodes a rendition is the same on every
 machine that builds the app, and the `encode` rows of `bench.budget.json` are recorded against it.
 
@@ -242,11 +242,11 @@ file and never runs `dpkg-shlibdeps`, and the library is a resource rather than 
 of reach of a packager that did look.
 
 **On macOS the C++ runtime is the OS's, so there is nothing to carry, and that is checked.**
-`build-sidecar.ts` fails the build on anything `otool -L` names outside `/usr/lib` and `/System`:
+`scripts/build-sidecar/index.ts` fails the build on anything `otool -L` names outside `/usr/lib` and `/System`:
 a Homebrew library links on the build machine and is missing on a reader's Mac.
 
 **Linux carries its C++ runtime.** A distribution's libstdc++ is whichever that distribution
-shipped, so `build-sidecar.ts` walks what `librawshim` resolved and ships libstdc++ and libgcc_s
+shipped, so `scripts/build-sidecar/index.ts` walks what `librawshim` resolved and ships libstdc++ and libgcc_s
 into `resources/native` beside it - never the C library itself, since two of those in one process
 is not a mismatch that degrades, it is two allocators and two `errno`. Every copy gets `$ORIGIN`,
 not just the library the server opens, a search path not reaching a dependency's own dependencies.
@@ -264,7 +264,7 @@ runner's glibc and loader itself, which sharun starts every binary in it through
 
 **Windows has nothing to carry** of `rawshim.dll`'s own, the MSVC C++ runtime being the C runtime
 the shell already asks for. What still goes beside the executables is whatever the _shell_ imports, Tauri's
-`WebView2Loader.dll` among them: `build-payload.ts` copies every DLL cargo left in the release
+`WebView2Loader.dll` among them: `scripts/build-payload/index.ts` copies every DLL cargo left in the release
 directory into the tarball's root, which the updater swaps into the install directory beside
 the executables, so a fresh install and an in-place update resolve alike.
 
@@ -275,14 +275,14 @@ only from files named `lib*.so`, so Bun's own Android build ships as `libbun.so`
 Android build) and Parcel's watcher (compiled from the installed package's source, since its
 Android build is linked for 4 KB pages), both by `get:android-runtime`. Play refuses a library a
 16 KB page device cannot map, so every one links with `ANDROID_PAGE_SIZE_LINK_ARG` and
-`android-build.ts` fails a build whose APK or AAB holds one aligned to less. The Gradle project is patched to
+`scripts/android-build/index.ts` fails a build whose APK or AAB holds one aligned to less. The Gradle project is patched to
 extract them on install, to allow cleartext to `127.0.0.1` alone, and to declare the photo
-permissions and carry `PhotosPlugin.kt` (`android-build.ts`), and
-`build-sidecar.ts` fails the build on any of them needing a library outside the NDK's stable set
+permissions and carry `PhotosPlugin.kt` (`scripts/android-build/index.ts`), and
+`scripts/build-sidecar/index.ts` fails the build on any of them needing a library outside the NDK's stable set
 and what ships beside them: the codecs' libc++ is the NDK's static one, and Parcel's watcher
 wants the shared one, which ships as `libc++_shared.so`. The bundle and the page are only read,
 so they travel as the app's assets and `android.rs` unpacks them into the data directory once per
-build, keyed by the `payload-id` hash `build-sidecar.ts` writes beside them. The bundle loads each
+build, keyed by the `payload-id` hash `scripts/build-sidecar/index.ts` writes beside them. The bundle loads each
 addon through a loader that opens it from `BOWERBIRD_ADDON_DIR`.
 
 **The mobile app holds the phone's own photos and libraries synced from another device.** It
@@ -325,13 +325,13 @@ code loaded from the data directory, so the dialog offers the download and the s
 installer takes it from there.
 
 **The Play build checks for no updates.** Play forbids an app updating itself any other way, so
-`android-build.ts --play` compiles its AAB with `BOWERBIRD_UPDATE_URL` empty, which the shell
+`scripts/android-build/index.ts --play` compiles its AAB with `BOWERBIRD_UPDATE_URL` empty, which the shell
 hands the server, and Settings shows the version without a check button. Both are signed with one
 key, given to the Play Console as the app signing key, so either install updates the other. `release.yml`'s
 `play` job uploads the AAB to the internal track, behind the `play` environment's reviewer, with a
 token from Google's workload identity federation rather than a stored key.
 
-**A dev build installs beside the release app.** `android-build.ts --dev` builds
+**A dev build installs beside the release app.** `scripts/android-build/index.ts --dev` builds
 `photos.bowerbird.dev`, labelled "Bowerbird dev", signed with the debug key and checking for no
 updates, since the release APK is a different app to it. The debug key never signs the release
 package, so neither install can be replaced by the other. Only `main` reaches the release key: the
@@ -342,9 +342,9 @@ when set, so one branch build installs over the last; without it each run makes 
 ### 23.8 Versions
 
 **Root `VERSION` is the sole version source.** `src/version.ts` imports it for server
-reports and update comparisons. `bundle-app.ts`, `android-build.ts` and `mac-build.ts`
+reports and update comparisons. `scripts/bundle-app/index.ts`, `scripts/android-build/index.ts` and `scripts/mac-build/index.ts`
 pass it to Tauri as `--config`; manifests carry no separate version.
-`write-release-manifest.ts` and the APK use it in their names.
+`scripts/write-release-manifest/index.ts` and the APK use it in their names.
 
 **`bun run release` cuts one**: on a clean tree on `main` it writes the next patch version into
 `VERSION` - or the semver version it is given, or `0.0.0-<hash>` for a commit hash - commits it,
@@ -357,7 +357,7 @@ release reuse caches saved by earlier releases.
 
 **Nothing third-party is fetched twice at one pin.** Bun, Rust and the NDK are pinned once each,
 by `.bun-version`, `rust-toolchain.toml` and `.android-ndk-version`, which the workflow, both
-Dockerfiles and `android-build.ts` all read. Every download sits behind a cache: the toolchains,
+Dockerfiles and `scripts/android-build/index.ts` all read. Every download sits behind a cache: the toolchains,
 both lockfiles' packages, crates, the pinned trees, vcpkg's port builds, Gradle, the Windows
 bundler's NSIS, wasm-pack and wasm-bindgen. A cache holding
 several pins (packages, crates, pinned trees, Gradle) restores its last save when its key misses,

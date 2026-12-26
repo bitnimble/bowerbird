@@ -56,7 +56,7 @@ or cross-origin isolation unless measurements identify the 582ms as a problem.
       (`pollster::block_on` cannot block a browser thread either). Everything else, rawler
       included, already compiled for `wasm32-unknown-unknown`.
 
-      `bun run scripts/cargo.ts build --no-default-features --target wasm32-unknown-unknown
+      `bun run scripts/cargo/index.ts build --no-default-features --target wasm32-unknown-unknown
       --manifest-path native/rawshim/Cargo.toml` links a `.wasm` now. `gpu::device` is `None`
       there, because the page owns the `GPUDevice` and this crate's wasm half ends at the fit.
       Only `Gpu`'s own construction is gated, so nothing native moved.

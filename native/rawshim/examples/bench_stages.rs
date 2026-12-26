@@ -7,7 +7,7 @@
 //! One line per measurement, `fixture<TAB>stage<TAB>fastest_ms`, and nothing else on stdout.
 //! `--burst` times the hand-held merge as the fixture `burst`: the align a merge starts with, and
 //! the same `full` rendition of the merged frames, less its encode.
-//! `scripts/bench.ts` holds those against `test/fixtures/bench.budget.json`, at the default GALOSH.
+//! `scripts/bench/index.ts` holds those against `test/fixtures/bench.budget.json`, at the default GALOSH.
 //!
 //! **The whole request, not the pipeline's middle.** `job::run` over the command `bb_run_job` is
 //! handed, at the library's shipped settings, so the total is what `rendition built on demand`

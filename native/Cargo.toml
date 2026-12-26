@@ -56,7 +56,7 @@ codegen-units = 1
 # than being two choices - cargo disables incremental when LTO is on, and says so - and this is the
 # profile nothing ships from, so what is being traded away is a link nobody measures.
 #
-# **Not the benchmark's profile.** `scripts/bench.ts` builds `--release`, which is what
+# **Not the benchmark's profile.** `scripts/bench/index.ts` builds `--release`, which is what
 # `test/fixtures/bench.budget.json` is recorded against, so nothing here can move a budget.
 [profile.quick]
 inherits = "release"

@@ -299,7 +299,7 @@ pub(crate) fn start(app: &tauri::AppHandle<crate::Runtime>) -> Result<tauri::Url
     let (stderr, stderr_log) = server_stderr(&data);
     let child = command
         // Windows' sidecar is a compiled stub carrying our name and icon; without this it runs
-        // the stub rather than the bundle (`build-sidecar.ts`).
+        // the stub rather than the bundle (`scripts/build-sidecar/index.ts`).
         .env("BUN_BE_BUN", "1")
         .arg(&bundle)
         .env("PORT", port.to_string())

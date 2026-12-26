@@ -161,5 +161,5 @@ Vendored dependencies and generated files are excluded.
 
 To format selected files, run `bunx --no-install prettier --write path/to/file.ts` or
 `rustfmt --edition 2024 --config-path rustfmt.toml path/to/file.rs`. To format one Rust crate,
-run `bun run scripts/cargo.ts fmt --manifest-path native/heif/Cargo.toml`.
+run `bun run scripts/cargo/index.ts fmt --manifest-path native/heif/Cargo.toml`.
 Use the Rust edition declared in the crate's `Cargo.toml` when formatting individual files.

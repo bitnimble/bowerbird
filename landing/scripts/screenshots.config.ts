@@ -49,7 +49,7 @@ export default defineConfig({
       },
     },
     {
-      command: `bun run ../scripts/vite.ts --port ${WEB_PORT} --strictPort`,
+      command: `bun run ../scripts/vite/index.ts --port ${WEB_PORT} --strictPort`,
       cwd: path.join(REPO, 'web'),
       url: `http://127.0.0.1:${WEB_PORT}`,
       reuseExistingServer: false,

@@ -1,7 +1,7 @@
 //! Every shader in `slang/`, compiled to the WGSL both hosts run.
 //!
 //! The browser's build compiles the same files with the same compiler
-//! (`scripts/build-web-shaders.ts`), so the module the page runs and the module a rendition runs are
+//! (`scripts/build-web-shaders/index.ts`), so the module the page runs and the module a rendition runs are
 //! the same bytes. A copy beside either host would pass every test it had while diverging from what
 //! ships.
 

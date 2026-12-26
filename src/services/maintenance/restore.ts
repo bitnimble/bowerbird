@@ -1,4 +1,4 @@
-// Putting a snapshot back (§4.9). Offline, from `scripts/restore-backup.ts`,
+// Putting a snapshot back (§4.9). Offline, from `scripts/restore-backup/index.ts`,
 // because the running server holds the file this replaces.
 import { Database } from '../../db/driver';
 import { existsSync, readdirSync, statSync } from 'node:fs';

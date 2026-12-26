@@ -24,7 +24,7 @@ plugin({
 // transforms in one process, Bun's top JIT tier miscompiles the parser StyleX reads a media
 // query with, and a component whose styles have not changed fails to compile with "Invalid
 // media query syntax". jsdom's own tokenizer trips over the same miscompile in
-// `getComputedStyle`. `scripts/vite.ts` carries the same flag, the measurements and the issue.
+// `getComputedStyle`. `scripts/vite/index.ts` carries the same flag, the measurements and the issue.
 plugin({
   name: 'stylex',
   setup(build) {

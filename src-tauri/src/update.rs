@@ -12,7 +12,7 @@ use tauri::Manager;
 /// two to share it. Changed on one side alone, an update stages itself and the app simply stops.
 pub(crate) const STAGED: i32 = 75;
 
-/// The shell's name in a payload, as `scripts/build-payload.ts` writes it.
+/// The shell's name in a payload, as `scripts/build-payload/index.ts` writes it.
 const MACOS_PAYLOAD_SHELL: &str = "Bowerbird.app";
 const WINDOWS_PAYLOAD_SHELL: &str = "bowerbird-app.exe";
 const LINUX_PAYLOAD_SHELL: &str = "Bowerbird.AppImage";
@@ -150,7 +150,8 @@ mod tests {
     #[test]
     fn the_shell_is_named_as_the_payload_names_it() {
         let script = std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../scripts/build-payload.ts"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../scripts/build-payload/index.ts"),
         )
         .unwrap();
         for shell in [
@@ -160,7 +161,7 @@ mod tests {
         ] {
             assert!(
                 script.contains(&format!("'{shell}'")),
-                "build-payload.ts no longer writes {shell}"
+                "scripts/build-payload/index.ts no longer writes {shell}"
             );
         }
     }

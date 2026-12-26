@@ -14,7 +14,7 @@
 //! this one has a rung below its first. The same scene either way, so a panorama on screen and a
 //! panorama under test are looking at the same world.
 //!
-//! This is what `scripts/dev-panorama.ts` fills a library with.
+//! This is what the e2e suite fills its panorama library with (`web/e2e/pano_views.ts`).
 
 fn main() {
     let mut args = std::env::args().skip(1);

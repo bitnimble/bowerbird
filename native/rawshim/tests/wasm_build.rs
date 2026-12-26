@@ -1,6 +1,6 @@
 //! What has to hold for this crate to *run* in a browser, asked from the host.
 //!
-//! Compiling for `wasm32-unknown-unknown` is the build's job and `scripts/cargo.ts build --target
+//! Compiling for `wasm32-unknown-unknown` is the build's job and `scripts/cargo/index.ts build --target
 //! wasm32-unknown-unknown` is where it is checked. What a build cannot say is whether the thing it
 //! linked would survive its first decode, and the two ways it would not are both host-testable:
 //! a clock the target has no implementation of, and a decode with nothing to fall back to when

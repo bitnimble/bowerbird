@@ -104,7 +104,7 @@ services:
     container_name: bowerbird-web-dev
     user: '1000:1000'
     working_dir: /app/web
-    command: sh -c "bun install --frozen-lockfile && bun run ../scripts/vite.ts --port ${WEB_PORT:-5173}"
+    command: sh -c "bun install --frozen-lockfile && bun run ../scripts/vite/index.ts --port ${WEB_PORT:-5173}"
     # Shares the API container's network stack rather than linking to it, so the
     # proxy target is plain 127.0.0.1:3000 with no container-only hostname
     # anywhere - and the API can stay on loopback, unreachable from outside.

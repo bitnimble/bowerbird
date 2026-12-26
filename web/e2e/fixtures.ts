@@ -88,7 +88,7 @@ export const test = base.extend<
           [
             'bun',
             'run',
-            '../scripts/vite.ts',
+            '../scripts/vite/index.ts',
             '--config',
             'e2e/vite.config.ts',
             '--port',
@@ -152,7 +152,7 @@ async function freePort(): Promise<number> {
 
 function start(command: string[], cwd: string, env: Record<string, string>): ChildProcess {
   const [program = '', ...args] = command;
-  // Its own process group, so stopping it takes whatever it spawned too: `scripts/vite.ts`
+  // Its own process group, so stopping it takes whatever it spawned too: `scripts/vite/index.ts`
   // re-executes itself under a flag.
   return spawn(program, args, {
     cwd,

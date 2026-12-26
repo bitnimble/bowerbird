@@ -54,7 +54,7 @@ Server only: `rawshim`'s `renditions` feature is the one build that links C at a
   Apache-2.0 with an LLVM exception; and on Windows the MSVC runtime, which is the linker's
   own and is named nowhere.
 
-**Static**, both pinned by `scripts/get-lib*.ts` rather than taken from the distribution,
+**Static**, all pinned by `scripts/base/vcpkg.ts` rather than taken from the distribution,
 because a rendition and an export are bytes a reader keeps and which machine wrote them must
 not be visible in them:
 
@@ -63,7 +63,7 @@ not be visible in them:
 - **libjpeg-turbo** 3.2.0 - IJG, BSD-3-Clause and zlib. The grid tile's JPEG decode on import.
 
 Desktop ships all these libraries. `build:native` includes default `rawshim` features,
-including `renditions`; `scripts/build-sidecar.ts` bundles it for the server. Replicas need
+including `renditions`; `scripts/build-sidecar/index.ts` bundles it for the server. Replicas need
 the same build to generate tiles/renditions offline.
 
 Android links `rawshim` with `default-features = false`; wasm uses `--no-default-features`.

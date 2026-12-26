@@ -79,7 +79,7 @@ a `module` with `slangc` into `$OUT_DIR/wgsl/<name>.wgsl` and names each as a co
 `shaders::FRAME.source`, `shaders::galosh::PYR_PACK`, `shaders::ALL` for tests over every one.
 No generated files are committed; no `wgsl/` source directory exists.
 
-Browser builds cannot access cargo's `$OUT_DIR`. `scripts/build-web-shaders.ts` uses the same
+Browser builds cannot access cargo's `$OUT_DIR`. `scripts/build-web-shaders/index.ts` uses the same
 pinned compiler, emits gitignored `web/src/features/photos/generated/`, imported with `?raw`.
 Vite's `buildStart` invokes it for both `dev` and `build`, without requiring cargo.
 
@@ -126,7 +126,7 @@ Linux/macOS prerequisites: compiler, make, git, pkg-config, python3, zip, unzip,
 libclang for `build:wasm`'s bindgen.
 Getter names missing tools; vcpkg fetches cmake/ninja, and everything on Windows.
 
-All seven getters reuse trees only when recipes match (`scripts/pinned.ts`):
+All seven getters reuse trees only when recipes match (`scripts/base/pinned.ts`):
 codecs/compiler record vcpkg commit, files under `native/rawshim/vcpkg/`, getter source;
 `get:vpx` (libvpx for `wasm32-wasip1-threads`, which `build:wasm` runs itself; Linux/macOS only, so
 Windows hosts download the wasm package rather than build it)
@@ -154,6 +154,14 @@ Run getters in each worktree to create symlinks. `XDG_CACHE_HOME` moves cache;
   through `times.slang`. Any other runtime `* 3` is `times(x, 3)`, and `native/shaders/build.rs`
   refuses one left in WGSL; unrolled constants fold away and may stay.
 
+## A script is `scripts/<name>/index.ts`
+
+Anything run by name (`package.json`, a workflow, a Dockerfile, by hand) is the `index.ts` of its own
+directory (`index.sh` for a shell script), with its tests and the files only it uses beside it. A
+module that several scripts or packages import and nothing runs goes in `scripts/base/`. Exports that
+belong to an entrypoint stay in it (`cli` in `get-tauri-cli`, `ICD` in `get-swiftshader`).
+`scripts/oxlint-plugins/` holds one file per plugin, which `.oxlintrc.json` loads.
+
 ## Formatting
 
 Use Prettier with `.prettierrc.json` for supported source and text files, and rustfmt with
@@ -167,12 +175,12 @@ until the full formatting pass. Avoid unrelated formatting changes in feature di
   paths checks without writing. Files only, never directories or vendored code. Rust files go to
   rustfmt at their crate's edition, one file each (a path given to rustfmt itself also formats
   every module it declares), the rest to Prettier. Never call `prettier` or `rustfmt` directly.
-- One Rust crate: `bun run scripts/cargo.ts fmt --manifest-path native/heif/Cargo.toml`.
+- One Rust crate: `bun run scripts/cargo/index.ts fmt --manifest-path native/heif/Cargo.toml`.
   Add `--check` to check without writing. Keep `--all` off, since it includes local vendored dependencies.
 - Full formatting pass: `bun run format` without paths; full check: `bun run format:check`.
   `format:prettier` and `format:rust` run each formatter separately; their `:check` variants only check.
 
-`scripts/format-rust.ts` covers the owned Rust crates, including the desktop shell and local
+`scripts/format-rust/index.ts` covers the owned Rust crates, including the desktop shell and local
 `parking_lot` shim. `.prettierignore` excludes vendored code, generated files, migrations,
 fixtures, and lockfiles. Keep formatter scope and exclusions current when adding crates or generators.
 
@@ -187,7 +195,7 @@ then do other work or wait for completion. **Never poll output files**: output p
 `test:native` requires a name filter, `--test <file>`, or `--lib`; no selection exits 2.
 Real RAW tests require `--features fixtures`. It covers **only the `native/Cargo.toml` workspace**
 (rawshim and the crates it is split into).
-Run sibling crates through `bun run scripts/cargo.ts test --manifest-path native/updater/Cargo.toml`,
+Run sibling crates through `bun run scripts/cargo/index.ts test --manifest-path native/updater/Cargo.toml`,
 substituting `native/lensdb/Cargo.toml`, `native/heif/Cargo.toml` or `native/avif_planes/Cargo.toml`
 as needed. `lensdb` tests pin scored search against C results (DESIGN §10.8).
 `avif_planes` (rav1d) never links into rawshim (libdav1d): both export `dav1d_*`, so one binary
@@ -211,13 +219,13 @@ For e2e-spec or machinery changes, iterate on the affected spec:
 bun run converge 3000
 ```
 
-`scripts/converge.ts` uses batches of a few hundred seeds in separate processes because libSQL
+`scripts/converge/index.ts` uses batches of a few hundred seeds in separate processes because libSQL
 never frees prepared statements. `BOWERBIRD_CONVERGE_SEEDS=40 bun run test <path>` is inner-loop
 only: a collapse-stamp bug passed 40 and 1000, then diverged at 2 seeds in 1500
 (docs/replication.md §5.4). Run 3000 once alongside final checks; changes away from
 `src/services/replication` do not need it.
 
-**Render-cost changes require `bun run test:bench`** (`scripts/bench.ts`): shaders, kernels,
+**Render-cost changes require `bun run test:bench`** (`scripts/bench/index.ts`): shaders, kernels,
 fit, decode, added stages. A stage over budget fails, and so does a dispatch run whole past
 100ms: put it through `Recording::banded`. Different adapters or uniform machine
 load shifts report and pass; failures on the budget's machine must be fixed or deliberately
@@ -231,7 +239,7 @@ Sweeping changes (shared types/shaders, FFI constants, cross-module renames, reb
 Changes to `grade::Grade`, `tone::Levels`, `PreparedHeader` can therefore pass host checks
 and break the browser.
 
-**Use `scripts/cargo.ts` for cargo.** It removes superseded artefacts; bare `cargo` leaves
+**Use `scripts/cargo/index.ts` for cargo.** It removes superseded artefacts; bare `cargo` leaves
 them in `target/`, measured at 2.5GB after a day of rebuilding.
 
 ## Which suite a test belongs in
@@ -315,7 +323,7 @@ filmstrip position and magnified overhang. Override with `setViewerRendition` or
 specifications (decode, edits, size):
 
 ```
-bun run scripts/cargo.ts run --release --manifest-path native/rawshim/Cargo.toml --example renders -- \
+bun run scripts/cargo/index.ts run --release --manifest-path native/rawshim/Cargo.toml --example renders -- \
   <raw> <out-dir> --detail 40 --crop 3060,2254,480
 ```
 
@@ -427,11 +435,11 @@ Data stays literal: default bin folder, XMP white-balance modes, physical-key le
 
 Prose pages use MDX, with figures in TypeScript and labels in strings.
 Pass rendering `components`; landing copy lives under `landing/src/copy/`.
-`bun run typecheck` uses `scripts/check-mdx.ts` to check tags/props. Injected components need
+`bun run typecheck` uses `scripts/check-mdx/index.ts` to check tags/props. Injected components need
 an `@import` of `MDXProvidedComponents`, as in `landing/src/copy/hdr.mdx`, or tags become `any`.
 Lint skips MDX; review its prose against `COPYWRITING.md`.
 
-`bun run lint` enforces placement via `scripts/oxlint-plugin-strings.ts`:
+`bun run lint` enforces placement via `scripts/oxlint-plugins/strings.ts`:
 `no-jsx-text` covers JSX text, braces, ternaries, `&&`, `+`, templates, casts;
 `no-literal-props` covers listed props in `.oxlintrc.json`, including spread
 `{...{ 'aria-label': '…' }}` (`aria-label` is copy, `className` is not);

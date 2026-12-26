@@ -131,11 +131,13 @@ RUN --mount=type=cache,id=bowerbird-apt-archives,target=/var/cache/apt,sharing=l
     --mount=type=cache,id=bowerbird-apt-lists,target=/var/lib/apt/lists,sharing=locked \
   apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates git
-COPY scripts/pinned.ts scripts/prune-pinned.ts scripts/get-swiftshader.ts ./scripts/
+COPY scripts/base/pinned.ts ./scripts/base/
+COPY scripts/prune-pinned ./scripts/prune-pinned
+COPY scripts/get-swiftshader ./scripts/get-swiftshader
 RUN --mount=type=cache,id=bowerbird-swiftshader,target=/root/.cache,sharing=locked \
   rm -f /root/.cache/bowerbird/*/*.lock \
-  && bun run scripts/get-swiftshader.ts \
-  && bun run scripts/prune-pinned.ts \
+  && bun run scripts/get-swiftshader/index.ts \
+  && bun run scripts/prune-pinned/index.ts \
   && tree="$(readlink native/rawshim/.swiftshader)" \
   && rm native/rawshim/.swiftshader \
   && cp -a "$tree" native/rawshim/.swiftshader
@@ -146,11 +148,13 @@ RUN --mount=type=cache,id=bowerbird-apt-archives,target=/var/cache/apt,sharing=l
     --mount=type=cache,id=bowerbird-apt-lists,target=/var/lib/apt/lists,sharing=locked \
   apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates
-COPY scripts/pinned.ts scripts/prune-pinned.ts scripts/get-environments.ts ./scripts/
+COPY scripts/base/pinned.ts ./scripts/base/
+COPY scripts/prune-pinned ./scripts/prune-pinned
+COPY scripts/get-environments ./scripts/get-environments
 RUN --mount=type=cache,id=bowerbird-environments,target=/root/.cache,sharing=locked \
   rm -f /root/.cache/bowerbird/*/*.lock \
-  && bun run scripts/get-environments.ts \
-  && bun run scripts/prune-pinned.ts \
+  && bun run scripts/get-environments/index.ts \
+  && bun run scripts/prune-pinned/index.ts \
   && tree="$(readlink native/rawshim/.environments)" \
   && rm native/rawshim/.environments \
   && cp -a "$tree" native/rawshim/.environments
@@ -161,9 +165,9 @@ RUN --mount=type=cache,id=bowerbird-apt-archives,target=/var/cache/apt,sharing=l
     --mount=type=cache,id=bowerbird-apt-lists,target=/var/lib/apt/lists,sharing=locked \
   apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates
-COPY scripts/get-reference-frame.ts ./scripts/
+COPY scripts/get-reference-frame ./scripts/get-reference-frame
 COPY src/services/processing/renditions/reference_frame.ts ./src/services/processing/renditions/
-RUN bun run scripts/get-reference-frame.ts
+RUN bun run scripts/get-reference-frame/index.ts
 
 # The Slang compiler, on the same terms: one stage fetches the pinned build and the three
 # that need it copy the tree, rather than each refetching it. Through vcpkg, like the codecs.
@@ -172,12 +176,14 @@ RUN --mount=type=cache,id=bowerbird-apt-archives,target=/var/cache/apt,sharing=l
     --mount=type=cache,id=bowerbird-apt-lists,target=/var/lib/apt/lists,sharing=locked \
   apt-get update \
   && apt-get install -y --no-install-recommends build-essential ca-certificates curl git tar unzip zip
-COPY scripts/pinned.ts scripts/prune-pinned.ts scripts/vcpkg.ts scripts/android-ndk.ts scripts/get-slangc.ts ./scripts/
+COPY scripts/base/pinned.ts scripts/base/vcpkg.ts scripts/base/android-ndk.ts ./scripts/base/
+COPY scripts/prune-pinned ./scripts/prune-pinned
+COPY scripts/get-slangc ./scripts/get-slangc
 COPY native/rawshim/vcpkg ./native/rawshim/vcpkg
 RUN --mount=type=cache,id=bowerbird-slangc,target=/root/.cache,sharing=locked \
   rm -f /root/.cache/bowerbird/*/*.lock \
-  && bun run scripts/get-slangc.ts \
-  && bun run scripts/prune-pinned.ts \
+  && bun run scripts/get-slangc/index.ts \
+  && bun run scripts/prune-pinned/index.ts \
   && tree="$(readlink native/rawshim/.slangc)" \
   && rm native/rawshim/.slangc \
   && cp -a "$tree" native/rawshim/.slangc
@@ -188,11 +194,13 @@ RUN --mount=type=cache,id=bowerbird-apt-archives,target=/var/cache/apt,sharing=l
     --mount=type=cache,id=bowerbird-apt-lists,target=/var/lib/apt/lists,sharing=locked \
   apt-get update \
   && apt-get install -y --no-install-recommends build-essential ca-certificates curl git tar
-COPY scripts/pinned.ts scripts/prune-pinned.ts scripts/get-vpx.ts ./scripts/
+COPY scripts/base/pinned.ts ./scripts/base/
+COPY scripts/prune-pinned ./scripts/prune-pinned
+COPY scripts/get-vpx ./scripts/get-vpx
 RUN --mount=type=cache,id=bowerbird-vpx,target=/root/.cache,sharing=locked \
   rm -f /root/.cache/bowerbird/*/*.lock \
-  && bun run scripts/get-vpx.ts \
-  && bun run scripts/prune-pinned.ts \
+  && bun run scripts/get-vpx/index.ts \
+  && bun run scripts/prune-pinned/index.ts \
   && tree="$(readlink native/rawshim/.vpx)" \
   && rm native/rawshim/.vpx \
   && cp -a "$tree" native/rawshim/.vpx
@@ -210,12 +218,14 @@ COPY package.json bun.lock ./
 COPY packages/samsung-frame-art ./packages/samsung-frame-art
 RUN --mount=type=cache,id=bowerbird-bun,target=/root/.bun/install/cache,sharing=locked \
   bun install --frozen-lockfile
-COPY scripts/pinned.ts scripts/prune-pinned.ts scripts/get-models.ts ./scripts/
+COPY scripts/base/pinned.ts ./scripts/base/
+COPY scripts/prune-pinned ./scripts/prune-pinned
+COPY scripts/get-models ./scripts/get-models
 COPY src/services/models/hub.ts src/services/models/bundled_models.json ./src/services/models/
 RUN --mount=type=cache,id=bowerbird-models,target=/root/.cache,sharing=locked \
   rm -f /root/.cache/bowerbird/*/*.lock \
-  && bun run scripts/get-models.ts \
-  && bun run scripts/prune-pinned.ts \
+  && bun run scripts/get-models/index.ts \
+  && bun run scripts/prune-pinned/index.ts \
   && for name in pmrid upscaler; do \
        tree="$(readlink "native/rawshim/.$name")" \
        && rm "native/rawshim/.$name" \
@@ -223,7 +233,7 @@ RUN --mount=type=cache,id=bowerbird-models,target=/root/.cache,sharing=locked \
      done
 
 # libavif, libjxl and the six libraries under them, static, through the getter a development
-# machine runs: one vcpkg commit fixes every version (`get-codecs.ts`), so the aom a container
+# machine runs: one vcpkg commit fixes every version (`scripts/base/vcpkg.ts`), so the aom a container
 # encodes with is the aom every other build does. A stage of its own, copied into `native`, so that
 # an edit to the crate does not rebuild aom: nothing here reads the crate.
 #
@@ -236,19 +246,21 @@ RUN --mount=type=cache,id=bowerbird-apt-archives,target=/var/cache/apt,sharing=l
   apt-get update \
   && apt-get install -y --no-install-recommends \
      build-essential ca-certificates curl git nasm pkg-config python3 tar unzip zip
-COPY scripts/pinned.ts scripts/prune-pinned.ts scripts/vcpkg.ts scripts/android-ndk.ts scripts/get-codecs.ts ./scripts/
+COPY scripts/base/pinned.ts scripts/base/vcpkg.ts scripts/base/android-ndk.ts ./scripts/base/
+COPY scripts/prune-pinned ./scripts/prune-pinned
+COPY scripts/get-codecs ./scripts/get-codecs
 COPY native/rawshim/vcpkg ./native/rawshim/vcpkg
 RUN --mount=type=cache,id=bowerbird-codecs,target=/root/.cache,sharing=locked \
   rm -f /root/.cache/bowerbird/*/*.lock \
-  && bun run scripts/get-codecs.ts \
-  && bun run scripts/prune-pinned.ts \
+  && bun run scripts/get-codecs/index.ts \
+  && bun run scripts/prune-pinned/index.ts \
   && tree="$(readlink native/rawshim/.codecs)" \
   && rm native/rawshim/.codecs \
   && cp -a "$tree" native/rawshim/.codecs
 
 # What the tests and the maintainer's scripts need and the app does not
 # (`docker-compose.dev.yml`): ffprobe, to read back what an encode produced with a
-# decoder that is not ours, and the pair `scripts/demo-assets.ts` drives to build the
+# decoder that is not ours, and the pair `scripts/demo-assets/index.ts` drives to build the
 # HDR demo page's assets. ~200MB of ffmpeg for it, which is exactly why it is not in
 # `base`.
 #
@@ -380,7 +392,7 @@ COPY packages ./packages
 # bundle, so the package has to be there before vite resolves the import.
 COPY --from=wasm / ./native/rawshim/pkg
 # The browser's copy of the shaders, which is a build artefact and not committed: a Vite
-# plugin runs `scripts/build-web-shaders.ts` from `buildStart`, so the config does not
+# plugin runs `scripts/build-web-shaders/index.ts` from `buildStart`, so the config does not
 # even *load* without that script, and the script does not run without the shaders and the
 # pinned compiler.
 COPY scripts ./scripts
@@ -422,7 +434,7 @@ COPY --from=reference-frame --chown=bun:bun /app/assets/reference_frame.ARW ./as
 # backups it reads are on a named volume inside this image's world. Left out, the
 # only supported deployment is the one deployment that cannot restore its own
 # backups, discovered during the outage that needs it.
-COPY --chown=bun:bun scripts/restore-backup.ts ./scripts/
+COPY --chown=bun:bun scripts/restore-backup ./scripts/restore-backup
 # The built client, which this server serves at / (see index.ts). Assets only:
 # the toolchain that produced them stays in the `web` stage.
 COPY --from=web --chown=bun:bun /app/web/dist ./web/dist

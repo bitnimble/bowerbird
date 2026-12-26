@@ -96,7 +96,7 @@ test('decodes a RAW in the tab, at the sensor it was shot on', async ({ page }) 
  * PMRID denoising in the tab, off weights the page fetched rather than the module carried.
  *
  * **Only a browser can answer this**: the weights are four megabytes served beside the module under
- * their own hash (`scripts/hash-pkg.ts`), and what is being asked is whether the URL the bundler
+ * their own hash (`scripts/build-wasm/hash-pkg.ts`), and what is being asked is whether the URL the bundler
  * emitted resolves, whether the bytes reach `holdPmridWeights`, and whether the network then has
  * what it needs. The module says so on the console when they never arrived, and that line is one of
  * the complaints watched for above - so a frame that came back undenoised fails here rather than

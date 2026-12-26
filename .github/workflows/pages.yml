@@ -10,7 +10,7 @@ on:
   #     - "web/src/app/device.ts"
   #     - "web/src/app/global.css"
   #     - "web/src/avif/**"
-  #     - "scripts/vite_allowed_hosts.ts"
+  #     - "scripts/base/vite_allowed_hosts.ts"
   #     - "src/schemas/**"
   #     - "web/public/hdr/**"
   #     - "web/package.json"

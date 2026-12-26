@@ -6,10 +6,10 @@ use std::process::Command;
 /// The Bun runtime, under a library's name because the package installer unpacks nothing else.
 pub(crate) const RUNTIME: &str = "libbun.so";
 
-/// `native/seccomp_enosys`, which `build-sidecar.ts` ships beside the runtime.
+/// `native/seccomp_enosys`, which `scripts/build-sidecar/index.ts` ships beside the runtime.
 const SECCOMP_ENOSYS: &str = "libseccomp_enosys.so";
 
-/// A hash of the bundle and the page, which `build-sidecar.ts` writes beside them.
+/// A hash of the bundle and the page, which `scripts/build-sidecar/index.ts` writes beside them.
 const PAYLOAD_ID: &str = "payload-id";
 
 /// Written last into an unpacked payload, so one cut short by the app being killed is unpacked again.
@@ -65,7 +65,7 @@ pub(crate) fn environment(command: &mut Command, data: &Path) -> Result<(), Stri
         .map_err(|err| format!("could not make {}: {err}", tmp.display()))?;
     let native = native_dir()?;
     command
-        // The native addons' loaders in the bundle, which `build-sidecar.ts` writes.
+        // The native addons' loaders in the bundle, which `scripts/build-sidecar/index.ts` writes.
         .env("BOWERBIRD_ADDON_DIR", &native)
         // Bun is an executable rather than the app, so the linker does not search the app's own
         // libraries for the shared libc++ an addon needs.

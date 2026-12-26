@@ -19,7 +19,7 @@ export const HERO_CAPTURE = {
 
 export const HERO_SCRIPT = path.join(REPO, 'landing/scripts/hero.ts');
 
-// Named by the caller, like `scripts/demo-assets.ts`'s raws: the original is the photographer's.
+// Named by the caller, like `scripts/demo-assets/index.ts`'s raws: the original is the photographer's.
 function heroRaw(): string {
   const raw = process.env.BOWERBIRD_SHOTS_HERO;
   if (raw == null || raw === '') throw new Error('BOWERBIRD_SHOTS_HERO must name the hero raw');

@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun run ../scripts/vite.ts",
-    "build": "tsc --noEmit && bun run ../scripts/vite.ts build",
-    "preview": "bun run ../scripts/vite.ts preview",
+    "dev": "bun run ../scripts/vite/index.ts",
+    "build": "tsc --noEmit && bun run ../scripts/vite/index.ts build",
+    "preview": "bun run ../scripts/vite/index.ts preview",
     "typecheck": "tsc --noEmit",
     "test": "BUN_JSC_useFTLJIT=0 bun test src",
     "test:e2e": "cd .. && bun run build:native && bun run build:wasm && cd web && playwright test"

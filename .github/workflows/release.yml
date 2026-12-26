@@ -154,14 +154,14 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/docker-mounts
-          key: docker-mounts-${{ hashFiles('Dockerfile', 'native/Cargo.lock', 'bun.lock', 'web/bun.lock', 'scripts/get-*.ts', 'scripts/pinned.ts', 'scripts/vcpkg.ts', 'native/rawshim/vcpkg/**') }}
+          key: docker-mounts-${{ hashFiles('Dockerfile', 'native/Cargo.lock', 'bun.lock', 'web/bun.lock', 'scripts/get-*/index.ts', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'native/rawshim/vcpkg/**') }}
           restore-keys: docker-mounts-
       - name: The image's cache mounts, from last time
         if: env.SAVE_CACHES != 'true'
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/docker-mounts
-          key: docker-mounts-${{ hashFiles('Dockerfile', 'native/Cargo.lock', 'bun.lock', 'web/bun.lock', 'scripts/get-*.ts', 'scripts/pinned.ts', 'scripts/vcpkg.ts', 'native/rawshim/vcpkg/**') }}
+          key: docker-mounts-${{ hashFiles('Dockerfile', 'native/Cargo.lock', 'bun.lock', 'web/bun.lock', 'scripts/get-*/index.ts', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'native/rawshim/vcpkg/**') }}
           restore-keys: docker-mounts-
       # Outside the checkout, which is the build context and would otherwise send all of it.
       - uses: reproducible-containers/buildkit-cache-dance@v3.4.0
@@ -254,13 +254,13 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/bowerbird
-          key: pinned-${{ runner.os }}-wasm-${{ hashFiles('scripts/get-*.ts', 'scripts/pinned.ts', 'scripts/vcpkg.ts', 'native/rawshim/vcpkg/**') }}
+          key: pinned-${{ runner.os }}-wasm-${{ hashFiles('scripts/get-*/index.ts', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'native/rawshim/vcpkg/**') }}
           restore-keys: pinned-${{ runner.os }}-wasm-
       - run: |
           bun run get:shell
           bun run get:vpx
       - if: env.SAVE_CACHES == 'true' && steps.pinned-cache.outputs.cache-hit != 'true'
-        run: bun run scripts/prune-pinned.ts
+        run: bun run scripts/prune-pinned/index.ts
       - if: env.SAVE_CACHES == 'true' && steps.pinned-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
@@ -273,7 +273,7 @@ jobs:
           path: |
             /tmp/bunx-*-wasm-pack@*
             ~/.cache/.wasm-pack
-          key: wasm-tools-${{ hashFiles('scripts/build-wasm.ts', 'native/Cargo.lock') }}
+          key: wasm-tools-${{ hashFiles('scripts/build-wasm/index.ts', 'native/Cargo.lock') }}
           restore-keys: wasm-tools-
       - run: bun run build:wasm
       - if: env.SAVE_CACHES == 'true' && steps.wasm-tools-cache.outputs.cache-hit != 'true'
@@ -346,7 +346,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/bowerbird
-          key: pinned-${{ runner.os }}-desktop-${{ hashFiles('scripts/get-*.ts', 'scripts/pinned.ts', 'scripts/vcpkg.ts', 'native/rawshim/vcpkg/**', 'src-tauri/Cargo.toml') }}
+          key: pinned-${{ runner.os }}-desktop-${{ hashFiles('scripts/get-*/index.ts', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'native/rawshim/vcpkg/**', 'src-tauri/Cargo.toml') }}
           restore-keys: pinned-${{ runner.os }}-desktop-
 
       # vcpkg's archive of each port it built, for when the trees above miss: a recipe change then
@@ -359,11 +359,11 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/vcpkg-archives
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('native/rawshim/vcpkg/**', 'scripts/vcpkg.ts') }}
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('native/rawshim/vcpkg/**', 'scripts/base/vcpkg.ts') }}
           restore-keys: vcpkg-${{ runner.os }}-
 
       # The pinned compiler and the pinned codecs, fetched through the same scripts a
-      # development machine runs so the version is stated once (`scripts/vcpkg.ts`).
+      # development machine runs so the version is stated once (`scripts/base/vcpkg.ts`).
       - run: |
           mkdir -p "$RUNNER_TEMP/vcpkg-archives"
           bun run get:all
@@ -373,7 +373,7 @@ jobs:
       # Both saved as soon as they exist, rather than by the post step, which only runs for a
       # job that passed.
       - if: env.SAVE_CACHES == 'true' && steps.pinned-cache.outputs.cache-hit != 'true'
-        run: bun run scripts/prune-pinned.ts
+        run: bun run scripts/prune-pinned/index.ts
       - if: env.SAVE_CACHES == 'true' && steps.pinned-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
@@ -383,7 +383,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/vcpkg-archives
-          key: vcpkg-${{ runner.os }}-${{ hashFiles('native/rawshim/vcpkg/**', 'scripts/vcpkg.ts') }}
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('native/rawshim/vcpkg/**', 'scripts/base/vcpkg.ts') }}
 
       - name: The bundler's tools, from last time
         if: runner.os == 'Windows'
@@ -410,7 +410,7 @@ jobs:
       - name: Assemble the payload and collect the installer
         run: |
           set -eu
-          bun run scripts/build-payload.ts --target ${{ matrix.target }} --out dist/payload
+          bun run scripts/build-payload/index.ts --target ${{ matrix.target }} --out dist/payload
           version=$(tr -d '[:space:]' < VERSION)
           dest=dist/installer/${{ matrix.platform }}
           mkdir -p "$dest"
@@ -503,7 +503,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/bowerbird
-          key: pinned-${{ runner.os }}-android-${{ hashFiles('scripts/get-*.ts', 'scripts/pinned.ts', 'scripts/vcpkg.ts', 'scripts/android-ndk.ts', '.android-ndk-version', 'native/rawshim/vcpkg/**', '.bun-version', 'rust-toolchain.toml', 'bun.lock', 'src-tauri/Cargo.toml') }}
+          key: pinned-${{ runner.os }}-android-${{ hashFiles('scripts/get-*/index.ts', 'scripts/base/pinned.ts', 'scripts/base/vcpkg.ts', 'scripts/base/android-ndk.ts', '.android-ndk-version', 'native/rawshim/vcpkg/**', '.bun-version', 'rust-toolchain.toml', 'bun.lock', 'src-tauri/Cargo.toml') }}
           restore-keys: pinned-${{ runner.os }}-android-
       - run: |
           bun run get:shell
@@ -511,7 +511,7 @@ jobs:
           bun run get:android-runtime
           bun run get:tauri
       - if: env.SAVE_CACHES == 'true' && steps.pinned-cache.outputs.cache-hit != 'true'
-        run: bun run scripts/prune-pinned.ts
+        run: bun run scripts/prune-pinned/index.ts
       - if: env.SAVE_CACHES == 'true' && steps.pinned-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
@@ -750,7 +750,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           sparse-checkout: |
-            scripts/play-upload.ts
+            scripts/play-upload/index.ts
             .bun-version
           sparse-checkout-cone-mode: false
       - uses: oven-sh/setup-bun@v2
@@ -767,7 +767,7 @@ jobs:
           service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
           token_format: access_token
           access_token_scopes: https://www.googleapis.com/auth/androidpublisher
-      - run: bun run scripts/play-upload.ts photos.bowerbird play/*.aab internal
+      - run: bun run scripts/play-upload/index.ts photos.bowerbird play/*.aab internal
         env:
           PLAY_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
 
@@ -784,13 +784,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           sparse-checkout: |
-            scripts/prune-caches.ts
+            scripts/prune-caches/index.ts
             .bun-version
           sparse-checkout-cone-mode: false
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: .bun-version
-      - run: bun run scripts/prune-caches.ts ${{ github.repository }}
+      - run: bun run scripts/prune-caches/index.ts ${{ github.repository }}
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -821,7 +821,7 @@ jobs:
         run: |
           echo "::warning::macOS signing failed: leaving macOS out of this release"
           rm -rf dist/macos-arm64
-      - run: bun run scripts/write-release-manifest.ts --dist dist ${{ needs.docker.result == 'success' && format('--image-repo ghcr.io/{0}', github.repository) || '' }}
+      - run: bun run scripts/write-release-manifest/index.ts --dist dist ${{ needs.docker.result == 'success' && format('--image-repo ghcr.io/{0}', github.repository) || '' }}
       - run: jq -r --arg tag "$TAG" '.[$tag] // "Bug fixes and performance improvements"' changelog.json > "$RUNNER_TEMP/changelog.md"
         env:
           TAG: ${{ needs.plan.outputs.tag }}

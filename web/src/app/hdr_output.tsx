@@ -15,7 +15,7 @@ const styles = stylex.create({
   },
 });
 
-/** The committed swatch strip (`scripts/demo-assets.ts`), 10-bit 4:2:0 already and so its own copy as a still. */
+/** The committed swatch strip (`scripts/demo-assets/index.ts`), 10-bit 4:2:0 already and so its own copy as a still. */
 const SWATCHES: HdrSource = {
   still: route(PathSegment.hdr(), 'swatches.avif'),
   tenBit: (match) => route(PathSegment.hdr(), `swatches${sdrMatchSuffix(match)}.avif`),

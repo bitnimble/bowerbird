@@ -47,7 +47,7 @@ and web clients use its REST API. This repo's web client has a separate build/de
   getter. Distribution libavif lacks gain-map support; ffmpeg's AVIF muxer omits `colr`,
   preventing HDR still tagging.
 - **ffmpeg and `avifenc`: development only.** ffprobe independently checks encodes (§10.7);
-  `scripts/demo-assets.ts` builds committed HDR demo assets. Installed only in Docker's `dev`
+  `scripts/demo-assets/index.ts` builds committed HDR demo assets. Installed only in Docker's `dev`
   stage for `docker-compose.dev.yml`, never the shipping image or serving path.
 - **Vulkan driver required** (§2.1). AMD/Intel: `apt install mesa-vulkan-drivers`; NVIDIA:
   proprietary driver; no GPU: SwiftShader. Missing driver fails with installation guidance.

@@ -430,14 +430,14 @@ cannot replace the startup check; that attempted downstream fix cost two rounds.
 Rotate after promotion. Log rotation failures separately; failure to delete an older
 file does not make the completed snapshot a failed backup.
 
-**Restore is offline** (`scripts/restore-backup.ts`, `bun run restore`), because the running server holds the file it replaces:
+**Restore is offline** (`scripts/restore-backup/index.ts`, `bun run restore`), because the running server holds the file it replaces:
 
 ```bash
 bun run restore                # list what there is
 bun run restore latest         # or a name exactly as that listing prints it
 ```
 
-Include `scripts/restore-backup.ts` in the runtime image so the supported container
+Include `scripts/restore-backup/index.ts` in the runtime image so the supported container
 deployment can restore backups on its named volume during an outage.
 
 #### Restoring by hand, and the one trap in it
